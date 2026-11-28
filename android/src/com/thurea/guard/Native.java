@@ -92,6 +92,17 @@ final class Native {
      * "file" (a: HTML) → the file's address. "" when the page doesn't have what's expected.
      */
     static native String apkmirror(String step, String a, String b);
+
+    // Patching YouTube and YouTube Music with Morphe's patches (morphe.rs).
+    /** "" if the patches bundle carries Morphe's signature (its pinned key), else why not. */
+    static native String morpheSigned(String path);
+    /** kind: "patches" | "manager" (Morphe's API) | "microg" (GitHub). {"tag","url"} or {}. */
+    static native String morpheRelease(String kind, String body, String abisJson);
+    /** who: "manager" | "youtube" | "music". */
+    static native boolean morpheGenuine(String who, String certsJson);
+    static native String morphePlan(String app, String haveJson, String patchesTag, String targetsJson);
+    /** step: "release" (a = version) | "variant" (a = page, b = version, c = ABIs JSON). */
+    static native String morpheApkmirror(String step, String app, String a, String b, String c);
     /** Is version a newer than b? Number by number ("1.0.10" is newer than "1.0.9"). */
     static native boolean newerVersion(String a, String b);
     /** For this phone's plan (androidPlan's JSON): {"host", "doh_host"}, its family DNS and DoH server. */

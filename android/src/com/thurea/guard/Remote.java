@@ -49,7 +49,16 @@ public class Remote extends Activity {
             if (f.exists()) { Patcher.patchTwitch(this, f); note = "Patching Twitch on the phone: see Pinned apps"; }
             else note = "! No " + f.getName() + " in Thurea's pins folder";
         }
-        String mode = i.getStringExtra("account_mode");
+        // The same for YouTube / YouTube Music with Morphe's patches: `--es patch_youtube youtube.apk`
+        // (or patch_music); a plain APK, signed by Google.
+        for (String app : Morphe.APPS) {
+            String apk = i.getStringExtra("patch_" + app);
+            if (apk == null) continue;
+            java.io.File f = new java.io.File(Pins.dir(this), new java.io.File(apk).getName());
+            if (f.isFile()) { Morphe.patch(this, app, f); note = "Patching " + Pins.label(app) + " on the phone: see Pinned apps"; }
+            else note = "! No " + f.getName() + " in Thurea's pins folder";
+        }
+                String mode = i.getStringExtra("account_mode");
         if (mode != null) AccountHelper.start(this, mode, i.getStringExtra("email"));
         // The account helper opens Settings itself; otherwise show Thurea's screen.
         if (mode == null || "off".equals(mode)) {

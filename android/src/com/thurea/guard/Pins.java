@@ -456,7 +456,8 @@ final class Pins {
         try { dpm.setApplicationHidden(Policy.admin(c), sp.getString(app + ".official", ""), false); } catch (Exception ignored) {}
         sp.edit().remove(app + ".package").remove(app + ".official").remove(app + ".version").remove(app + ".patches").remove(app + ".since")
           .remove(app + ".warned").remove(app + ".source").commit();
-        if ("twitch".equals(app)) Patcher.stop(c);      // you unpinned it: no more automatic patching
+        // You unpinned it: no more automatic patching.
+        if ("twitch".equals(app)) Patcher.stop(c); else Morphe.stop(c, app);
         boolean any = false;
         for (String a : APPS) any |= isPinned(c, a) && needsMicrog(a);
         if (!any) {        // nothing left that signs in through MicroG-RE
@@ -539,7 +540,8 @@ final class Pins {
         String tag, url;
         try {
             String body = get("https://api.github.com/repos/MorpheApp/MicroG-RE/releases/latest");
-            JSONObject r = new JSONObject(Native.latestRelease(body, "https://github.com/MorpheApp/MicroG-RE/releases/download/"));
+            // The build for this phone's processor (the release has one per ABI, and one for all).
+            JSONObject r = new JSONObject(Native.morpheRelease("microg", body, Morphe.abis()));
             if (!r.has("url")) return;
             tag = r.getString("tag"); url = r.getString("url");
         } catch (Exception e) { return; }
@@ -663,7 +665,10 @@ final class Pins {
     static void checkForUpdate(Context c) {
         SharedPreferences sp = prefs(c);
         String current = null;
-        for (String a : APPS) if (isPinned(c, a) && !selfPatched(c, a)) current = sp.getString(a + ".patches", null);
+        // Only builds from the computer: Thurea's own (Twitch, and YouTube made on the phone) update by themselves.
+        for (String a : APPS)
+            if (isPinned(c, a) && needsMicrog(a) && !selfPatched(c, a) && !"thurea".equals(sp.getString(a + ".source", "")))
+                current = sp.getString(a + ".patches", null);
         if (current == null) return;
         if (System.currentTimeMillis() - sp.getLong("checked", 0) < 24 * 3600_000L) return;
         sp.edit().putLong("checked", System.currentTimeMillis()).apply();

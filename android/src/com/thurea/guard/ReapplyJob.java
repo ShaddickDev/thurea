@@ -30,6 +30,8 @@ public class ReapplyJob extends JobService {
                 try { Pins.updateMicrog(this, false); } catch (Throwable ignored) {}
                 // Patched Twitch: made on the phone the first time, then again with each new patches release.
                 try { Patcher.update(this); } catch (Throwable ignored) {}
+                // Patched YouTube / YouTube Music: the same, with Morphe's patches.
+                try { Morphe.update(this); } catch (Throwable ignored) {}
                 try { Updater.check(this); } catch (Throwable ignored) {}
             } finally { jobFinished(p, false); }
         }).start();

@@ -157,16 +157,16 @@ pub fn apkmirror_release(version: &str) -> String {
 }
 
 /// The value of every `href="…"` in `html`, `&amp;` decoded.
-fn hrefs(html: &str) -> impl Iterator<Item = String> + '_ {
+pub(crate) fn hrefs(html: &str) -> impl Iterator<Item = String> + '_ {
     html.split("href=\"").skip(1).filter_map(|s| s.split('"').next()).map(|h| h.replace("&amp;", "&"))
 }
 
 /// Only these characters appear in the addresses Thurea follows.
-fn tidy(path: &str) -> bool {
+pub(crate) fn tidy(path: &str) -> bool {
     !path.is_empty() && path.chars().all(|c| c.is_ascii_alphanumeric() || "/-_.?=&".contains(c)) && !path.contains("..")
 }
 
-fn hex40(s: &str) -> bool {
+pub(crate) fn hex40(s: &str) -> bool {
     s.len() == 40 && s.chars().all(|c| c.is_ascii_hexdigit())
 }
 
@@ -186,15 +186,18 @@ pub fn apkmirror_variant(html: &str, version: &str) -> String {
 }
 
 /// From a variant page (`variant`: its address): the download button's page,
-/// `<variant>download/?key=<40 hex>`. "" if there is none.
+/// `<variant>download/?key=<40 hex>` (plain APKs add `&forcebaseapk=true`). "" if there is none.
 pub fn apkmirror_key_page(html: &str, variant: &str) -> String {
     let Some(path) = variant.strip_prefix(APKMIRROR) else { return String::new() };
     let prefix = format!("{path}download/?key=");
     hrefs(html)
-        .find(|h| h.strip_prefix(&prefix).is_some_and(hex40))
+        .find(|h| h.strip_prefix(&prefix).map(|k| k.strip_suffix(FORCE_BASE).unwrap_or(k)).is_some_and(hex40))
         .map(|h| format!("{APKMIRROR}{h}"))
         .unwrap_or_default()
 }
+
+/// What APKMirror adds to the addresses of a plain APK's download.
+const FORCE_BASE: &str = "&forcebaseapk=true";
 
 /// From the download page: the file's address (`download.php?id=<n>&key=<40 hex>`, which
 /// redirects to APKMirror's storage). "" if there is none.
@@ -205,6 +208,7 @@ pub fn apkmirror_file(html: &str) -> String {
         .next()
         .filter(|h| {
             h.strip_prefix(prefix).and_then(|r| r.split_once("&key=")).is_some_and(|(id, key)| {
+                let key = key.strip_suffix(FORCE_BASE).unwrap_or(key);
                 !id.is_empty() && id.chars().all(|c| c.is_ascii_digit()) && hex40(key)
             })
         })
