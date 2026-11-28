@@ -2,6 +2,26 @@
 
 Each release's section below is used as its GitHub release notes (`release/publish.sh`).
 
+## 1.1.0
+
+### Android: ad-free apps made on the phone
+- Thurea patches Twitch itself with ReVanced's patches: no computer and no ReVanced Manager. It
+  downloads Twitch from APKMirror, merges its split APKs, patches, signs with a key that stays on
+  the phone, and pins it (backup, restored if missing, can't be uninstalled). Pinned apps →
+  Patch Twitch.
+- Thurea patches YouTube and YouTube Music the same way with Morphe's patches, and installs
+  MicroG-RE for Google sign-in. Pinned apps → Patch YouTube / Patch YouTube Music.
+- Each app is patched again when new patches come out, which also moves it to the app version
+  those patches support.
+- Only downloads that can be checked are used: ReVanced's patches and patcher must carry
+  ReVanced's OpenPGP signature, Morphe's patches Morphe's Ed25519 signature, Morphe's patcher
+  Morphe Manager's signing certificate, and Twitch, YouTube and YouTube Music their makers'
+  signing certificates.
+- MicroG-RE updates install the build for the phone's processor.
+
+### Releases
+- Version numbers carry at ten: after 1.0.9 comes 1.1.0.
+
 ## 1.0.9
 
 ### Updates (every platform)
