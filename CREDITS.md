@@ -21,6 +21,7 @@ own releases and never bundled into Thurea.
 | Copy URL / Download Video ideas | `extension/omarchy.js` | Omarchy (37signals), <https://github.com/basecamp/omarchy> | MIT |
 | QR code encoder | `crates/thurea-core/src/qr.rs`, `windows/thurea/tray/ThureaTray.cs`, Omarchy plugin | Thurea's own code, following the method of Project Nayuki's *QR Code generator* (<https://www.nayuki.io/page/qr-code-generator-library>, MIT) | MIT |
 | Rust crates: serde, serde_json, sha2, hmac, getrandom, jni, ksni, ed25519-dalek, chacha20poly1305 (RustCrypto / dalek-cryptography) | `crates/` | their authors on crates.io | MIT or Apache-2.0 (ksni: Unlicense) |
+| base64 (reads Morphe's patches signature) | `crates/thurea-android` | Marshall Pierce and contributors, <https://github.com/marshallpierce/rust-base64> | MIT or Apache-2.0 |
 | rpgp (`pgp` crate: checks ReVanced's signatures) | `crates/thurea-android` | the rpgp authors, <https://github.com/rpgp/rpgp> | MIT or Apache-2.0 |
 | ARSCLib (merges Twitch's split APKs before patching) | Android app (`android/deps.sh`) | REAndroid, <https://github.com/REAndroid/ARSCLib> | Apache-2.0 |
 | aapt2 (rebuilds resources while patching) | Android app, `lib/*/libaapt2.so` (`android/deps.sh`, taken from ReVanced Manager's release APK) | The Android Open Source Project, built for Android by ReVanced | Apache-2.0 |
@@ -38,7 +39,8 @@ own releases and never bundled into Thurea.
 
 | What | Used for | Author | License |
 |---|---|---|---|
-| Morphe patches | ad-free pinned YouTube / YouTube Music on Android | MorpheApp, <https://github.com/MorpheApp/morphe-patches> | GPL-3.0 |
+| Morphe patches | ad-free pinned YouTube / YouTube Music on Android, patched on the phone (signature checked) | MorpheApp, <https://github.com/MorpheApp/morphe-patches> | GPL-3.0 |
+| Morphe Patcher (inside Morphe Manager's release APK; loaded, never installed) | patching YouTube / YouTube Music on the phone | MorpheApp, <https://github.com/MorpheApp/morphe-manager> | GPL-3.0 |
 | MicroG-RE | Google sign-in for the patched apps | MorpheApp, <https://github.com/MorpheApp/MicroG-RE> | Apache-2.0 |
 | ReVanced patches | pinned Twitch on Android, patched on the phone (from <https://api.revanced.app>, signature checked) | ReVanced, <https://gitlab.com/ReVanced/revanced-patches> | GPL-3.0 |
 | ReVanced Patcher and Library (inside ReVanced Manager's release APK; loaded, never installed) | patching Twitch on the phone | ReVanced, <https://github.com/ReVanced/revanced-manager> | GPL-3.0 |

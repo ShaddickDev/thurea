@@ -23,6 +23,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
 pub mod chrome;
+pub mod morphe;
 pub mod releases;
 pub mod screen_time;
 pub mod twitch;
@@ -965,6 +966,58 @@ pub extern "system" fn Java_com_thurea_guard_Native_duration<'l>(mut env: JNIEnv
     out(&mut env, r)
 }
 
+// ── Patching YouTube and YouTube Music on the phone (morphe.rs) ──
+
+/// "" if the patches bundle at `path` carries Morphe's signature, else why not.
+#[no_mangle]
+pub extern "system" fn Java_com_thurea_guard_Native_morpheSigned<'l>(mut env: JNIEnv<'l>, _: JClass<'l>, path: JString<'l>) -> jstring {
+    let p = jstr(&mut env, &path);
+    let r = morphe::verify_patches(&p).err().unwrap_or_default();
+    out(&mut env, r)
+}
+
+/// `kind`: "patches" or "manager" (Morphe's API answers), or "microg" (GitHub's latest-release
+/// answer; `abis` the phone's ABIs as JSON). `{"tag","url"}` or `{}`.
+#[no_mangle]
+pub extern "system" fn Java_com_thurea_guard_Native_morpheRelease<'l>(mut env: JNIEnv<'l>, _: JClass<'l>, kind: JString<'l>, body: JString<'l>, abis: JString<'l>) -> jstring {
+    let (k, b, a) = (jstr(&mut env, &kind), jstr(&mut env, &body), jstr(&mut env, &abis));
+    let r = match k.as_str() {
+        "patches" => morphe::patches_release(&b),
+        "manager" => morphe::manager_release(&b),
+        "microg" => morphe::microg_release(&b, &a),
+        _ => json!({}),
+    };
+    out(&mut env, r.to_string())
+}
+
+/// Is an APK (its certificates' SHA-256s, JSON) genuine `who`: "manager" (Morphe Manager),
+/// "youtube" or "music" (Google's)?
+#[no_mangle]
+pub extern "system" fn Java_com_thurea_guard_Native_morpheGenuine<'l>(mut env: JNIEnv<'l>, _: JClass<'l>, who: JString<'l>, certs: JString<'l>) -> jboolean {
+    let (w, c) = (jstr(&mut env, &who), jstr(&mut env, &certs));
+    jbool(if w == "manager" { morphe::genuine_manager(&c) } else { morphe::genuine_app(&w, &c) })
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_thurea_guard_Native_morphePlan<'l>(mut env: JNIEnv<'l>, _: JClass<'l>, app: JString<'l>, have: JString<'l>, tag: JString<'l>, targets: JString<'l>) -> jstring {
+    let (a, h, t, g) = (jstr(&mut env, &app), jstr(&mut env, &have), jstr(&mut env, &tag), jstr(&mut env, &targets));
+    let r = morphe::plan(&a, &h, &t, &g).to_string();
+    out(&mut env, r)
+}
+
+/// APKMirror steps for `app`: "release" (a = version) or "variant" (a = page, b = version,
+/// c = the phone's ABIs as JSON). The download pages after that are as for Twitch (`apkmirror`).
+#[no_mangle]
+pub extern "system" fn Java_com_thurea_guard_Native_morpheApkmirror<'l>(mut env: JNIEnv<'l>, _: JClass<'l>, step: JString<'l>, app: JString<'l>, a: JString<'l>, b: JString<'l>, c: JString<'l>) -> jstring {
+    let (s, p, x, y, z) = (jstr(&mut env, &step), jstr(&mut env, &app), jstr(&mut env, &a), jstr(&mut env, &b), jstr(&mut env, &c));
+    let r = match s.as_str() {
+        "release" => morphe::apkmirror_release(&p, &x),
+        "variant" => morphe::apkmirror_variant(&p, &x, &y, &z),
+        _ => String::new(),
+    };
+    out(&mut env, r)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1149,3 +1202,4 @@ pub extern "system" fn Java_com_thurea_guard_Native_apkmirror<'l>(mut env: JNIEn
     };
     out(&mut env, r)
 }
+

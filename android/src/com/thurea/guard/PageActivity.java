@@ -642,6 +642,7 @@ public class PageActivity extends Activity {
             c.addView(Ui.text(this, "Pinned " + DateFormat.getDateFormat(this).format(sp.getLong(app + ".since", 0))
                 + (Pins.selfPatched(this, app) ? " · updates when you patch a newer one in " + sp.getString(app + ".patches", "its manager")
                    : "twitch".equals(app) && Patcher.ours(this) ? " · patched on this phone, updates with each new ReVanced patches release"
+                   : !"twitch".equals(app) && Morphe.ours(this, app) ? " · patched on this phone, updates with each new Morphe patches release"
                    : " · never updates by itself") + (Pins.hasBackup(this, app) ? " · backup on phone ✓" : ""), 13, Ui.MUTED), Ui.gapTop(this, 12));
             LinearLayout btns = new LinearLayout(this);
             btns.addView(Ui.button(this, "Repair", problem != null, Ui.ACCENT, () -> confirmRepair(app)));
@@ -655,7 +656,7 @@ public class PageActivity extends Activity {
                 .setNegativeButton("Keep", null).show()), gap);
             btns.setEnabled(!busy);
             c.addView(btns, Ui.gapTop(this, 14));
-            if ("twitch".equals(app)) twitchStatus(c);
+            if ("twitch".equals(app)) twitchStatus(c); else if (Morphe.ours(this, app) || Morphe.running(this)) morpheStatus(c);
             col.addView(c);
         }
         // Not pinned: one tap to pin from the phone's backup; otherwise patch it yourself (optional).
@@ -667,10 +668,11 @@ public class PageActivity extends Activity {
                 intro = true;
                 LinearLayout n = Ui.card(this);
                 n.setBackground(Ui.shape(0xFF1E2A3A, Ui.dp(this, 20), 0, 0));
-                n.addView(Ui.title(this, "Patch apps yourself (optional)", 16));
-                n.addView(Ui.text(this, "Ad-free versions are made on this phone with open-source patch managers. You choose and run the patches "
-                    + "yourself and are responsible for using them. When a manager installs a patched app, Thurea pins it: "
-                    + "it can't be uninstalled, the official app is hidden, and a backup is kept.", 14, Ui.MUTED), Ui.gapTop(this, 6));
+                n.addView(Ui.title(this, "Patch apps (optional)", 16));
+                n.addView(Ui.text(this, "Ad-free versions are made on this phone from open-source patches (Morphe for YouTube, ReVanced for Twitch). "
+                    + "You choose to patch them and are responsible for using them. Once a patched app is installed, Thurea pins it: "
+                    + "it can't be uninstalled, the official app is hidden, and a backup is kept. Apps you patch yourself in "
+                    + "Morphe Manager or ReVanced Manager are pinned the same way.", 14, Ui.MUTED), Ui.gapTop(this, 6));
                 col.addView(n);
             }
             LinearLayout c = Ui.card(this);
@@ -697,10 +699,16 @@ public class PageActivity extends Activity {
                 }
                 twitchStatus(c);
             } else {
-                c.addView(Ui.text(this, "With Morphe Manager: pick " + Pins.label(app) + ", download the version it suggests, patch, install. "
-                    + "Sign-in goes through MicroG-RE.", 14, Ui.MUTED), Ui.gapTop(this, 8));
-                c.addView(appStep(Apps.MICROG, false), Ui.gapTop(this, 12));
-                c.addView(appStep(Apps.MORPHE, true), Ui.gapTop(this, 10));
+                c.addView(Ui.text(this, "Thurea makes ad-free " + Pins.label(app) + " on this phone with Morphe's patches, then keeps it up to date. "
+                    + "It downloads only files it can check: the patches signed by Morphe, the patcher signed by Morphe Manager's key, "
+                    + Pins.label(app) + " signed by Google, and MicroG-RE (for Google sign-in) signed by its own key. "
+                    + "The official app stays installed but hidden.", 14, Ui.MUTED), Ui.gapTop(this, 8));
+                if (!busy && !Morphe.running(this) && !Patcher.running(this)) {
+                    LinearLayout.LayoutParams blp = Ui.gapTop(this, 14);
+                    blp.width = Ui.WRAP;
+                    c.addView(Ui.button(this, "Patch " + Pins.label(app), true, Ui.ACCENT, () -> { Morphe.patch(this, app, null); render(); }), blp);
+                }
+                morpheStatus(c);
             }
             col.addView(c);
         }
@@ -716,7 +724,15 @@ public class PageActivity extends Activity {
         if (Patcher.running(this)) col.postDelayed(() -> { if (!isFinishing()) render(); }, 2000);
     }
 
-    private boolean anyBusy() { for (Apps.App a : Apps.ALL) if (Apps.busy(this, a)) return true; return false; }
+    /** What the on-phone Morphe patcher is doing, or last did (shared by YouTube and YouTube Music). */
+    private void morpheStatus(LinearLayout c) {
+        String st = Morphe.status(this);
+        if (st.isEmpty()) return;
+        c.addView(Ui.text(this, st, 13, st.startsWith("!") ? Ui.WARN : Ui.MUTED), Ui.gapTop(this, 10));
+        if (Morphe.running(this)) col.postDelayed(() -> { if (!isFinishing()) render(); }, 2000);
+    }
+
+        private boolean anyBusy() { for (Apps.App a : Apps.ALL) if (Apps.busy(this, a)) return true; return false; }
 
     /**
      * One app Thurea fetches: Get → (installer: Allow it to install apps) → Open.
@@ -780,7 +796,7 @@ public class PageActivity extends Activity {
 
         col.addView(Ui.section(this, "Optional"));
         LinearLayout l = Ui.list(this);
-        l.addView(Ui.row(this, "📌", "Ad-free YouTube, YT Music & Twitch", "Twitch is made on the phone; Thurea pins them all", () -> open(this, PINS)));
+        l.addView(Ui.row(this, "📌", "Ad-free YouTube, YT Music & Twitch", "Made on the phone; Thurea pins them and keeps them up to date", () -> open(this, PINS)));
         col.addView(l);
 
         col.addView(Ui.section(this, "Privacy"));

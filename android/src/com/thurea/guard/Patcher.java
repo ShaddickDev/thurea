@@ -468,9 +468,12 @@ final class Patcher {
         final ClassLoader cl;
         final Object unit;
 
-        Rv(Context c, File managerApk) throws Exception {
+        Rv(Context c, File managerApk) throws Exception { this(c, managerApk, "revanced"); }
+
+        /** Also for Morphe Manager's APK (Morphe): the same Kotlin runtime and apksig, in a cache of its own. */
+        Rv(Context c, File managerApk, String cache) throws Exception {
             managerApk.setWritable(false, false);           // Android 14+ refuses writable code files
-            File opt = new File(c.getCodeCacheDir(), "revanced"); opt.mkdirs();
+            File opt = new File(c.getCodeCacheDir(), cache); opt.mkdirs();
             cl = new DexClassLoader(managerApk.getPath(), opt.getPath(), null, ClassLoader.getSystemClassLoader().getParent());
             unit = cl.loadClass("kotlin.Unit").getField("INSTANCE").get(null);
         }
@@ -502,7 +505,7 @@ final class Patcher {
                         throw new Exception(t);
                     }
                 }
-            throw new Exception("ReVanced's patcher has no " + k.getSimpleName() + "." + name + " — this Thurea needs an update");
+            throw new Exception("the patcher has no " + k.getSimpleName() + "." + name + " — this Thurea needs an update");
         }
 
         /**
