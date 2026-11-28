@@ -7,7 +7,8 @@
 #   release/auto-release.sh [COMMIT]       (default: HEAD)
 #   release/auto-release.sh --dry-run ...  build and sign, but don't publish or tag
 #
-# The version is the last release's, plus one in the last place (1.0.0 → 1.0.1); put a
+# The version is the last release's, plus one in the last place (1.0.0 → 1.0.1), carrying at
+# ten (1.0.9 → 1.1.0, 1.9.9 → 2.0.0); put a
 # different one in release/VERSION in the commit to jump (e.g. 1.1.0). A commit that's already
 # released, or that only changes documentation, is skipped.
 #
@@ -33,13 +34,19 @@ fi
 python3 "$R/release/check-public.py" --commits "$SHA"
 
 # Version: the commit's release/VERSION if it's newer than every release so far, else the newest
-# release + 0.0.1. "Released so far" = git tags, GitHub's latest release, and local dist-X.Y.Z builds.
+# release + 0.0.1 (carrying at ten). "Released so far" = git tags, GitHub's latest release, and local dist-X.Y.Z builds.
 ver_gt() { [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -1)" = "$1" ] && [ "$1" != "$2" ]; }
 IN_COMMIT=$(git -C "$R" show "$SHA:release/VERSION" | tr -d '[:space:]')
 PUBLISHED=$(gh release view --repo "${THUREA_REPO:-ShaddickDev/thurea}" --json tagName -q .tagName 2>/dev/null || true)
 BASEV=$( { echo "${LAST#v}"; echo "${PUBLISHED#v}"; ls -d "$R"/dist-[0-9]* 2>/dev/null | sed 's/.*dist-//'; } | { grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' || true; } | sort -V | tail -1 || true)
 if [ -z "$BASEV" ] || ver_gt "$IN_COMMIT" "$BASEV"; then VER=$IN_COMMIT
-else IFS=. read -r a b c <<< "$BASEV"; VER="$a.$b.$((c + 1))"; fi
+else
+  # One more in the last place, carrying at ten: 1.0.9 → 1.1.0, 1.9.9 → 2.0.0.
+  IFS=. read -r a b c <<< "$BASEV"; c=$((c + 1))
+  if [ "$c" -ge 10 ]; then c=0; b=$((b + 1)); fi
+  if [ "$b" -ge 10 ]; then b=0; a=$((a + 1)); fi
+  VER="$a.$b.$c"
+fi
 LOG=$LOGDIR/v$VER.log
 say "Releasing $(git -C "$R" log -1 --format='%h %s' "$SHA") as Thurea $VER (log: $LOG)"
 
