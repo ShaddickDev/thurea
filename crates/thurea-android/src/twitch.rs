@@ -137,6 +137,81 @@ pub fn genuine_manager(certs_json: &str) -> bool {
     cert_in(&certs, MANAGER_CERTS)
 }
 
+// ── APKMirror (where the official Twitch comes from; its signature is what's trusted) ──
+
+/// Twitch's pages on APKMirror.
+pub const APKMIRROR: &str = "https://www.apkmirror.com";
+const TWITCH_PAGES: &str = "/apk/twitch-interactive-inc/twitch/";
+
+/// "25.3.0" → "twitch-live-streaming-25-3-0", APKMirror's name for that release.
+fn slug(version: &str) -> String {
+    format!("twitch-live-streaming-{}", version.replace('.', "-"))
+}
+
+/// The page of Twitch `version` on APKMirror ("" if it isn't a plain version number).
+pub fn apkmirror_release(version: &str) -> String {
+    if !plain(version) {
+        return String::new();
+    }
+    format!("{APKMIRROR}{TWITCH_PAGES}{}-release/", slug(version))
+}
+
+/// The value of every `href="…"` in `html`, `&amp;` decoded.
+fn hrefs(html: &str) -> impl Iterator<Item = String> + '_ {
+    html.split("href=\"").skip(1).filter_map(|s| s.split('"').next()).map(|h| h.replace("&amp;", "&"))
+}
+
+/// Only these characters appear in the addresses Thurea follows.
+fn tidy(path: &str) -> bool {
+    !path.is_empty() && path.chars().all(|c| c.is_ascii_alphanumeric() || "/-_.?=&".contains(c)) && !path.contains("..")
+}
+
+fn hex40(s: &str) -> bool {
+    s.len() == 40 && s.chars().all(|c| c.is_ascii_hexdigit())
+}
+
+/// From the release page of `version`: its first download variant (a bundle of the base APK and
+/// its splits; Thurea keeps the ones the phone needs). Only the variants table is read, not the
+/// lists of other releases around it. "" if there is none.
+pub fn apkmirror_variant(html: &str, version: &str) -> String {
+    let Some(start) = html.find("variants-table") else { return String::new() };
+    let table = &html[start..];
+    let table = &table[..table.find("listWidget").unwrap_or(table.len())];
+    let s = slug(version);
+    let prefix = format!("{TWITCH_PAGES}{s}-release/{s}");
+    hrefs(table)
+        .find(|h| h.starts_with(&prefix) && h.ends_with("-android-apk-download/") && tidy(h))
+        .map(|h| format!("{APKMIRROR}{h}"))
+        .unwrap_or_default()
+}
+
+/// From a variant page (`variant`: its address): the download button's page,
+/// `<variant>download/?key=<40 hex>`. "" if there is none.
+pub fn apkmirror_key_page(html: &str, variant: &str) -> String {
+    let Some(path) = variant.strip_prefix(APKMIRROR) else { return String::new() };
+    let prefix = format!("{path}download/?key=");
+    hrefs(html)
+        .find(|h| h.strip_prefix(&prefix).is_some_and(hex40))
+        .map(|h| format!("{APKMIRROR}{h}"))
+        .unwrap_or_default()
+}
+
+/// From the download page: the file's address (`download.php?id=<n>&key=<40 hex>`, which
+/// redirects to APKMirror's storage). "" if there is none.
+pub fn apkmirror_file(html: &str) -> String {
+    let Some(at) = html.find("id=\"download-link\"") else { return String::new() };
+    let prefix = "/wp-content/themes/APKMirror/download.php?id=";
+    hrefs(&html[at..])
+        .next()
+        .filter(|h| {
+            h.strip_prefix(prefix).and_then(|r| r.split_once("&key=")).is_some_and(|(id, key)| {
+                !id.is_empty() && id.chars().all(|c| c.is_ascii_digit()) && hex40(key)
+            })
+        })
+        .map(|h| format!("{APKMIRROR}{h}"))
+        .unwrap_or_default()
+}
+
 /// Is one of `certs` (SHA-256 hex of an APK's signing certificates) one of `pinned`?
 pub fn cert_in(certs: &[String], pinned: &[&str]) -> bool {
     certs.iter().any(|c| pinned.iter().any(|p| c.trim().eq_ignore_ascii_case(p)))
@@ -283,6 +358,49 @@ mod tests {
         assert_eq!(manager_release("{}"), json!({}));
         assert!(genuine_manager(&json!([MANAGER_CERTS[0]]).to_string()));
         assert!(!genuine_manager(&json!([TWITCH_CERTS[0]]).to_string()));
+    }
+
+    // Trimmed from APKMirror's real pages for Twitch 25.3.0 (November 2026).
+    const REL: &str = r##"<link rel="canonical" href="https://www.apkmirror.com/apk/twitch-interactive-inc/twitch/twitch-live-streaming-25-3-0-release/" />
+<a type="button" class="accent_bg btn btn-flat downloadButton variantsButton  smooth-scroll" data-google-interstitial="false" href="#downloads">
+<div class="table topmargin variants-table">
+<div class="table-row headerFont">
+<div class="table-cell rowheight addseparator expand pad dowrap-break-all">
+<a class="accent_color" href="/apk/twitch-interactive-inc/twitch/twitch-live-streaming-25-3-0-release/twitch-live-streaming-25-3-0-android-apk-download/">
+25.3.0                            </a>
+<span class="apkm-badge success" data-apkm-tooltip="APK bundle with base APK and 11 splits">BUNDLE</span>
+<span class="bubble p-static inlineBlock"><a href="/apk/twitch-interactive-inc/twitch/twitch-live-streaming-25-3-0-release/twitch-live-streaming-25-3-0-android-apk-download/#disqus_thread" data-disqus-identifier="10069792 http://www.apkmirror.com/?post_type=apps_post&amp;#038;p=10069792" title="View comments"></a></span>
+</div></div></div>
+<div class="listWidget">
+<a class="fontBlack" href="/apk/twitch-interactive-inc/twitch/twitch-live-streaming-32-3-0_beta-release/">Twitch: Live Streaming 32.3.0_BETA</a>"##;
+    const VARIANT: &str = r##"<a class="withoutripple accent_color" href="/apk/twitch-interactive-inc/twitch/twitch-live-streaming-25-3-0-release/">25.3.0</a>
+<a rel="nofollow" class="accent_bg btn btn-flat downloadButton dqt" href="/apk/twitch-interactive-inc/twitch/twitch-live-streaming-25-3-0-release/twitch-live-streaming-25-3-0-android-apk-download/download/?key=61b959232cd731fa133ce472945d3a44ec80587a">
+Download APK Bundle <br><span class="downloadButtonSubtitle">Base APK and 11 splits, 111.73 MB</span></a>
+<span class="bubble "><a href="/apk/twitch-interactive-inc/twitch/twitch-live-streaming-31-0-1-release/twitch-live-streaming-31-0-1-android-apk-download/#disqus_thread"></a></span>"##;
+    const DOWNLOAD: &str = r##"<script>var a = document.getElementById('download-link');</script>
+<p class="notes" style="margin-left: 5px;">Your download will start immediately. If not, please click <span style="font-weight: 500;"><a id="download-link" rel="nofollow" data-google-interstitial="false" href="/wp-content/themes/APKMirror/download.php?id=10069792&amp;key=bb6d1396ddff1e3d5665e62d0616e3d6af82992b">here</a></span>.</p>"##;
+
+    #[test]
+    fn apkmirror() {
+        let rel = apkmirror_release("25.3.0");
+        assert_eq!(rel, "https://www.apkmirror.com/apk/twitch-interactive-inc/twitch/twitch-live-streaming-25-3-0-release/");
+        assert_eq!(apkmirror_release("25.3.0-beta"), "");
+        let variant = apkmirror_variant(REL, "25.3.0");
+        assert_eq!(variant, format!("{rel}twitch-live-streaming-25-3-0-android-apk-download/"));
+        // Another version's page, or no variants table: nothing.
+        assert_eq!(apkmirror_variant(REL, "32.3.0"), "");
+        assert_eq!(apkmirror_variant(&REL.replace("variants-table", "x"), "25.3.0"), "");
+        let key = apkmirror_key_page(VARIANT, &variant);
+        assert_eq!(key, format!("{variant}download/?key=61b959232cd731fa133ce472945d3a44ec80587a"));
+        assert_eq!(apkmirror_key_page(&VARIANT.replace("?key=61b9", "?key=zz"), &variant), "");
+        assert_eq!(apkmirror_key_page(VARIANT, "https://example.com/x/"), "");
+        assert_eq!(
+            apkmirror_file(DOWNLOAD),
+            "https://www.apkmirror.com/wp-content/themes/APKMirror/download.php?id=10069792&key=bb6d1396ddff1e3d5665e62d0616e3d6af82992b"
+        );
+        assert_eq!(apkmirror_file(&DOWNLOAD.replace("download.php?id=10069792", "download.php?id=x")), "");
+        assert_eq!(apkmirror_file(&DOWNLOAD.replace("/wp-content", "https://evil.example/wp-content")), "");
+        assert_eq!(apkmirror_file("<a href=\"/x\">"), "");
     }
 
     #[test]

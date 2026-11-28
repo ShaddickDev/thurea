@@ -80,6 +80,10 @@
       <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
           android:value="Family protection: tells the household's other devices this phone is still protected"/>
     </service>
+    <service android:name=".PatchService" android:exported="false" android:foregroundServiceType="specialUse">
+      <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+          android:value="Patching Twitch on the phone: downloading, patching and installing take a few minutes"/>
+    </service>
     <service android:name=".ThureaVpn" android:permission="android.permission.BIND_VPN_SERVICE" android:exported="false">
       <intent-filter><action android:name="android.net.VpnService"/></intent-filter>
     </service>

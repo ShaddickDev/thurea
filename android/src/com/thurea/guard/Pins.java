@@ -456,6 +456,7 @@ final class Pins {
         try { dpm.setApplicationHidden(Policy.admin(c), sp.getString(app + ".official", ""), false); } catch (Exception ignored) {}
         sp.edit().remove(app + ".package").remove(app + ".official").remove(app + ".version").remove(app + ".patches").remove(app + ".since")
           .remove(app + ".warned").remove(app + ".source").commit();
+        if ("twitch".equals(app)) Patcher.stop(c);      // you unpinned it: no more automatic patching
         boolean any = false;
         for (String a : APPS) any |= isPinned(c, a) && needsMicrog(a);
         if (!any) {        // nothing left that signs in through MicroG-RE

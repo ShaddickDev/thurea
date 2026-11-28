@@ -28,6 +28,8 @@ public class ReapplyJob extends JobService {
                 try { MainActivity.saveStatus(this, Policy.apply(this)); } catch (Throwable ignored) {}
                 try { Pins.checkForUpdate(this); } catch (Throwable ignored) {}
                 try { Pins.updateMicrog(this, false); } catch (Throwable ignored) {}
+                // Patched Twitch: made on the phone the first time, then again with each new patches release.
+                try { Patcher.update(this); } catch (Throwable ignored) {}
                 try { Updater.check(this); } catch (Throwable ignored) {}
             } finally { jobFinished(p, false); }
         }).start();

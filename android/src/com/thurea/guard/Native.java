@@ -86,6 +86,12 @@ final class Native {
     static native boolean genuineManager(String certsJson);
     /** {"action": "current"|"error", "note"} or {"action": "patch", "patches", "twitch", "fresh"}. */
     static native String twitchPlan(String haveJson, String patchesTag, String compatibleJson);
+    /**
+     * APKMirror, one step at a time: "release" (a: version) → its page; "variant" (a: that page's
+     * HTML, b: version) → the bundle's page; "key" (a: HTML, b: bundle page) → the download page;
+     * "file" (a: HTML) → the file's address. "" when the page doesn't have what's expected.
+     */
+    static native String apkmirror(String step, String a, String b);
     /** Is version a newer than b? Number by number ("1.0.10" is newer than "1.0.9"). */
     static native boolean newerVersion(String a, String b);
     /** For this phone's plan (androidPlan's JSON): {"host", "doh_host"}, its family DNS and DoH server. */
