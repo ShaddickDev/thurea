@@ -61,28 +61,74 @@ final class Patcher {
 
     static File work(Context c) { return new File(c.getFilesDir(), "patcher"); }
 
-    static boolean running(Context c) { return prefs(c).getBoolean("running", false); }
+    /** Patching now? (A run killed halfway counts as over after an hour.) */
+    static boolean running(Context c) {
+        return System.currentTimeMillis() - prefs(c).getLong("running", 0) < 3600_000L;
+    }
 
     /** The last status line, for the Pinned apps screen. */
     static String status(Context c) { return prefs(c).getString("status", ""); }
 
     private static void status(Context c, String s) { prefs(c).edit().putString("status", s).putLong("at", System.currentTimeMillis()).apply(); }
 
-    /** Patches the Twitch bundle (.apkm, or a folder of split APKs) at `bundle` and pins it. */
+    /**
+     * Patches Twitch and pins it, in the background (PatchService). `bundle`: a Twitch bundle
+     * (.apkm, a folder of split APKs, or an APK) to use; null to fetch, from APKMirror, the version
+     * ReVanced's patches support.
+     */
     static void patchTwitch(Context c, File bundle) {
         Context app = c.getApplicationContext();
         if (running(app)) { status(app, "Already patching Twitch…"); return; }
-        prefs(app).edit().putBoolean("running", true).apply();
-        new Thread(() -> {
-            try { run(app, bundle); }
-            catch (Throwable t) {
-                String why = t.getMessage() == null ? t.toString() : t.getMessage();
-                status(app, "! Couldn't patch Twitch: " + why);
-                Pins.notify(app, 4, "Couldn't patch Twitch", why + "\n\nYour current Twitch is untouched.");
-            } finally {
-                prefs(app).edit().putBoolean("running", false).apply();
-            }
-        }, "thurea-patcher").start();
+        prefs(app).edit().putBoolean("auto", true).apply();
+        PatchService.start(app, bundle);
+    }
+
+    /** Does this phone want a patched Twitch? Yes once asked for, or if it has Twitch already. */
+    static boolean wanted(Context c) {
+        SharedPreferences p = prefs(c);
+        if (p.contains("auto")) return p.getBoolean("auto", false);
+        return Pins.isPinned(c, "twitch") || Pins.installed(c, TWITCH);
+    }
+
+    /** Stops the daily updates (Twitch was unpinned). */
+    static void stop(Context c) { prefs(c).edit().putBoolean("auto", false).apply(); }
+
+    /**
+     * From ReapplyJob (background thread), at most every 20 hours: patches Twitch the first time
+     * (a new phone, or one whose Twitch isn't patched by Thurea yet), and again when ReVanced
+     * releases new patches; those name the Twitch version to use, so Twitch updates follow them.
+     */
+    static void update(Context c) {
+        if (!Policy.isOwner(c) || running(c) || Pins.busy(c) || !wanted(c)) return;
+        SharedPreferences p = prefs(c);
+        long now = System.currentTimeMillis();
+        if (now - p.getLong("tried", 0) < 20 * 3600_000L) return;
+        p.edit().putLong("tried", now).apply();
+        try {
+            JSONObject rel = new JSONObject(Native.patchesRelease(text(API + "patches", MB)));
+            if (ours(c) && rel.optString("tag").equals(p.getString("twitch.patches", ""))) return;   // nothing new
+        } catch (Exception e) { return; }
+        PatchService.start(c, null);
+    }
+
+    /** Is the installed Twitch the one Thurea patched? */
+    static boolean ours(Context c) {
+        return Pins.isPinned(c, "twitch") && "thurea".equals(Pins.prefs(c).getString("twitch.source", ""))
+            && Pins.installed(c, TWITCH) && c.getPackageName().equals(Pins.installer(c, TWITCH));
+    }
+
+    /** Runs the whole job on this thread (PatchService). */
+    static void runNow(Context app, File bundle) {
+        if (running(app)) return;
+        prefs(app).edit().putLong("running", System.currentTimeMillis()).apply();
+        try { run(app, bundle); }
+        catch (Throwable t) {
+            String why = t.getMessage() == null ? t.toString() : t.getMessage();
+            status(app, "! Couldn't patch Twitch: " + why);
+            Pins.notify(app, 4, "Couldn't patch Twitch", why + "\n\nYour current Twitch is untouched. Thurea tries again tomorrow.");
+        } finally {
+            prefs(app).edit().remove("running").apply();
+        }
     }
 
     private static void run(Context c, File bundle) throws Exception {
@@ -108,6 +154,27 @@ final class Patcher {
         prune(w, rvp, rvpSig, mApk, mSig);
         Rv rv = new Rv(c, mApk);
 
+        status(c, "Loading ReVanced's patches " + tag + "…");
+        Set<Object> chosen = rv.twitchPatches(rvp);
+        JSONArray compatible = rv.compatible(chosen);
+        String target = null;
+        if (compatible.length() > 0) {        // [] : every chosen patch works on any version
+            JSONObject have = new JSONObject();
+            if (ours(c)) have.put("patches", prefs(c).getString("twitch.patches", "")).put("twitch", Pins.installedVersion(c, TWITCH));
+            JSONObject plan = new JSONObject(Native.twitchPlan(have.toString(), tag, compatible.toString()));
+            if ("error".equals(plan.optString("action"))) throw new Exception(plan.optString("note"));
+            if (bundle == null && "current".equals(plan.optString("action"))) {
+                status(c, "✓ " + plan.optString("note")); return;
+            }
+            target = plan.optString("twitch");
+        }
+        if (bundle == null) {
+            if (target == null) throw new Exception("ReVanced's patches don't name a Twitch version to download");
+            status(c, "Downloading Twitch " + target + " from APKMirror…");
+            bundle = new File(w, "twitch-" + target + ".apkm");
+            apkmirror(target, bundle);
+        }
+
         status(c, "Checking the Twitch download…");
         File parts = new File(w, "parts"); wipe(parts); parts.mkdirs();
         List<File> apks = unpack(bundle, parts);
@@ -118,18 +185,15 @@ final class Patcher {
         File merged = new File(w, "twitch-merged.apk");
         merge(parts, keep(apks), merged);
         wipe(parts);
+        if (bundle.getParentFile() != null && bundle.getParentFile().equals(w)) bundle.delete();   // a download of ours
         PackageInfo mi = c.getPackageManager().getPackageArchiveInfo(merged.getPath(), 0);
         if (mi == null || !TWITCH.equals(mi.packageName)) throw new Exception("the bundle isn't Twitch");
         String version = mi.versionName;
 
-        status(c, "Loading ReVanced's patches " + tag + "…");
-        Set<Object> chosen = rv.twitchPatches(rvp);
-        JSONArray compatible = rv.compatible(chosen);
-        if (compatible.length() > 0) {        // [] : every chosen patch works on any version
+        if (compatible.length() > 0) {
             boolean supported = false;
             for (int i = 0; i < compatible.length(); i++) supported |= compatible.getString(i).equals(version);
-            JSONObject plan = new JSONObject(Native.twitchPlan("{}", tag, compatible.toString()));
-            if (!supported) throw new Exception("ReVanced's patches " + tag + " support Twitch " + plan.optString("twitch", compatible.toString()) + ", not " + version);
+            if (!supported) throw new Exception("ReVanced's patches " + tag + " support Twitch " + target + ", not " + version);
         }
 
         status(c, "Patching Twitch " + version + " (this takes a few minutes)…");
@@ -202,6 +266,21 @@ final class Patcher {
             }
         }
         throw new Exception(url + ": too many redirects");
+    }
+
+    /**
+     * Downloads Twitch `version` from APKMirror, following its pages (release → bundle → download
+     * page → file). What it gets isn't trusted: every APK in it must be signed by Twitch (run()).
+     */
+    static void apkmirror(String version, File into) throws Exception {
+        String rel = Native.apkmirror("release", version, "");
+        String variant = Native.apkmirror("variant", text(rel, 4 * MB), version);
+        if (variant.isEmpty()) throw new Exception("APKMirror has no download of Twitch " + version);
+        String key = Native.apkmirror("key", text(variant, 4 * MB), variant);
+        if (key.isEmpty()) throw new Exception("APKMirror's page for Twitch " + version + " has changed — this Thurea needs an update");
+        String file = Native.apkmirror("file", text(key, 4 * MB), "");
+        if (file.isEmpty()) throw new Exception("APKMirror's download page has changed — this Thurea needs an update");
+        download(file, into, 600 * MB);
     }
 
     // ── The Twitch bundle ──

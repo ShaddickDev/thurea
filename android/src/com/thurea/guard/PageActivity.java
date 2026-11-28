@@ -641,6 +641,7 @@ public class PageActivity extends Activity {
             }
             c.addView(Ui.text(this, "Pinned " + DateFormat.getDateFormat(this).format(sp.getLong(app + ".since", 0))
                 + (Pins.selfPatched(this, app) ? " · updates when you patch a newer one in " + sp.getString(app + ".patches", "its manager")
+                   : "twitch".equals(app) && Patcher.ours(this) ? " · patched on this phone, updates with each new ReVanced patches release"
                    : " · never updates by itself") + (Pins.hasBackup(this, app) ? " · backup on phone ✓" : ""), 13, Ui.MUTED), Ui.gapTop(this, 12));
             LinearLayout btns = new LinearLayout(this);
             btns.addView(Ui.button(this, "Repair", problem != null, Ui.ACCENT, () -> confirmRepair(app)));
@@ -654,6 +655,7 @@ public class PageActivity extends Activity {
                 .setNegativeButton("Keep", null).show()), gap);
             btns.setEnabled(!busy);
             c.addView(btns, Ui.gapTop(this, 14));
+            if ("twitch".equals(app)) twitchStatus(c);
             col.addView(c);
         }
         // Not pinned: one tap to pin from the phone's backup; otherwise patch it yourself (optional).
@@ -685,9 +687,15 @@ public class PageActivity extends Activity {
                     c.addView(Ui.button(this, "Pin", true, Ui.ACCENT, () -> toast(Pins.repair(this, app))), blp);
                 }
             } else if ("twitch".equals(app)) {
-                c.addView(Ui.text(this, "With ReVanced Manager: if the official Twitch is installed, uninstall it first (the patched one has the same name). "
-                    + "In the manager pick Twitch, give it the Twitch APK it asks for, patch, install.", 14, Ui.MUTED), Ui.gapTop(this, 8));
-                c.addView(appStep(Apps.REVANCED, true), Ui.gapTop(this, 12));
+                c.addView(Ui.text(this, "Thurea makes ad-free Twitch on this phone with ReVanced's patches, then keeps it up to date. "
+                    + "It downloads only files it can check: the patches and patcher signed by ReVanced, and Twitch signed by Twitch. "
+                    + "If the official Twitch is installed it's replaced, so you sign in to Twitch once more.", 14, Ui.MUTED), Ui.gapTop(this, 8));
+                if (!busy && !Patcher.running(this)) {
+                    LinearLayout.LayoutParams blp = Ui.gapTop(this, 14);
+                    blp.width = Ui.WRAP;
+                    c.addView(Ui.button(this, "Patch Twitch", true, Ui.ACCENT, () -> { Patcher.patchTwitch(this, null); render(); }), blp);
+                }
+                twitchStatus(c);
             } else {
                 c.addView(Ui.text(this, "With Morphe Manager: pick " + Pins.label(app) + ", download the version it suggests, patch, install. "
                     + "Sign-in goes through MicroG-RE.", 14, Ui.MUTED), Ui.gapTop(this, 8));
@@ -697,6 +705,15 @@ public class PageActivity extends Activity {
             col.addView(c);
         }
         if (anyBusy()) col.postDelayed(() -> { if (!isFinishing()) render(); }, 2000);
+    }
+
+    /** What the on-phone patcher is doing, or last did. */
+    private void twitchStatus(LinearLayout c) {
+        String st = Patcher.status(this);
+        if (st.isEmpty()) return;
+        boolean bad = st.startsWith("!");
+        c.addView(Ui.text(this, st, 13, bad ? Ui.WARN : Ui.MUTED), Ui.gapTop(this, 10));
+        if (Patcher.running(this)) col.postDelayed(() -> { if (!isFinishing()) render(); }, 2000);
     }
 
     private boolean anyBusy() { for (Apps.App a : Apps.ALL) if (Apps.busy(this, a)) return true; return false; }
@@ -763,7 +780,7 @@ public class PageActivity extends Activity {
 
         col.addView(Ui.section(this, "Optional"));
         LinearLayout l = Ui.list(this);
-        l.addView(Ui.row(this, "📌", "Ad-free YouTube, YT Music & Twitch", "Patch them yourself; Thurea pins them", () -> open(this, PINS)));
+        l.addView(Ui.row(this, "📌", "Ad-free YouTube, YT Music & Twitch", "Twitch is made on the phone; Thurea pins them all", () -> open(this, PINS)));
         col.addView(l);
 
         col.addView(Ui.section(this, "Privacy"));

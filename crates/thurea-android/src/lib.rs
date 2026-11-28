@@ -1134,3 +1134,18 @@ pub extern "system" fn Java_com_thurea_guard_Native_twitchPlan<'l>(mut env: JNIE
     let r = twitch::plan(&h, &t, &c).to_string();
     out(&mut env, r)
 }
+
+/// APKMirror steps (twitch.rs): `step` is "release" (a = version), "variant" (a = page, b = version),
+/// "key" (a = page, b = variant address) or "file" (a = page). Returns the next address, or "".
+#[no_mangle]
+pub extern "system" fn Java_com_thurea_guard_Native_apkmirror<'l>(mut env: JNIEnv<'l>, _: JClass<'l>, step: JString<'l>, a: JString<'l>, b: JString<'l>) -> jstring {
+    let (s, x, y) = (jstr(&mut env, &step), jstr(&mut env, &a), jstr(&mut env, &b));
+    let r = match s.as_str() {
+        "release" => twitch::apkmirror_release(&x),
+        "variant" => twitch::apkmirror_variant(&x, &y),
+        "key" => twitch::apkmirror_key_page(&x, &y),
+        "file" => twitch::apkmirror_file(&x),
+        _ => String::new(),
+    };
+    out(&mut env, r)
+}
