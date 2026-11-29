@@ -33,7 +33,8 @@ async function familyRefresh() {
 }
 
 // The popup's tray actions (set up a phone, family, re-apply): handed to Thurea's helper, which
-// passes them to this computer's tray. thurea-tray answers with its page, opened here in a tab.
+// opens them in the Thurea window on Linux (the tray on Windows). A helper that answers with an
+// address (older versions) gets it opened here in a tab.
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (!msg || msg.type !== "thurea:open" || sender.id !== chrome.runtime.id) return;
   if (!["main", "phone", "reset", "family", "reapply"].includes(msg.what)) return;

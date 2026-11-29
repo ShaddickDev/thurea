@@ -29,10 +29,11 @@ sudo dnf install https://github.com/ShaddickDev/thurea/releases/latest/download/
 ```
 
 **Omarea on Omarchy.** The package fits Omarea, Thurea's Omarchy app, into every Omarchy user's
-desktop by itself: the widget in the bar (Waybar on Omarchy 3), an **Omarea** submenu in the
-Omarchy menu (SUPER + SPACE), **SUPER + CTRL + U** for Omarea and **SUPER + SHIFT + CTRL + U** for
-Family, notifications when a child asks for something, and Omarchy's theme everywhere, the family
-centre included. Everything is in [docs/omarea.md](omarea.md).
+desktop by itself, as one app: **Omarea** in the app launcher and the Omarchy menu
+(SUPER + SPACE), **SUPER + CTRL + U**, and the widget in the bar (Waybar on Omarchy 3) all open the
+same window, with status, Family, Phones, Downloads and Settings in it. Notifications when a child
+asks for something, and Omarchy's theme everywhere. Everything is in [docs/omarea.md](omarea.md).
+On other desktops the same window is **Thurea** in the app launcher (and the tray icon).
 
 ```sh
 omarea doctor      # check that every piece is in place
@@ -52,10 +53,10 @@ anti-cheat (Valorant's Vanguard, Easy Anti-Cheat, BattlEye) keep working: see
 
 **Android.** Thurea runs a phone as its device owner, so it goes on at setup:
 
-* *New or factory-reset phone:* on a computer with Thurea, open the tray / Omarea →
-  **Set up a phone** (or `thurea setup-phone`), tap the phone's first Welcome screen 6 times and
-  scan the code.
-* *Phone already in use, nothing erased:* **Keep my phone** in the same window (or
+* *New or factory-reset phone:* on a computer with Thurea, open Thurea / Omarea → **Phones** →
+  **New or reset phone** (or `thurea setup-phone`), tap the phone's first Welcome screen 6 times
+  and scan the code.
+* *Phone already in use, nothing erased:* **Phones** → **Keep my phone** in the same window (or
   `thurea adopt-phone`), with Wireless debugging or a USB cable.
 * *No computer:* host `thurea-android.apk` yourself and make a setup code with
   `android/make-qr.sh https://…/Thurea.apk`.
@@ -75,12 +76,14 @@ Parents managing their children's devices.
 Install Thurea on every device first (above) — the parents' own devices included: parents get
 the adult protection, children get the stricter one, and one family links them.
 
-1. **One household.** On the first computer: `sudo thurea init` — it prints a pairing code. On
-   every other computer: `sudo thurea join CODE`. Phones set up from a computer in the household
-   (Set up a phone / Keep my phone) join it by themselves; a phone that already has Thurea joins
-   with `sudo thurea pair-android` over USB.
+1. **One household.** On the first computer, open Thurea (Omarea on Omarchy) → **Family** →
+   *Start our household*. On every other computer: **Family** → *We already have one*, and paste
+   the pairing code from the first computer's **Settings** → *Household* → *Show the code*. Each
+   asks for admin once, in a window. Phones set up from a computer in the household (**Phones**)
+   join it by themselves; a phone that already has Thurea joins with `sudo thurea pair-android`
+   over USB. (From a terminal: `sudo thurea init` and `sudo thurea join CODE`.)
 2. **Start the family** on a parent's device: on the phone, Thurea → **Family** → *Start a
-   family*; on a computer, **Family** in the tray or Omarea (it asks for admin once), or
+   family*; on a computer, the next step in the same **Family** page (it asks for admin once), or
    `sudo thurea family create "Your name"`.
 3. **The other parent:** on their phone, Family → *I'm a parent too*; on their computer,
    `thurea family join "Name"`. Approve it on your device only if both show the same 6-digit code.
@@ -96,4 +99,4 @@ the adult protection, children get the stricter one, and one family links them.
 7. **Away from home** (optional): run your own relay — see [below](parents-and-children.md#your-own-relay-reach-the-family-from-anywhere).
 
 Day to day, requests come to the parents' phones as notifications and to the computers' **Family**
-window (`thurea control-center`).
+page of the Thurea window (`thurea control-center`).

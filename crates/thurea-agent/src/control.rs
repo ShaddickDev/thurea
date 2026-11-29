@@ -1,8 +1,11 @@
-//! `thurea control-center`: the parents' control center, a page in a browser window served
-//! from this computer only (127.0.0.1, a random port, a one-time token). The same page opens from
-//! the Omarchy bar, the Linux tray, the Windows tray and the browser extension's Thurea tab. It
-//! runs as the parent — no admin — and changes go through [`crate::family`] (signed with the
-//! parent's own key).
+//! `thurea control-center`: the Thurea window, one app for everything Thurea does on a computer:
+//! protection status, the verse of the day, the household and family (requests, children, screen
+//! time, devices), phone setup, video downloads and settings. A page in an app window served from
+//! this computer only (127.0.0.1, a random port, a one-time token). The same window opens from the
+//! app launcher, the Omarchy bar and menu, the Linux tray, the Windows tray and the browser
+//! extension's Thurea tab. It runs as the user — no admin — and family changes go through
+//! [`crate::family`] (signed with the parent's own key); the few steps that need admin (starting
+//! or joining a household, starting a family) ask for it once, in a window.
 //!
 //! `thurea control-center` is a launcher: it shows the window that is already open, or starts
 //! the page's server in the background (`thurea control-center --serve`) and opens a window on
@@ -90,14 +93,14 @@ pub fn run(args: &[String]) -> Result<String, String> {
         Some(u) => u,
         None => start()?,
     };
-    // --page downloads: open on that page (the extension's "Open in Thurea").
+    // --page downloads | family | phone | newphone | settings: open on that page.
     let url = match args.iter().position(|a| a == "--page").and_then(|i| args.get(i + 1)) {
-        Some(p) if p.chars().all(|c| c.is_ascii_lowercase()) => format!("{url}#/{p}"),
+        Some(p) if !p.is_empty() && p.chars().all(|c| c.is_ascii_lowercase()) => format!("{url}#/{}", if p == "family" { "overview" } else { p }),
         _ => url,
     };
     let shown = args.iter().any(|a| a == "--no-browser") || std::env::var_os("THUREA_NO_BROWSER").is_some() || !open(&url);
     if shown {
-        Ok(format!("Thurea's family control center is open at:\n  {url}\n(open it in a browser on this computer; it closes 30 minutes after the page is closed)"))
+        Ok(format!("Thurea is open at:\n  {url}\n(open it in a browser on this computer; it closes 30 minutes after the page is closed)"))
     } else {
         Ok(String::new())
     }
@@ -129,16 +132,17 @@ fn serve() -> Result<String, String> {
     // One change at a time: each reads the policy, signs a newer one and hands it over.
     let changes = Arc::new(Mutex::new(()));
     let token = Arc::new(token);
+    let phones = crate::phones::Phones::default();
     while last.lock().map(|l| l.elapsed() < IDLE).unwrap_or(false) {
         match listener.accept() {
             Ok((c, _)) => {
-                let (last, changes, token) = (last.clone(), changes.clone(), token.clone());
+                let (last, changes, token, phones) = (last.clone(), changes.clone(), token.clone(), phones.clone());
                 // A thread each: browsers open spare connections that send nothing, and one of
                 // those must never hold up the page (or a slow admin prompt hold up the rest).
                 std::thread::spawn(move || {
                     let _ = c.set_nonblocking(false);
                     let _ = c.set_read_timeout(Some(Duration::from_secs(15)));
-                    if handle(c, port, &token, &changes) {
+                    if handle(c, port, &token, &changes, &phones) {
                         if let Ok(mut l) = last.lock() {
                             *l = Instant::now();
                         }
@@ -148,6 +152,7 @@ fn serve() -> Result<String, String> {
             Err(_) => std::thread::sleep(Duration::from_millis(40)),
         }
     }
+    phones.stop();
     // Only remove the session file if it is still ours.
     let sf = session_file();
     if std::fs::read_to_string(&sf).ok().and_then(|s| serde_json::from_str::<Value>(&s).ok()).is_some_and(|v| v["pid"] == std::process::id()) {
@@ -264,7 +269,7 @@ fn respond(mut c: TcpStream, code: &str, ctype: &str, body: &[u8]) {
 }
 
 /// Serves one request; true if it was a genuine one (keeps the server alive).
-fn handle(c: TcpStream, port: u16, token: &str, changes: &Mutex<()>) -> bool {
+fn handle(c: TcpStream, port: u16, token: &str, changes: &Mutex<()>, phones: &crate::phones::Phones) -> bool {
     let mut r = BufReader::new(match c.try_clone() { Ok(x) => x, Err(_) => return false });
     let mut line = String::new();
     if r.read_line(&mut line).is_err() {
@@ -304,6 +309,30 @@ fn handle(c: TcpStream, port: u16, token: &str, changes: &Mutex<()>) -> bool {
             v["now"] = json!(thurea_core::now());
             respond(c, "200 OK", "application/json", v.to_string().as_bytes())
         }
+        // The home screen: protection, the verse of the day, the app's own settings.
+        ("GET", "/api/home") => respond(c, "200 OK", "application/json", home().to_string().as_bytes()),
+        ("POST", "/api/prefs") if marked => {
+            let v = body(&mut r, len);
+            let key = s(&v, "key");
+            let out = if matches!(key, "verses" | "animation") {
+                crate::prefs::set(key, v["on"] != false).map(|_| "Saved.".to_string())
+            } else {
+                Err("unknown setting".into())
+            };
+            respond(c, "200 OK", "application/json", reply(out).to_string().as_bytes())
+        }
+        ("POST", "/api/reapply") if marked => respond(c, "200 OK", "application/json", reply(reapply()).to_string().as_bytes()),
+        // Phone setup (Linux; the Windows tray has its own).
+        ("GET", "/api/phone") => respond(c, "200 OK", "application/json", phones.json().to_string().as_bytes()),
+        ("POST", "/api/phone/start") if marked => {
+            let v = body(&mut r, len);
+            phones.start(v["wifi"] != false, s(&v, "mode") == "keep");
+            respond(c, "200 OK", "application/json", b"{\"ok\":true}")
+        }
+        ("POST", "/api/phone/stop") if marked => {
+            phones.stop();
+            respond(c, "200 OK", "application/json", b"{\"ok\":true}")
+        }
         // The Omarchy theme's colours, so the page matches the desktop and follows theme switches.
         ("GET", "/api/theme") => respond(c, "200 OK", "application/json", omarchy_theme().to_string().as_bytes()),
         // Video downloads: the same list as the browser extension's (see downloads.rs).
@@ -322,15 +351,10 @@ fn handle(c: TcpStream, port: u16, token: &str, changes: &Mutex<()>) -> bool {
             respond(c, "200 OK", "application/json", crate::downloads::reply(&v).to_string().as_bytes());
         }
         ("POST", "/api/do") if marked => {
-            let mut body = vec![0u8; len];
-            let _ = r.read_exact(&mut body);
-            let v: Value = serde_json::from_slice(&body).unwrap_or_default();
+            let v = body(&mut r, len);
             let out = {
                 let _one = changes.lock();
-                match act(&v) {
-                    Ok(m) => json!({ "ok": true, "msg": m }),
-                    Err(e) => json!({ "ok": false, "msg": e }),
-                }
+                reply(act(&v))
             };
             respond(c, "200 OK", "application/json", out.to_string().as_bytes());
         }
@@ -394,6 +418,60 @@ fn theme_colors(text: &str) -> serde_json::Map<String, Value> {
     out
 }
 
+fn body(r: &mut BufReader<TcpStream>, len: usize) -> Value {
+    let mut b = vec![0u8; len];
+    let _ = r.read_exact(&mut b);
+    serde_json::from_slice(&b).unwrap_or_default()
+}
+
+fn reply(r: Result<String, String>) -> Value {
+    match r {
+        Ok(m) => json!({ "ok": true, "msg": m }),
+        Err(e) => json!({ "ok": false, "msg": e }),
+    }
+}
+
+/// What the home screen shows.
+fn home() -> Value {
+    let v = thurea_core::verses::today(crate::prefs::utc_offset());
+    let (abbr, notice) = thurea_core::verses::translation();
+    json!({
+        "status": crate::platform::desktop_status(),
+        "verse": { "ref": v.reference, "text": v.text, "translation": abbr, "notice": notice },
+        "prefs": Value::Object(crate::prefs::load()),
+        "household": crate::config::config_path().exists(),
+        // Phone setup in this window: Linux (and macOS). Windows' tray sets up phones itself.
+        "phones": cfg!(not(windows)),
+        "omarchy": crate::browser::on_omarchy(),
+        "version": env!("CARGO_PKG_VERSION"),
+    })
+}
+
+fn reapply() -> Result<String, String> {
+    #[cfg(windows)]
+    let r = Command::new("powershell.exe")
+        .args(["-NoProfile", "-WindowStyle", "Hidden", "-Command", "Start-Process schtasks.exe -ArgumentList '/run','/tn','\\Thurea\\Thurea' -Verb RunAs -WindowStyle Hidden -Wait"])
+        .stdin(Stdio::null())
+        .status();
+    #[cfg(not(windows))]
+    let r = Command::new("pkexec").args(["systemctl", "start", "thurea.service"]).stdin(Stdio::null()).status();
+    match r {
+        Ok(s) if s.success() => Ok("Protection re-applied.".into()),
+        _ => Err("couldn't re-apply (not authorised?). Thurea re-applies by itself every 5 minutes".into()),
+    }
+}
+
+/// A household pairing code as `thurea join` takes it: 64 hex characters (dashes and spaces
+/// allowed, as `thurea code` groups them).
+fn code_ok(code: &str) -> Result<String, String> {
+    let c: String = code.chars().filter(|c| !matches!(c, ' ' | '-' | '\n' | '\r' | '\t')).collect();
+    if thurea_core::crypto::parse_key(&c).is_some() {
+        Ok(c.to_ascii_lowercase())
+    } else {
+        Err("that pairing code isn't right: it's 64 letters and digits, shown in Thurea → Settings on the household's first computer".into())
+    }
+}
+
 fn s<'a>(v: &'a Value, k: &str) -> &'a str {
     v[k].as_str().unwrap_or("")
 }
@@ -423,6 +501,13 @@ fn relay_ok(addr: &str) -> bool {
 
 fn act(v: &Value) -> Result<String, String> {
     match s(v, "action") {
+        // The household: this computer starts one, or joins one with the first computer's code.
+        "household-start" => elevated(&["init"]).map(|_| "This computer started your household. Phones you set up from here join it.".into()),
+        "household-join" => {
+            let code = code_ok(s(v, "code"))?;
+            elevated(&["join", &code]).map(|_| "This computer joined your household. It appears on your other devices within a minute.".into())
+        }
+        "household-code" => elevated(&["code"]),
         "create" => {
             let name = name_ok(s(v, "name"))?;
             elevated(&["family", "create", name]).map(|_| format!("Family started — {name} is a parent."))

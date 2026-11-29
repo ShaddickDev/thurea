@@ -29,16 +29,18 @@ done
 for f in resolved.conf networkmanager-dns.conf apt-deny-browsers dnf-deny-browsers.conf thurea.nft README; do
   inst 644 "$F/$f" "usr/share/thurea/$f"
 done
-# Omarchy first: Omarea, Thurea's Omarchy app. The shell plugin (linked into every Omarchy user's
-# plugins by `omarea install`, which thurea-omarchy runs for each of them), its launcher entries
-# and icon.
+# One app: Thurea's single launcher entry, the Thurea window (`thurea control-center`). On
+# Omarchy, `omarea install` puts the same entry, named Omarea, in each user's own applications
+# folder in its place. Then Omarea's shell plugin (linked into every Omarchy user's plugins by
+# `omarea install`, which thurea-omarchy runs for each of them) and the icon.
 install -dm755 "$D/usr/share/thurea"
 cp -r "$L/omarchy-plugin/omarea" "$D/usr/share/thurea/omarchy-plugin"
 find "$D/usr/share/thurea/omarchy-plugin" -type d -exec chmod 755 {} + -o -type f -exec chmod 644 {} +
-for a in omarea omarea-family omarea-phone; do inst 644 "$F/$a.desktop" "usr/share/applications/$a.desktop"; done
+inst 644 "$F/thurea.desktop" usr/share/applications/thurea.desktop
 # The icon comes with DATA (release/build.sh stages linux/ on its own, away from extension/).
 ICON=$DATA/omarea.svg; [ -f "$ICON" ] || ICON=$L/../extension/icons/thurea.svg
 inst 644 "$ICON" usr/share/icons/hicolor/scalable/apps/omarea.svg
+inst 644 "$ICON" usr/share/icons/hicolor/scalable/apps/thurea.svg
 
 # The Rust agent and tray, the Android app the phone setup serves, the shared data.
 inst 755 "$DATA/thurea"      usr/bin/thurea

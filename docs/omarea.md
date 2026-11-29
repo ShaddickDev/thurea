@@ -13,11 +13,11 @@ reinstalled Omarchy, get it on Thurea's next check (every 5 minutes).
 
 | | Omarchy 4 (omarchy-shell) | Omarchy 3 (Waybar, Walker, mako) |
 |---|---|---|
-| **Bar** | The Omarea widget, first on the right: Thurea's shield, with a dot in the theme's accent colour while a family request waits. Click for the panel, middle-click to set up a phone | An Omarea module first in Waybar's right side, with the same clicks, and right-click for Family |
-| **Panel** | The shield draws itself; protection status, the verse of the day, the family's requests and each child's screen time today, Set up a phone, Family, Re-apply, Settings. Keys: **F** family, **D** downloads, **P** phone, **R** re-apply, **S** settings, **Esc** close | Thurea's window (thurea-tray, also in Waybar's tray) |
-| **Menu** | An **Omarea** submenu in the Omarchy menu (SUPER + SPACE): Open Omarea, Family, Video downloads, Set up a phone, Keep my phone, Re-apply protection, Notifications (✓ when on), Check Omarea. All searchable: try "parental" or "screen time" | — (the launcher entries below) |
-| **Launcher** | Omarea, Omarea Family and Omarea: Set up a phone in the app launcher | The same in Walker |
-| **Keys** | **SUPER + CTRL + U** Omarea · **SUPER + SHIFT + CTRL + U** Family, listed with their names in SUPER + K | The same |
+| **The app** | **Omarea**, one window for everything: Home (protection, the verse of the day), Family (setting up the household and the family, requests, each child, devices), Phones (new or in-use phones by QR), Downloads and Settings. It is `thurea control-center`, in the theme's colours | The same |
+| **Bar** | The Omarea widget, first on the right: Thurea's shield, with a dot in the theme's accent colour while a family request waits. Click for a quick look (the panel), with buttons into the app | An Omarea module first in Waybar's right side; click opens the app |
+| **Menu** | One **Omarea** entry in the Omarchy menu (SUPER + SPACE) that opens the app. Searchable: try "parental", "screen time" or "phone" | — (the launcher entry below) |
+| **Launcher** | One entry, **Omarea**, in the app launcher (it takes the place of Thurea's own entry, so there is never two) | The same in Walker |
+| **Keys** | **SUPER + CTRL + U** opens Omarea, listed with its name in SUPER + K | The same |
 | **Notifications** | Omarchy's own, with buttons: a child asks for an app or a site (*Open Family*), protection stopped for more than a moment (*Re-apply now*) and is back, a child has 10 minutes of screen time left | The same through mako, without buttons |
 | **Theme** | Colours, fonts, spacing and motion are the shell's (`qs.Commons`), so the widget changes with the theme. The family centre (`thurea control-center`) reads the current theme's `colors.toml` and recolours itself within seconds of a theme switch, with secondary text and button labels kept readable (4.5:1 and 3:1 contrast) on every theme | The same for the family centre; the Waybar module uses Waybar's theme colours |
 
@@ -27,11 +27,13 @@ and an old request isn't announced again after a restart.
 ## Commands
 
 ```sh
-omarea                  # open Omarea (the panel)
-omarea family           # the family control centre
-omarea downloads        # video downloads
-omarea phone            # set up a new or factory-reset Android phone
-omarea keep-phone       # set up a phone that's already in use (nothing erased)
+omarea                  # open Omarea, the app (the one window)
+omarea family           # … on Family
+omarea downloads        # … on video downloads
+omarea phone            # … on Phones: a new or factory-reset Android phone
+omarea keep-phone       # … on Phones: a phone that's already in use (nothing erased)
+omarea settings         # … on Settings
+omarea toggle           # the bar panel, a quick look (Omarchy 4)
 omarea reapply          # re-apply Thurea's protection now
 omarea status           # one line; --json for Thurea's report; --waybar for Waybar
 omarea notifications on | off | toggle
@@ -53,8 +55,9 @@ files (everything under `$OMARCHY_PATH` stays untouched, so Omarchy's updates ne
 |---|---|---|
 | `~/.config/omarchy/plugins/thurea.omarea` | a link to the plugin Thurea's package keeps up to date (`/usr/share/thurea/omarchy-plugin`) | 4 |
 | `~/.config/omarchy/shell.json` | Omarea's place in the bar, through the running shell's own `enablePlugin` when it's running | 4 |
-| `~/.config/omarchy/extensions/omarchy-menu.jsonc` | the Omarea submenu | 4 |
-| `~/.config/hypr/bindings.lua` (4) or `bindings.conf` (3) | the two keybindings | both |
+| `~/.config/omarchy/extensions/omarchy-menu.jsonc` | the Omarea entry | 4 |
+| `~/.config/hypr/bindings.lua` (4) or `bindings.conf` (3) | the keybinding | both |
+| `~/.local/share/applications/thurea.desktop` | the launcher entry, named Omarea (removed by `omarea uninstall`) | both |
 | `~/.config/waybar/config.jsonc`, `style.css` | the Omarea module and its style | 3 |
 | `~/.config/thurea/` | Omarea's own marks (installed, placed in the bar once, uninstalled) and `omarea.conf` | both |
 

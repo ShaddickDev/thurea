@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Thurea
+GenericName=Family protection
+Comment=Protection status, family, phone setup, video downloads and settings in one app
+Exec=thurea control-center
+TryExec=thurea
+Icon=thurea
+Terminal=false
+Categories=System;Security;
+Keywords=family;parental;children;kids;screen time;approve;phone;android;qr;download;video;protection;omarea;
+StartupNotify=false

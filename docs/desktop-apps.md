@@ -1,6 +1,10 @@
 # Desktop apps (Omarea on Omarchy, Linux tray, Windows tray)
 
-Every desktop has the same Thurea app:
+Every desktop has the same Thurea app. On Linux it is one window, `thurea control-center`, with
+one launcher entry (**Thurea**, or **Omarea** on Omarchy), one Omarchy menu entry and one key
+(SUPER + CTRL + U on Omarchy). Its pages: **Home** (status, verse of the day, re-apply),
+**Family** (household and family setup, requests, children, devices), **Phones**, **Downloads**
+and **Settings**. The tray icon and the Omarchy bar widget only show status and open the window.
 
 * **Status:** a single protection summary on the home screen. Use the gear to open Settings.
 * **Verse of the day:** the World English Bible (public domain), the same verse on every device
@@ -19,6 +23,6 @@ Every desktop has the same Thurea app:
 | | Where | Built from |
 |---|---|---|
 | Omarchy | **Omarea**: shell plugin `thurea.omarea` (bar widget + notification service) on Omarchy 4, a Waybar module on Omarchy 3, menu entries and keybindings; fitted in by the package (`omarea install`), or the widget alone with `omarchy plugin add https://github.com/ShaddickDev/thurea.git` (the repository's root `manifest.json` points at the plugin). See [docs/omarea.md](omarea.md) | `linux/omarchy-plugin/omarea/` (QML) + `linux/files/omarea` + `thurea` (Rust) |
-| Other Linux desktops | `thurea-tray` (StatusNotifier tray; its window is a local page) | `crates/thurea-tray/` (Rust) |
+| Other Linux desktops | **Thurea** in the app launcher (the window) and `thurea-tray` (StatusNotifier icon: status; click opens the window) | `crates/thurea-agent/src/control.*` + `crates/thurea-tray/` (Rust) |
 | Windows | `ThureaTray.exe`, compiled on the PC by Windows' own C# compiler | `windows/thurea/tray/` |
 | Android | the app itself | `android/` |
