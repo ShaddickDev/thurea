@@ -1,0 +1,16 @@
+{
+ "about": "Motivational quotes for Thurea's block and lock screens, alongside the NIV verses in verses.json. Short quotations of well-known sayings, each with who said or wrote it.",
+ "quotes": [
+  { "text": "Fall seven times, stand up eight.", "by": "Japanese proverb" },
+  { "text": "By perseverance the snail reached the ark.", "by": "Charles Spurgeon" },
+  { "text": "No man is free who is not master of himself.", "by": "Epictetus" },
+  { "text": "The first and best victory is to conquer self.", "by": "Plato" },
+  { "text": "A journey of a thousand miles begins with a single step.", "by": "Lao Tzu" },
+  { "text": "Although the world is full of suffering, it is full also of the overcoming of it.", "by": "Helen Keller" },
+  { "text": "Do what you can, with what you have, where you are.", "by": "Theodore Roosevelt" },
+  { "text": "There is no pit so deep that God’s love is not deeper still.", "by": "Betsie ten Boom" },
+  { "text": "Character is what a man is in the dark.", "by": "D. L. Moody" },
+  { "text": "You cannot keep birds from flying over your head, but you can keep them from building a nest in your hair.", "by": "Martin Luther (attributed)" },
+  { "text": "You have made us for yourself, and our heart is restless until it rests in you.", "by": "Augustine of Hippo" }
+ ]
+}

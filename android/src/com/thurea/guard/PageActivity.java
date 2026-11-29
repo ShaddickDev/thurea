@@ -450,7 +450,7 @@ public class PageActivity extends Activity {
         col.addView(Ui.section(this, "Display"));
         android.content.SharedPreferences prefs = getSharedPreferences("prefs", MODE_PRIVATE);
         LinearLayout d = Ui.list(this);
-        d.addView(Ui.toggle(this, "✝", "Verse of the day", "A Bible verse on the home screen each day (World English Bible)",
+        d.addView(Ui.toggle(this, "✝", "Verse of the day", "A Bible verse on the home screen each day (NIV)",
             prefs.getBoolean("verses", true), on -> prefs.edit().putBoolean("verses", on).apply()));
         d.addView(Ui.divider(this));
         d.addView(Ui.toggle(this, "✦", "Opening animation", "The Thurea logo draws itself when Thurea opens",

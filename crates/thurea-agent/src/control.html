@@ -420,7 +420,7 @@ function homePage(s, hm) {
     h("div.big", ok ? "This computer is protected" : "Thurea"),
     h("div.line" + (ok || !st.line ? "" : ".bad"), { role: "status" }, ok ? (st.line || "Protected by Thurea") : (st.line || "Checking protection…"))))];
   if (p.verses !== false && v.text) out.push(h("div.card.pad", h("div.eyebrow", "Verse of the day"),
-    h("div.verse-text", `“${v.text}”`), h("div.muted", { style: "text-align:right;font-size:13px" }, `${v.ref} · ${v.translation || "WEB"}`)));
+    h("div.verse-text", `“${v.text}”`), h("div.muted", { style: "text-align:right;font-size:13px" }, `${v.ref} · ${v.translation || "NIV"}`)));
 
   const n = (s.inbox || []).length;
   const fam = !s.service ? ["Set up your household", "Connect this computer with your family's other devices: one click, no terminal."]
@@ -806,7 +806,7 @@ function settingsPage(s, hm, setup) {
   const pref = (key, title, sub) => row(key === "verses" ? "star" : "shield", title, sub,
     sw(p[key] !== false, title, (on) => apiPost("prefs", { key, on })));
   const out = [h("h2", "Thurea"), h("div.card.list",
-    pref("verses", "Verse of the day", "A Bible verse on the home screen each day (World English Bible)"),
+    pref("verses", "Verse of the day", "A Bible verse on the home screen each day (NIV)"),
     pref("animation", "Opening animation", "The Thurea logo draws itself when Thurea opens"))];
   if (s.service) out.push(h("h2", "Household"), h("div.card.list",
     row("key", "Pairing code", "Lets another computer join this household (Family on that computer → We already have one). Keep it secret.",
@@ -815,7 +815,7 @@ function settingsPage(s, hm, setup) {
         if (v.ok) dialog("This household's pairing code", "Type or paste it on the other computer. Anyone with it can add a device to your household.", h("div.code.small", { style: "user-select:all;overflow-wrap:anywhere;margin-top:12px" }, v.msg), [["Close", "primary", true]]);
       }))));
   if (!setup) out.push(...familySettings(s));
-  out.push(h("p.muted", { style: "margin:18px 6px 0;font-size:12px" }, `Thurea ${hm.version || ""}. Verses: World English Bible (public domain). Adult-site list: StevenBlack/hosts (MIT) and The Block List Project (Unlicense). Ad and tracker filters: EasyList and EasyPrivacy. All credits: CREDITS.md.`));
+  out.push(h("p.muted", { style: "margin:18px 6px 0;font-size:12px" }, `Thurea ${hm.version || ""}. Verses: New International Version® NIV®, copyright © 1973, 1978, 1984, 2011 by Biblica, Inc.™ Used by permission. All rights reserved worldwide. Adult-site list: StevenBlack/hosts (MIT) and The Block List Project (Unlicense). Ad and tracker filters: EasyList and EasyPrivacy. All credits: CREDITS.md.`));
   return out;
 }
 

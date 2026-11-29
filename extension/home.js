@@ -26,7 +26,7 @@
     line.classList.toggle("bad", !ok && !!st.line);
     $("verse").hidden = p.verses === false || !v.text;
     $("verse-text").textContent = v.text ? `“${v.text}”` : "";
-    $("verse-ref").textContent = v.ref ? `${v.ref} · ${v.translation || "WEB"}` : "";
+    $("verse-ref").textContent = v.ref ? `${v.ref} · ${v.translation || "NIV"}` : "";
     $("p-verses").checked = p.verses !== false;
     $("p-animation").checked = p.animation !== false;
     $("home").hidden = false;

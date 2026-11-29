@@ -48,6 +48,7 @@ cp "$R/LICENSE" "$C/LICENSE"
 cp "$R/extension/icons/thurea.svg" "$C/omarea.svg"
 
 # ---- Extension ----
+python3 -I "$R/release/encouragement.py" --check || { echo "extension/encouragement.js is out of date: run python3 -I release/encouragement.py"; exit 1; }
 ( cd "$R/extension" && tar --exclude='host' --exclude='firefox' --exclude='README.md' --exclude='bump-sw.sh' --exclude='tests' -cf - . ) | tar -xf - -C "$B/ext"
 cp "$R/CREDITS.md" "$B/ext/CREDITS.md"
 cp "$R/LICENSE" "$B/ext/LICENSE"

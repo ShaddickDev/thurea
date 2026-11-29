@@ -2,7 +2,7 @@
 
 Thurea's own code is in this repository, © 2026 Luke Shaddick (ShaddickDev), under the [MIT License](LICENSE).
 It also uses, ships or downloads the work of others, listed below with their licenses. Everything Thurea **ships** is under a permissive or
-public-domain license, or (for filter data) an attribution license, and is credited here.
+public-domain license, or (for filter data) an attribution license, or (for the NIV verses) quoted by permission of Biblica, and is credited here.
 Components under copyleft licenses are **downloaded at run time** from their authors'
 own releases and never bundled into Thurea.
 
@@ -10,7 +10,8 @@ own releases and never bundled into Thurea.
 
 | What | Where in Thurea | Author / source | License |
 |---|---|---|---|
-| World English Bible (verse of the day) | `policy/verses.json` → every app | eBible.org, <https://ebible.org/web/> | Public domain |
+| New International Version, NIV (verse of the day; block and lock screens) | `policy/verses.json` → every app, `extension/encouragement.js` | Biblica, Inc., <https://www.biblica.com/permissions/> | Quoted with permission under Biblica's gratis-use terms (see below); not covered by Thurea's MIT License |
+| Motivational quotes (block and lock screens) | `policy/quotes.json` → `extension/encouragement.js` | Short quotations, each credited to who said or wrote it | Short quotation |
 | Adult-site domain list | `extension/filters/porn-domains.txt`, hosts block, Firefox filter | Steven Black, <https://github.com/StevenBlack/hosts> (porn-only; itself built from Sinfonietta's and Clefspeare13's lists) | MIT |
 | Adult-site domain list (extra entries) | same | The Block List Project, <https://github.com/blocklistproject/Lists> | Unlicense (public domain) |
 | EasyList Adult filters | `extension/filters/adult_*.txt` (updated daily from GitHub) | The EasyList authors, <https://easylist.to> | GPL-3.0-or-later or CC BY-SA 3.0 (dual) |
@@ -57,3 +58,13 @@ own releases and never bundled into Thurea.
   data from player responses). No uBlock Origin code or filter lists are included.
 
 Thank you to all of them.
+
+## Scripture
+
+Scripture quotations taken from The Holy Bible, New International Version® NIV®.
+Copyright © 1973, 1978, 1984, 2011 by Biblica, Inc.™ Used by permission. All rights reserved
+worldwide.
+
+Thurea quotes 42 passages (well under Biblica's limit of 500 verses, and never a whole book).
+Each verse is shown with its reference and "NIV". The NIV text is not part of Thurea's MIT
+License and can't be reused under it.

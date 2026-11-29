@@ -33,7 +33,7 @@ Panel {
 
   // From `thurea desktop-status`, `thurea verse --json` and `thurea prefs --json`.
   property var status: ({ state: "unknown", line: "", checks: {} })
-  property var verse: ({ ref: "", text: "", translation: "WEB", notice: "" })
+  property var verse: ({ ref: "", text: "", translation: "NIV", notice: "" })
   property var prefs: ({ verses: true, animation: true })
   // From `thurea family --json` (only shown to a parent of the family).
   property var family: ({})
@@ -304,7 +304,7 @@ Panel {
               }
               PlainText {
                 width: parent.width
-                text: root.verse.ref + " · " + (root.verse.translation || "WEB")
+                text: root.verse.ref + " · " + (root.verse.translation || "NIV")
                 color: root.dim
                 font.pixelSize: Style.font.caption
                 horizontalAlignment: Text.AlignRight

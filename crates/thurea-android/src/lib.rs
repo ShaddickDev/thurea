@@ -1164,7 +1164,7 @@ mod tests {
         let v: Value = serde_json::from_str(&verse_today(0)).unwrap();
         let day = (thurea_core::now() as i64).div_euclid(86_400);
         assert_eq!(v["ref"], thurea_core::verses::for_day(day).reference);
-        assert_eq!(v["translation"], "WEB");
+        assert_eq!(v["translation"], "NIV");
         assert!(!v["notice"].as_str().unwrap().is_empty());
         // A phone a day ahead of UTC gets tomorrow's verse.
         let ahead: Value = serde_json::from_str(&verse_today(86_400)).unwrap();

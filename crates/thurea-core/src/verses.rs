@@ -1,5 +1,6 @@
-//! Verse of the day, the same on every device: `policy/verses.json` (World English Bible,
-//! public domain), one verse per day in order.
+//! Verse of the day, the same on every device: `policy/verses.json` (New International Version,
+//! quoted under Biblica's gratis-use terms: at most 500 verses, "NIV" after each verse and the full
+//! notice in the credits), one verse per day in order.
 
 use serde::Deserialize;
 
@@ -23,7 +24,7 @@ fn file() -> File {
     serde_json::from_str(JSON).expect("policy/verses.json is valid")
 }
 
-/// The translation's short name ("WEB") and its notice, for credits.
+/// The translation's short name ("NIV") and its notice, for credits.
 pub fn translation() -> (String, String) {
     let f = file();
     (f.abbreviation, f.notice)
@@ -45,11 +46,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn every_verse_is_there_and_public_domain() {
+    fn every_verse_is_there_with_the_niv_notice() {
         let f = file();
         assert!(f.verses.len() >= 30);
-        assert_eq!(f.abbreviation, "WEB");
-        assert!(f.notice.contains("public domain"));
+        assert_eq!(f.abbreviation, "NIV");
+        assert!(f.notice.contains("New International Version® NIV®"));
+        assert!(f.notice.contains("Biblica, Inc."));
+        assert!(f.verses.len() <= 500);
         assert!(f.verses.iter().all(|v| !v.reference.is_empty() && v.text.len() > 20));
         assert_eq!(for_day(0), for_day(f.verses.len() as i64));
         assert_eq!(for_day(-1), for_day(f.verses.len() as i64 - 1));
