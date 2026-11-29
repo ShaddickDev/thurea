@@ -18,6 +18,9 @@ Each release's section below is used as its GitHub release notes (`release/publi
   no longer disconnects a VPN that uses its own DNS. On a child's phone, every VPN must still use
   family DNS (1.1.1.3), or Thurea disconnects it for 90 seconds. Chrome keeps its family DNS and
   filters either way.
+- The YubiKey guide is always open, even when the phone hasn't detected a key. Some phones never
+  report one (NFC off, or the key's NFC switched off), which used to leave the guide closed. It
+  still says when the key is connected and tailors the "touch / hold the key" steps to it.
 
 ## 1.1.0
 
