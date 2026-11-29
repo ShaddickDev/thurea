@@ -2,6 +2,14 @@
 
 Each release's section below is used as its GitHub release notes (`release/publish.sh`).
 
+## Unreleased
+
+### Android
+- VPNs are free on a phone with no family (a Single adult install): Thurea no longer disconnects a
+  VPN that uses its own DNS. On a phone in a family, every VPN must still use family DNS
+  (1.1.1.3), or Thurea disconnects it for 90 seconds. Chrome keeps its family DNS and filters
+  either way.
+
 ## 1.1.0
 
 ### Android: ad-free apps made on the phone
