@@ -395,7 +395,8 @@
         "blocked.html",
         "vpn-blocked.html",
         "porn-block.html",
-        "search-check.html"
+        "search-check.html",
+        "lock.html"
       ],
       "matches": [
         "<all_urls>"
