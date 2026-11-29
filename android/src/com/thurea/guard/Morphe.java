@@ -95,11 +95,11 @@ final class Morphe {
         SharedPreferences p = prefs(c);
         long now = System.currentTimeMillis();
         if (now - p.getLong("tried", 0) < 20 * 3600_000L) return;
-        p.edit().putLong("tried", now).apply();
         String tag;
         try { tag = new JSONObject(Native.morpheRelease("patches", Patcher.text(API + "patches", MB), "")).optString("tag"); }
-        catch (Exception e) { return; }
+        catch (Exception e) { return; }      // offline (or the job ran without network): try again in 15 minutes, not tomorrow
         if (tag.isEmpty()) return;
+        p.edit().putLong("tried", now).apply();
         List<String> due = new ArrayList<>();
         for (String a : apps) if (!ours(c, a) || !tag.equals(p.getString(a + ".patches", ""))) due.add(a);
         if (!due.isEmpty()) PatchService.startMorphe(c, due.toArray(new String[0]), null);
