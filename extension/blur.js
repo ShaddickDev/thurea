@@ -59,26 +59,30 @@ function thureaBlur() {
 
   // ── Adult searches: every image on the results page stays blurred ──
   const SEARCH_HOST = /(^|\.)(google\.[a-z.]+|bing\.com|duckduckgo\.com|search\.yahoo\.com|search\.brave\.com|startpage\.com|ecosia\.org|yandex\.[a-z]+|qwant\.com)$/i;
-  const ADULT_Q = new RegExp("(^|[^a-z])(" + [
-    "porn", "porno", "pornhub", "xvideos", "xnxx", "xhamster", "xxx", "sex", "sexy", "sexual", "sexuality", "nude", "nudes", "naked", "nudity",
-    "onlyfans", "fansly", "milf", "nsfw", "hentai", "rule34", "boobs", "tits", "titties", "pussy", "fuck", "fucking", "cock", "dick",
-    "blowjob", "handjob", "anal", "cum", "cumshot", "creampie", "camgirls?", "bdsm", "femdom", "fetish", "escorts?", "bukkake", "gangbang",
-    "threesome", "squirt", "squirting", "nipples", "topless", "erotic", "erotica", "lingerie", "thong", "upskirt", "orgasms?",
-    "masturbat[a-z]*", "erections?", "genitals?", "vagina", "penis", "clitoris", "kinky", "kink", "horny", "strippers?", "striptease",
-    "swingers", "nudist", "sexdolls?", "seduc[a-z]*", "arous[a-z]*", "foreplay"].join("|") + ")([^a-z]|$)", "i");
   const strictCss = document.createElement("style");
   strictCss.textContent =
     `html[data-thurea-blur-strict] :is(img, picture, video, image, [style*="background-image"]), ` +
     `html[data-thurea-blur-strict] :is(img, picture, video, image, [style*="background-image"]):hover ` +
     `{ filter: blur(40px) saturate(.3) !important; }`;
   (document.head || html).appendChild(strictCss);
+  // The background reads the search with the porn blocker's words (adult-words.js):
+  // "Moby Dick" is not adult, "big dick" is.
+  let lastQuery = null;
   const strictCheck = () => {
-    let on = false;
+    let q = "";
     if (SEARCH_HOST.test(location.hostname)) {
       const p = new URLSearchParams(location.search);
-      on = ADULT_Q.test([p.get("q"), p.get("p"), p.get("query"), p.get("text")].filter(Boolean).join(" "));
+      q = [p.get("q"), p.get("p"), p.get("query"), p.get("text")].filter(Boolean).join(" ");
     }
-    if (on) html.setAttribute("data-thurea-blur-strict", ""); else html.removeAttribute("data-thurea-blur-strict");
+    if (q === lastQuery) return;
+    lastQuery = q;
+    const apply = on => { if (on) html.setAttribute("data-thurea-blur-strict", ""); else html.removeAttribute("data-thurea-blur-strict"); };
+    if (!q) return apply(false);
+    apply(true);                                   // blurred until the background answers
+    try {
+      chrome.runtime.sendMessage({ type: "adult:classify", text: q })
+        .then(r => { if (q === lastQuery) apply(!r || !!r.kind); }, () => {});
+    } catch {}
   };
   strictCheck();
   setInterval(strictCheck, 500);                  // search pages change query without reloading

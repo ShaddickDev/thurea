@@ -16,6 +16,7 @@ own releases and never bundled into Thurea.
 | EasyList Adult filters | `extension/filters/adult_*.txt` (updated daily from GitHub) | The EasyList authors, <https://easylist.to> | GPL-3.0-or-later or CC BY-SA 3.0 (dual) |
 | EasyPrivacy filters | `extension/filters/easyprivacy/` (updated daily from GitHub) | The EasyList authors, <https://easylist.to> | GPL-3.0-or-later or CC BY-SA 3.0 (dual) |
 | mux.js (stream → MP4 in the video downloader) | `extension/lib/mux.min.js` | Brightcove / Video.js, <https://github.com/videojs/mux.js> | Apache-2.0 |
+| obscenity (finds swear and sexual words, including disguised spellings, in searches) | `extension/lib/obscenity.min.js` | Joseph Liu, <https://github.com/jo3-l/obscenity> | MIT |
 | TwitchAdSolutions (vaft) | `extension/userscripts/vaft.user.js` | pixeltris and contributors, <https://github.com/pixeltris/TwitchAdSolutions> | MIT |
 | AutoClaim Point Twitch | `extension/userscripts/autoclaim-point-twitch.user.js` | MjKey, <https://greasyfork.org/users/519758> | MIT |
 | Copy URL / Download Video ideas | `extension/omarchy.js` | Omarchy (37signals), <https://github.com/basecamp/omarchy> | MIT |

@@ -48,7 +48,7 @@ cp "$R/LICENSE" "$C/LICENSE"
 cp "$R/extension/icons/thurea.svg" "$C/omarea.svg"
 
 # ---- Extension ----
-( cd "$R/extension" && tar --exclude='host' --exclude='firefox' --exclude='README.md' --exclude='bump-sw.sh' -cf - . ) | tar -xf - -C "$B/ext"
+( cd "$R/extension" && tar --exclude='host' --exclude='firefox' --exclude='README.md' --exclude='bump-sw.sh' --exclude='tests' -cf - . ) | tar -xf - -C "$B/ext"
 cp "$R/CREDITS.md" "$B/ext/CREDITS.md"
 cp "$R/LICENSE" "$B/ext/LICENSE"
 python3 - "$B/ext/manifest.json" "$VER" <<'PY'
