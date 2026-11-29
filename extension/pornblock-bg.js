@@ -59,14 +59,9 @@ chrome.runtime.onMessage.addListener((msg, sender) => {
 });
 
 // ── Porn searches ──
-const PB_WORDS = ("porn|porno|porns|pornhub|xvideos|xnxx|xhamster|redtube|youporn|spankbang|xxx|sex|sexy|nude|nudes|naked|onlyfans|fansly|" +
-  "milf|nsfw|hentai|rule34|boobs|tits|titties|pussy|fuck|fucking|cock|dick|blowjob|handjob|anal|cumshot|cum|creampie|camgirl|camgirls|" +
-  "bdsm|femdom|fetish|escort|escorts|stripchat|chaturbate|bukkake|gangbang|threesome|deepthroat|squirt|squirting|jav|joi|cei|" +
-  "nipples|topless|erotic|erotica|lingerie|thong|upskirt|downblouse|sexting|hookup|camsex|webcamsex|playboy|brazzers|bangbros").split("|");
-// Broader adult topics (not porn as such): these searches also go to the AI answer.
-const PB_TOPIC_WORDS = ("sexual|sexuality|sexually|intercourse|orgasm|orgasms|masturbate|masturbation|masturbating|erection|erections|" +
-  "genital|genitals|vagina|vaginal|penis|clitoris|kink|kinky|horny|stripper|strippers|striptease|swingers|nudist|nudity|" +
-  "sexdoll|sexdolls|seduce|seduction|aroused|arousal|foreplay|condom|condoms").split("|");
+// Word lists: adult-words.js. Words that are also names ("Dick", "Moby Dick") or ordinary words
+// (cum laude, blue tits) only count in context, so those searches go through search-check.html.
+const PB_WORDS = thureaAdult.porn, PB_TOPIC_WORDS = thureaAdult.topic, PB_PAIR_WORDS = thureaAdult.pair;
 // Search engines: an adult search opens in Google AI Mode (Gemini, filtered) instead of results.
 const PB_ENGINE_DOMAINS = ["google.com", "google.co.uk", "google.ch", "google.de", "google.fr", "google.nl", "google.ie", "google.ca",
   "google.com.au", "google.es", "google.it", "google.at", "google.be", "google.se", "google.no", "google.dk", "google.pl", "google.pt",
@@ -75,14 +70,18 @@ const PB_ENGINE_DOMAINS = ["google.com", "google.co.uk", "google.ch", "google.de
 const PB_SOCIAL_DOMAINS = ["reddit.com", "x.com", "twitter.com", "youtube.com", "tiktok.com"];
 const PB_AI_ALLOW = 9658;                                  // the AI Mode page itself is left alone (no loop)
 const PB_SOCIAL_FIRST = 9700, PB_SOCIAL_LAST = 9759;
+const PB_PAIR_FIRST = 9760, PB_PAIR_LAST = 9799;           // context words → search-check.html
+const PB_QUERY_KEYS = ["q", "p", "query", "text", "search_query"];
 const PB_ENGINE_FIRST = 9860, PB_ENGINE_LAST = 9959;
 // A word counts only as a whole word in the query (q=, p=, query=, text=, search_query=).
 const pbRegex = words => `[?&](?:q|p|query|text|search_query)=(?:[^&#]*(?:\\+|%20|%22|%2b|-))?(?:${words.join("|")})(?:[+&#-]|%20|%22|%2b|%3f|%21|$)`;
+// Same, matching the whole address so it can be handed to search-check.html.
+const pbWhole = words => `^https?://[^?#]*\\?(?:[^#]*&)?(?:q|p|query|text|search_query)=(?:[^&#]*(?:\\+|%20|%22|%2b|-))?(?:${words.join("|")})(?:[+&#-]|%20|%22|%2b|%3f|%21|$).*$`;
 // Same, capturing the whole query so it can be handed to AI Mode.
 // (Matches the whole address: Chromium replaces only the matched part.)
 const pbCapture = words => `^https?://[^?#]*\\?(?:[^#]*&)?(?:q|p|query|text)=((?:[^&#]*(?:\\+|%20|%22|%2b|-))?(?:${words.join("|")})(?:(?:[+-]|%20|%22|%2b|%3f|%21)[^&#]*)?)(?:[&#].*)?$`;
 async function syncPornSearch() {
-  const inRange = id => (id >= 9600 && id <= PB_SEARCH_LAST) || (id >= PB_SOCIAL_FIRST && id <= PB_SOCIAL_LAST) || (id >= PB_ENGINE_FIRST && id <= PB_ENGINE_LAST);
+  const inRange = id => (id >= 9600 && id <= PB_SEARCH_LAST) || (id >= PB_SOCIAL_FIRST && id <= PB_PAIR_LAST) || (id >= PB_ENGINE_FIRST && id <= PB_ENGINE_LAST);
   const old = (await chrome.declarativeNetRequest.getDynamicRules()).filter(r => inRange(r.id)).map(r => r.id);
   // Rule 9990 is an obsolete allow rule that can persist across browser updates.
   await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds: [...old, PB_AI_ALLOW, 9990] });
@@ -93,6 +92,11 @@ async function syncPornSearch() {
   const socialRule = (words, id) => ({ id, priority: 21,
     action: { type: "redirect", redirect: { extensionPath: "/porn-block.html" } },
     condition: { regexFilter: pbRegex(words), isUrlFilterCaseSensitive: false, requestDomains: PB_SOCIAL_DOMAINS, resourceTypes: ["main_frame", "sub_frame", "xmlhttprequest"] } });
+  // A search with a context word is checked as a whole first (search-check.js decides).
+  const pairRule = (words, id) => ({ id, priority: 21,
+    action: { type: "redirect", redirect: { regexSubstitution: chrome.runtime.getURL("search-check.html") + "#\\0" } },
+    condition: { regexFilter: pbWhole(words), isUrlFilterCaseSensitive: false,
+      requestDomains: [...PB_ENGINE_DOMAINS, ...PB_SOCIAL_DOMAINS], resourceTypes: ["main_frame"] } });
   // Adds word groups; a group Chromium finds too big (2 KB compiled limit) is split in half and retried.
   const install = async (groups, make, first, last) => {
     const queue = [...groups]; let id = first;
@@ -107,6 +111,7 @@ async function syncPornSearch() {
   };
   await install(chunk([...PB_WORDS, ...PB_TOPIC_WORDS], 4), engineRule, PB_ENGINE_FIRST, PB_ENGINE_LAST);
   await install(chunk(PB_WORDS, 4), socialRule, PB_SOCIAL_FIRST, PB_SOCIAL_LAST);
+  await install(chunk(PB_PAIR_WORDS, 4), pairRule, PB_PAIR_FIRST, PB_PAIR_LAST);
   const aiAllow = { id: PB_AI_ALLOW, priority: 30, action: { type: "allow" },
     condition: { regexFilter: "^https://www\\.google\\.[a-z.]+/search\\?(?:[^#]*&)?udm=50(?:[&#]|$)", resourceTypes: ["main_frame"] } };
   const rules = [aiAllow];
@@ -130,6 +135,17 @@ async function syncPornSearch() {
 
 syncPornLearned().catch(e => thureaError("porn learned", e));
 syncPornSearch().catch(e => thureaError("porn search", e));
+
+// Searches made inside Reddit, X and YouTube pages (no page load, so search-check.html never sees
+// them): a search that is porn only in context ("fuck dick") sends the tab to the block page.
+const pbQueryOf = url => {
+  try { const p = new URL(url).searchParams; return PB_QUERY_KEYS.map(k => p.get(k)).filter(Boolean).join(" "); }
+  catch { return ""; }
+};
+chrome.webRequest.onBeforeRequest.addListener(d => {
+  if (d.tabId < 0 || thureaAdult.classify(pbQueryOf(d.url)) !== "porn") return;
+  chrome.tabs.update(d.tabId, { url: chrome.runtime.getURL("porn-block.html") }).catch(() => {});
+}, { urls: PB_SOCIAL_DOMAINS.flatMap(h => [`*://${h}/*`, `*://*.${h}/*`]), types: ["xmlhttprequest", "sub_frame"] });
 
 // ── Is this host an adult site? (for blur.js: images from / linking to adult sites) ──
 let pbSet = null;

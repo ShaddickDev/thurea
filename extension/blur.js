@@ -59,13 +59,6 @@ function thureaBlur() {
 
   // ── Adult searches: every image on the results page stays blurred ──
   const SEARCH_HOST = /(^|\.)(google\.[a-z.]+|bing\.com|duckduckgo\.com|search\.yahoo\.com|search\.brave\.com|startpage\.com|ecosia\.org|yandex\.[a-z]+|qwant\.com)$/i;
-  const ADULT_Q = new RegExp("(^|[^a-z])(" + [
-    "porn", "porno", "pornhub", "xvideos", "xnxx", "xhamster", "xxx", "sex", "sexy", "sexual", "sexuality", "nude", "nudes", "naked", "nudity",
-    "onlyfans", "fansly", "milf", "nsfw", "hentai", "rule34", "boobs", "tits", "titties", "pussy", "fuck", "fucking", "cock", "dick",
-    "blowjob", "handjob", "anal", "cum", "cumshot", "creampie", "camgirls?", "bdsm", "femdom", "fetish", "escorts?", "bukkake", "gangbang",
-    "threesome", "squirt", "squirting", "nipples", "topless", "erotic", "erotica", "lingerie", "thong", "upskirt", "orgasms?",
-    "masturbat[a-z]*", "erections?", "genitals?", "vagina", "penis", "clitoris", "kinky", "kink", "horny", "strippers?", "striptease",
-    "swingers", "nudist", "sexdolls?", "seduc[a-z]*", "arous[a-z]*", "foreplay"].join("|") + ")([^a-z]|$)", "i");
   const strictCss = document.createElement("style");
   strictCss.textContent =
     `html[data-thurea-blur-strict] :is(img, picture, video, image, [style*="background-image"]), ` +
@@ -76,7 +69,8 @@ function thureaBlur() {
     let on = false;
     if (SEARCH_HOST.test(location.hostname)) {
       const p = new URLSearchParams(location.search);
-      on = ADULT_Q.test([p.get("q"), p.get("p"), p.get("query"), p.get("text")].filter(Boolean).join(" "));
+      // Same words as the porn blocker (adult-words.js): "Moby Dick" is not adult, "big dick" is.
+      on = !!thureaAdult.classify([p.get("q"), p.get("p"), p.get("query"), p.get("text")].filter(Boolean).join(" "));
     }
     if (on) html.setAttribute("data-thurea-blur-strict", ""); else html.removeAttribute("data-thurea-blur-strict");
   };

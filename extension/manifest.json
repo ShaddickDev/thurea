@@ -364,6 +364,7 @@
         "<all_urls>"
       ],
       "js": [
+        "adult-words.js",
         "blur.js"
       ],
       "all_frames": true,
@@ -394,7 +395,8 @@
       "resources": [
         "blocked.html",
         "vpn-blocked.html",
-        "porn-block.html"
+        "porn-block.html",
+        "search-check.html"
       ],
       "matches": [
         "<all_urls>"
