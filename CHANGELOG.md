@@ -2,6 +2,19 @@
 
 Each release's section below is used as its GitHub release notes (`release/publish.sh`).
 
+## 1.1.3
+
+### Android: Twitch patches itself
+- Fixed: patching Twitch always failed on Android 14 and later with "Writable dex file
+  '…/patches-6.2.1.rvp' is not allowed". The patcher loads ReVanced's patches as code, and Android
+  refuses code files an app can still change; Thurea now makes the patches file read-only first,
+  as it already did for YouTube's. Twitch is then downloaded, patched, signed and installed quietly.
+- The daily check for new Twitch, YouTube and YouTube Music patches no longer waits a whole day
+  when it can't reach the patches server (no network, or the phone asleep): it tries again with the
+  next check, 15 minutes later.
+- If ReVanced's patches ever name only an older Twitch, Thurea finds it on APKMirror too (older
+  releases are listed there under other names).
+
 ## 1.1.2
 
 ### Thurea window: one shield and a clearer layout

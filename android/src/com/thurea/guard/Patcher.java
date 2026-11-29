@@ -103,11 +103,11 @@ final class Patcher {
         SharedPreferences p = prefs(c);
         long now = System.currentTimeMillis();
         if (now - p.getLong("tried", 0) < 20 * 3600_000L) return;
+        JSONObject rel;
+        try { rel = new JSONObject(Native.patchesRelease(text(API + "patches", MB))); }
+        catch (Exception e) { return; }      // offline (or the job ran without network): try again in 15 minutes, not tomorrow
         p.edit().putLong("tried", now).apply();
-        try {
-            JSONObject rel = new JSONObject(Native.patchesRelease(text(API + "patches", MB)));
-            if (ours(c) && rel.optString("tag").equals(p.getString("twitch.patches", ""))) return;   // nothing new
-        } catch (Exception e) { return; }
+        if (ours(c) && rel.optString("tag").equals(p.getString("twitch.patches", ""))) return;   // nothing new
         PatchService.start(c, null);
     }
 
@@ -273,8 +273,21 @@ final class Patcher {
      * page → file). What it gets isn't trusted: every APK in it must be signed by Twitch (run()).
      */
     static void apkmirror(String version, File into) throws Exception {
-        String rel = Native.apkmirror("release", version, "");
-        String variant = Native.apkmirror("variant", text(rel, 4 * MB), version);
+        // APKMirror has named Twitch's releases differently over the years: try each name.
+        String variant = "";
+        Exception error = null;
+        for (String rel : Native.apkmirror("release", version, "").split("\n")) {
+            if (rel.isEmpty()) continue;
+            String page;
+            try { page = text(rel, 4 * MB); }
+            catch (Exception e) {
+                if (e.getMessage() == null || !e.getMessage().endsWith(": HTTP 404")) error = e;   // not just another name
+                continue;
+            }
+            variant = Native.apkmirror("variant", page, version);
+            if (!variant.isEmpty()) break;
+        }
+        if (variant.isEmpty() && error != null) throw error;
         if (variant.isEmpty()) throw new Exception("APKMirror has no download of Twitch " + version);
         String key = Native.apkmirror("key", text(variant, 4 * MB), variant);
         if (key.isEmpty()) throw new Exception("APKMirror's page for Twitch " + version + " has changed — this Thurea needs an update");
@@ -527,6 +540,7 @@ final class Patcher {
 
         /** The patches to use on Twitch: those on by default that name Twitch. */
         Set<Object> twitchPatches(File rvp) throws Exception {
+            rvp.setWritable(false, false);                  // the patcher loads it as code: Android 14+ refuses writable code files
             Object onFail = fn(2, a -> null);
             Class<?> loader = cl.loadClass("app.revanced.patcher.patch.Patch_androidKt");
             Collection<?> all = (Collection<?>) call(loader, "loadPatches", new File[]{ rvp }, onFail);

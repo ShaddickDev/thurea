@@ -143,17 +143,34 @@ pub fn genuine_manager(certs_json: &str) -> bool {
 pub const APKMIRROR: &str = "https://www.apkmirror.com";
 const TWITCH_PAGES: &str = "/apk/twitch-interactive-inc/twitch/";
 
-/// "25.3.0" → "twitch-live-streaming-25-3-0", APKMirror's name for that release.
-fn slug(version: &str) -> String {
-    format!("twitch-live-streaming-{}", version.replace('.', "-"))
+/// The names APKMirror has given Twitch's releases over the years, newest first: 25.3.0 is
+/// "twitch-live-streaming-25-3-0", 16.9.1 (the version ReVanced's patches name) "twitch-16-9-1".
+const RELEASE_NAMES: &[&str] = &["twitch-live-streaming-", "twitch-", "twitch-live-game-streaming-"];
+
+/// "25.3.0" → "25-3-0", as the version appears in APKMirror's addresses.
+fn dashed(version: &str) -> String {
+    version.replace('.', "-")
 }
 
-/// The page of Twitch `version` on APKMirror ("" if it isn't a plain version number).
+/// The pages Twitch `version` may have on APKMirror, one per line, to try in turn (the others
+/// don't exist). "" if it isn't a plain version number.
 pub fn apkmirror_release(version: &str) -> String {
     if !plain(version) {
         return String::new();
     }
-    format!("{APKMIRROR}{TWITCH_PAGES}{}-release/", slug(version))
+    let v = dashed(version);
+    RELEASE_NAMES.iter().map(|n| format!("{APKMIRROR}{TWITCH_PAGES}{n}{v}-release/")).collect::<Vec<_>>().join("\n")
+}
+
+/// Is `name` APKMirror's name for something of Twitch `v` (dashed): "twitch…-<v>", or
+/// "twitch…-<v>-<n>" for a second upload? "…-16-9-10" isn't 16.9.1.
+fn names_version(name: &str, v: &str) -> bool {
+    if !name.starts_with("twitch") {
+        return false;
+    }
+    let end = format!("-{v}");
+    name.ends_with(&end)
+        || name.rsplit_once('-').is_some_and(|(head, n)| head.ends_with(&end) && !n.is_empty() && n.len() <= 2 && n.chars().all(|c| c.is_ascii_digit()))
 }
 
 /// The value of every `href="…"` in `html`, `&amp;` decoded.
@@ -177,10 +194,15 @@ pub fn apkmirror_variant(html: &str, version: &str) -> String {
     let Some(start) = html.find("variants-table") else { return String::new() };
     let table = &html[start..];
     let table = &table[..table.find("listWidget").unwrap_or(table.len())];
-    let s = slug(version);
-    let prefix = format!("{TWITCH_PAGES}{s}-release/{s}");
+    let v = dashed(version);
     hrefs(table)
-        .find(|h| h.starts_with(&prefix) && h.ends_with("-android-apk-download/") && tidy(h))
+        .find(|h| {
+            // <pages><release>-release/<variant>-android-apk-download/, both naming `version`
+            let Some(rest) = h.strip_prefix(TWITCH_PAGES) else { return false };
+            let Some((release, variant)) = rest.split_once("-release/") else { return false };
+            let Some(variant) = variant.strip_suffix("-android-apk-download/") else { return false };
+            tidy(h) && !variant.contains('/') && names_version(release, &v) && names_version(variant, &v)
+        })
         .map(|h| format!("{APKMIRROR}{h}"))
         .unwrap_or_default()
 }
@@ -386,8 +408,14 @@ Download APK Bundle <br><span class="downloadButtonSubtitle">Base APK and 11 spl
 
     #[test]
     fn apkmirror() {
-        let rel = apkmirror_release("25.3.0");
-        assert_eq!(rel, "https://www.apkmirror.com/apk/twitch-interactive-inc/twitch/twitch-live-streaming-25-3-0-release/");
+        let pages = apkmirror_release("25.3.0");
+        let pages: Vec<&str> = pages.lines().collect();
+        assert_eq!(pages, [
+            "https://www.apkmirror.com/apk/twitch-interactive-inc/twitch/twitch-live-streaming-25-3-0-release/",
+            "https://www.apkmirror.com/apk/twitch-interactive-inc/twitch/twitch-25-3-0-release/",
+            "https://www.apkmirror.com/apk/twitch-interactive-inc/twitch/twitch-live-game-streaming-25-3-0-release/",
+        ]);
+        let rel = pages[0];
         assert_eq!(apkmirror_release("25.3.0-beta"), "");
         let variant = apkmirror_variant(REL, "25.3.0");
         assert_eq!(variant, format!("{rel}twitch-live-streaming-25-3-0-android-apk-download/"));
@@ -405,6 +433,42 @@ Download APK Bundle <br><span class="downloadButtonSubtitle">Base APK and 11 spl
         assert_eq!(apkmirror_file(&DOWNLOAD.replace("download.php?id=10069792", "download.php?id=x")), "");
         assert_eq!(apkmirror_file(&DOWNLOAD.replace("/wp-content", "https://evil.example/wp-content")), "");
         assert_eq!(apkmirror_file("<a href=\"/x\">"), "");
+    }
+
+    // Trimmed from APKMirror's real page for Twitch 16.9.1 (November 2026), the version ReVanced's
+    // patches name: the release and its downloads have older names than 25.3.0's.
+    const REL_16_9_1: &str = r##"<div class="table topmargin variants-table">
+<div class="table-row headerFont">
+<a class="accent_color" href="/apk/twitch-interactive-inc/twitch/twitch-16-9-1-release/twitch-live-game-streaming-16-9-1-android-apk-download/">
+16.9.1                            </a>
+<span class="apkm-badge success">BUNDLE</span>
+</div>
+<div class="table-row headerFont">
+<a class="accent_color" href="/apk/twitch-interactive-inc/twitch/twitch-16-9-1-release/twitch-live-game-streaming-16-9-1-2-android-apk-download/">
+16.9.1                            </a>
+<span class="apkm-badge">APK</span>
+</div></div>
+<div class="listWidget">
+<a class="fontBlack" href="/apk/twitch-interactive-inc/twitch/twitch-16-9-0-release/">Twitch 16.9.0</a>"##;
+
+    #[test]
+    fn apkmirror_older_names() {
+        let pages = apkmirror_release("16.9.1");
+        assert!(pages.lines().any(|p| p == "https://www.apkmirror.com/apk/twitch-interactive-inc/twitch/twitch-16-9-1-release/"));
+        // The bundle, the first of the variants.
+        assert_eq!(
+            apkmirror_variant(REL_16_9_1, "16.9.1"),
+            "https://www.apkmirror.com/apk/twitch-interactive-inc/twitch/twitch-16-9-1-release/twitch-live-game-streaming-16-9-1-android-apk-download/"
+        );
+        // 16.9.1 isn't 16.9.10 or 6.9.1.
+        assert_eq!(apkmirror_variant(&REL_16_9_1.replace("16-9-1", "16-9-10"), "16.9.1"), "");
+        assert_eq!(apkmirror_variant(REL_16_9_1, "6.9.1"), "");
+        // Only Twitch's pages, one level down.
+        assert_eq!(apkmirror_variant(&REL_16_9_1.replace("/twitch/twitch-16", "/evil/twitch-16"), "16.9.1"), "");
+        assert_eq!(apkmirror_variant(&REL_16_9_1.replace("-release/twitch-live", "-release/x/twitch-live"), "16.9.1"), "");
+        assert!(names_version("twitch-live-game-streaming-16-9-1-2", "16-9-1"));
+        assert!(!names_version("twitch-live-game-streaming-16-9-1-123", "16-9-1"));
+        assert!(!names_version("youtube-16-9-1", "16-9-1"));
     }
 
     #[test]
