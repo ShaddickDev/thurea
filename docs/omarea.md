@@ -70,6 +70,14 @@ Taking Omarea out of the bar (Setup › Plugins, or the bar's own settings) is r
 updates won't put it back; `omarea install` will. `omarea uninstall` takes all of Omarea out, and
 that is respected too until you run `omarea install`.
 
+## Updates
+
+Omarea ships in Thurea's package, so it updates with Thurea: `thurea-update.timer` checks GitHub
+every hour on the clock (a check that came due while the laptop slept runs when it wakes). After
+an update the package runs `omarea install --auto` for each Omarchy user, which tells the running
+shell to reload its plugins, so the bar shows the new Omarea straight away, without logging out.
+`omarea doctor` shows whether updates are on and whether a newer Thurea is out.
+
 ## Coming from the Thurea bar plugin
 
 The bar plugin was called `thurea.omarchy` before. The first `omarea install` (which Thurea's

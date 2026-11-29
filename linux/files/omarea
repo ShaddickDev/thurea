@@ -19,6 +19,17 @@
 set -u
 
 VERSION=$(cat /usr/share/thurea/VERSION 2>/dev/null || echo dev)   # Thurea's version: they ship together
+# omarchy-shell refuses to run without OMARCHY_PATH, which only the desktop session sets. Thurea's
+# updates run Omarea from the package (pacman, as root, then as each user), where it isn't set,
+# so the running shell was never told about a new Omarea. Find it the way Omarchy itself does.
+if [ -z "${OMARCHY_PATH:-}" ]; then
+  if [ -f /usr/share/omarchy/default/bash/env-bootstrap ]; then
+    OMARCHY_PATH=$(bash -c '. /usr/share/omarchy/default/bash/env-bootstrap >/dev/null 2>&1; printf %s "${OMARCHY_PATH:-}"')
+  elif [ -d "$HOME/.local/share/omarchy" ]; then
+    OMARCHY_PATH=$HOME/.local/share/omarchy
+  fi
+  [ -n "${OMARCHY_PATH:-}" ] && [ -d "$OMARCHY_PATH" ] && export OMARCHY_PATH || unset OMARCHY_PATH
+fi
 ID=thurea.omarea
 OLD_ID=thurea.omarchy                 # the bar plugin's id before it became Omarea
 SRC=${OMAREA_PLUGIN_SRC:-/usr/share/thurea/omarchy-plugin}
@@ -477,7 +488,17 @@ install() {   # install [--auto]
   say "Omarea $VERSION for Omarchy $gen"
   if [ "$gen" = 4 ]; then
     if link_plugin; then say "  ✓ shell plugin $ID"; else say "  ✗ the plugin isn't at $SRC (is Thurea installed?)"; fi
-    shell_up && omarchy-shell shell rescanPlugins >/dev/null 2>&1
+    # The shell hot-reloads plugins by watching ~/.config/omarchy/plugins, but Omarea is a link to
+    # the package's copy, which the watch doesn't follow: after an update the bar kept running the
+    # old Omarea until you logged out. A new version, so reload the plugins (as `omarchy plugin
+    # update` does); otherwise a rescan is enough.
+    if shell_up; then
+      if [ "$(cat "$MARKS/.omarea-installed" 2>/dev/null)" != "$VERSION" ]; then
+        omarchy-shell shell reloadPlugins >/dev/null 2>&1 && say "  ✓ the bar now runs Omarea $VERSION"
+      else
+        omarchy-shell shell rescanPlugins >/dev/null 2>&1
+      fi
+    fi
     # In the bar once; if you take it out of the bar later, that's respected (`omarea install`
     # by hand puts it back).
     if [ $auto = 0 ] || [ ! -e "$MARKS/.omarea-bar" ]; then
@@ -531,6 +552,17 @@ doctor() {
     bad "Thurea isn't installed: https://github.com/ShaddickDev/thurea#install"
   fi
   have jq && ok "jq" || bad "jq is missing (sudo pacman -S jq)"
+  # Thurea (and Omarea with it) updates itself from GitHub: is that switched on, and is it current?
+  if [ -x /usr/lib/thurea/thurea-update ]; then
+    if systemctl is-enabled -q thurea-update.timer 2>/dev/null; then ok "updates: checks GitHub every hour"
+    else bad "updates are off (sudo systemctl enable --now thurea-update.timer)"; fi
+    local up; up=$(/usr/lib/thurea/thurea-update --check 2>&1 | tail -n1)
+    case $up in
+      *"up to date"*) ok "$up" ;;
+      *"is available"*) note "$up: it installs within the hour (now: sudo /usr/lib/thurea/thurea-update)" ;;
+      *) note "update check: $up" ;;
+    esac
+  fi
   case $gen in
     4)
       ok "Omarchy 4 (omarchy-shell)"

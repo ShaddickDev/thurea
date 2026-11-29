@@ -24,7 +24,7 @@ cp -a %{stage}/. %{buildroot}/
 %post
 systemctl daemon-reload || :
 systemctl enable --now thurea.timer thurea.path thurea-extensions.service thurea-update.timer thurea-mesh.service >/dev/null 2>&1 || :
-if [ "$1" -gt 1 ]; then systemctl restart thurea-extensions.service >/dev/null 2>&1 || :; systemctl try-restart thurea-mesh.service >/dev/null 2>&1 || :; fi
+if [ "$1" -gt 1 ]; then systemctl restart thurea-extensions.service >/dev/null 2>&1 || :; systemctl try-restart thurea-mesh.service >/dev/null 2>&1 || :; systemctl try-restart thurea-update.timer >/dev/null 2>&1 || :; fi
 /usr/lib/thurea/thurea-apply || :
 /usr/lib/thurea/thurea-omarchy install-all >/dev/null 2>&1 || :
 
