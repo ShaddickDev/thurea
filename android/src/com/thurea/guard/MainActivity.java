@@ -143,14 +143,14 @@ public class MainActivity extends Activity {
                 () -> PageActivity.open(this, PageActivity.FAMILY)));
             l.addView(Ui.divider(this));
         }
-        List<String> emails = PageActivity.savedEmails(this);
-        l.addView(Ui.row(this, "G", "Google sign-in",
-            emails.isEmpty() ? "Save your email for one-tap sign-in" : emails.get(0) + (emails.size() > 1 ? " +" + (emails.size() - 1) : ""),
+        List<Accounts.Account> accts = Accounts.list(this);
+        l.addView(Ui.row(this, "🔑", "Accounts",
+            accts.isEmpty() ? "Sign in with your YubiKey, no passwords" : accts.get(0).email + (accts.size() > 1 ? " +" + (accts.size() - 1) : ""),
             () -> PageActivity.open(this, PageActivity.LOGIN)));
         l.addView(Ui.divider(this));
         l.addView(Ui.row(this, "📌", "Pinned apps", pinSummary(), () -> PageActivity.open(this, PageActivity.PINS)));
         l.addView(Ui.divider(this));
-        l.addView(Ui.row(this, "🔑", "YubiKey guide", "Needs the key connected",
+        l.addView(Ui.row(this, "🛡", "YubiKey guide", "Add your key to Google, step by step",
             () -> startActivity(new Intent(this, YubiKeyGuide.class))));
         col.addView(l);
     }

@@ -16,13 +16,14 @@
     "history",
     "contextMenus",
     "tabGroups",
-    "declarativeNetRequestFeedback"
+    "declarativeNetRequestFeedback",
+    "scripting"
   ],
   "host_permissions": [
     "<all_urls>"
   ],
   "background": {
-    "service_worker": "background-62.js"
+    "service_worker": "background-63.js"
   },
   "declarative_net_request": {
     "rule_resources": [
@@ -395,7 +396,8 @@
         "blocked.html",
         "vpn-blocked.html",
         "porn-block.html",
-        "search-check.html"
+        "search-check.html",
+        "lock.html"
       ],
       "matches": [
         "<all_urls>"

@@ -21,6 +21,17 @@ because it is one extension, force-installed by policy when Thurea is set up:
 | Video downloads, every resolution (`com.thurea.ytdlp` → `thurea video-host`) | yes | yes | no (no browser extensions) |
 | Twitch ad blocking and channel-point auto-claim | built in | built in | patched Twitch app |
 | Copy URL / Download Video shortcuts | yes | yes | no |
+| Accounts: sign in with your YubiKey, no passwords | extension (Thurea → 🔑 Accounts) | extension | Accounts page |
+
+**Accounts:** Thurea keeps a list of your accounts (Google, Microsoft, GitHub, or any site by its
+sign-in page) with the email only. *Sign in* opens the site's own sign-in page, fills in the email,
+presses Next and picks the site's "passkey / security key" option (via "Try another way" if it asks
+for a password first), so all that's left is touching or tapping your YubiKey. *Add key* opens the
+site's page for adding the YubiKey as a passkey. Thurea never stores, reads or types a password or
+PIN: the passkeys live on the key. In the browser it acts only in the tab it opened, only on that
+site's sign-in hosts, for 5 minutes, and picks the passkey option once. On the phone, Google
+accounts sign in through Android's own account screen; *Keep my phone* adds each Google account it
+signs back in to the list.
 
 **Firefox family:** Firefox and Zen install only add-ons signed by Mozilla. A release built without
 `AMO_JWT_ISSUER` / `AMO_JWT_SECRET` ships an unsigned `thurea-extension-firefox.xpi`, which those

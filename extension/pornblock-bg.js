@@ -140,16 +140,25 @@ async function syncPornSearch() {
 syncPornLearned().catch(e => thureaError("porn learned", e));
 syncPornSearch().catch(e => thureaError("porn search", e));
 
-// Searches made inside Reddit, X and YouTube pages (no page load, so search-check.html never sees
-// them): a search that is porn only in context ("fuck dick") sends the tab to the block page.
+// Every search on the search engines and social sites is read here too (as it is made, before
+// any rule above redirects it): a porn search starts the lockout (lockout-bg.js). Searches made
+// inside Reddit, X and YouTube pages (no page load, so search-check.html never sees them) also
+// send the tab to the block page. Typing suggestions on the search engines are not counted.
 const pbQueryOf = url => {
   try { const p = new URL(url).searchParams; return PB_QUERY_KEYS.map(k => p.get(k)).filter(Boolean).join(" "); }
   catch { return ""; }
 };
+const pbHostIn = (host, list) => list.some(d => host === d || host.endsWith("." + d));
 chrome.webRequest.onBeforeRequest.addListener(d => {
-  if (d.tabId < 0 || thureaAdult.classify(pbQueryOf(d.url)) !== "porn") return;
-  chrome.tabs.update(d.tabId, { url: chrome.runtime.getURL("porn-block.html") }).catch(() => {});
-}, { urls: PB_SOCIAL_DOMAINS.flatMap(h => [`*://${h}/*`, `*://*.${h}/*`]), types: ["xmlhttprequest", "sub_frame"] });
+  if (d.tabId < 0) return;
+  let host = ""; try { host = new URL(d.url).hostname; } catch { return; }
+  const social = pbHostIn(host, PB_SOCIAL_DOMAINS);
+  if (!social && d.type !== "main_frame") return;
+  if (thureaAdult.classify(pbQueryOf(d.url)) !== "porn") return;
+  lockStrike().catch(e => thureaError("lockout", e));
+  if (d.type !== "main_frame") chrome.tabs.update(d.tabId, { url: chrome.runtime.getURL("porn-block.html") }).catch(() => {});
+}, { urls: [...PB_SOCIAL_DOMAINS, ...PB_ENGINE_DOMAINS].flatMap(h => [`*://${h}/*`, `*://*.${h}/*`]),
+     types: ["main_frame", "xmlhttprequest", "sub_frame"] });
 
 // blur.js asks whether a search is adult ("porn", "topic" or "").
 chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
