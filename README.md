@@ -59,11 +59,11 @@ Every option and the full family setup: [docs/install.md](docs/install.md).
 * One app on every desktop (Omarea on Omarchy, Thurea elsewhere; one launcher entry, one window) with status, a verse of the day
   and phone setup.
 
-| Omarchy (Omarea) | Windows install |
+| Omarea on Omarchy (Tokyo Night) | Thurea on Windows |
 |---|---|
-| ![Omarea in the Omarchy bar, its panel open, and omarea doctor](docs/images/omarea-preview.png) | ![Install Thurea.cmd output and the Thurea window on Windows](docs/images/windows-install-preview.png) |
+| ![The Omarea window on Omarchy: protection status, the verse of the day and everything in Thurea](docs/images/omarea-window.png) | ![The Thurea window on Windows: requests waiting, children's screen time and the household](docs/images/windows-window.png) |
 
-*Rendered previews drawn from the code, not screenshots of real machines.*
+*The real Thurea window, rendered from `thurea control-center` with a sample family.*
 
 ## More
 
