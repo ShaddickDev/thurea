@@ -4,6 +4,15 @@ Each release's section below is used as its GitHub release notes (`release/publi
 
 ## Unreleased
 
+### Accounts: sign in with your YubiKey
+- Thurea has an account manager on the phone (Accounts, which replaces Google sign-in) and in the
+  browser extension (Thurea → 🔑 Accounts) on every desktop. Save Google, Microsoft, GitHub or any
+  site's sign-in page with your email; *Sign in* fills in the email and picks the site's passkey /
+  security-key option, and you touch or tap the YubiKey. *Add key* opens the site's page for
+  adding the key as a passkey.
+- Only emails are kept, never passwords or PINs: the passkeys live on the YubiKey.
+- *Keep my phone* now remembers each Google account it signs back in, for one-tap sign-in later.
+
 ### Android
 - VPNs are free on every phone but a child's (a Single adult install, a parent's phone): Thurea
   no longer disconnects a VPN that uses its own DNS. On a child's phone, every VPN must still use

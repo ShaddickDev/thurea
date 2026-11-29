@@ -20,7 +20,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.regex.Pattern;
 
-/** Thurea's inner screens: Settings, Protection status, Google sign-in, Pinned apps. */
+/** Thurea's inner screens: Settings, Protection status, Accounts, Pinned apps. */
 public class PageActivity extends Activity {
     static final String SETTINGS = "settings", STATUS = "status", LOGIN = "login", PINS = "pins", SETUP = "setup",
         FAMILY = "family", KIDS = "kids";
@@ -35,7 +35,7 @@ public class PageActivity extends Activity {
         page = getIntent().getStringExtra("page");
         if (page == null) page = SETTINGS;
         String title = SETTINGS.equals(page) ? "Settings" : STATUS.equals(page) ? "Protection status"
-            : LOGIN.equals(page) ? "Google sign-in" : SETUP.equals(page) ? "Finish setup"
+            : LOGIN.equals(page) ? "Accounts" : SETUP.equals(page) ? "Finish setup"
             : FAMILY.equals(page) ? "Family" : KIDS.equals(page) ? "Ask a parent" : "Pinned apps";
         col = Ui.page(this, Ui.topBar(this, title, true, null, null));
     }
@@ -530,78 +530,129 @@ public class PageActivity extends Activity {
         return r;
     }
 
-    // ── Google sign-in (emails only — passwords are never stored or typed) ──
-
-    static List<String> savedEmails(Context c) {
-        String s = c.getSharedPreferences("login", MODE_PRIVATE).getString("emails", "");
-        List<String> l = new ArrayList<>();
-        for (String e : s.split("\n")) if (!e.isEmpty()) l.add(e);
-        return l;
-    }
-
-    private void saveEmails(List<String> l) {
-        getSharedPreferences("login", MODE_PRIVATE).edit().putString("emails", String.join("\n", l)).apply();
-    }
+    // ── Accounts (emails only: passwords are never stored or typed; the YubiKey signs you in) ──
 
     private void login() {
-        TextView intro = Ui.text(this, "Thurea fills in your email and picks your security key. You just tap your YubiKey. Passwords are never saved.", 14, Ui.MUTED);
+        TextView intro = Ui.text(this, "Thurea fills in your email and picks your security key. You just tap your YubiKey. Only emails are saved, never passwords.", 14, Ui.MUTED);
         intro.setPadding(Ui.dp(this, 6), 0, Ui.dp(this, 6), Ui.dp(this, 6));
         col.addView(intro);
 
-        List<String> emails = savedEmails(this);
-        if (!emails.isEmpty()) {
+        List<Accounts.Account> accounts = Accounts.list(this);
+        if (!accounts.isEmpty()) {
             col.addView(Ui.section(this, "Saved accounts"));
             LinearLayout l = Ui.list(this);
-            for (int i = 0; i < emails.size(); i++) {
+            for (int i = 0; i < accounts.size(); i++) {
                 if (i > 0) l.addView(Ui.divider(this));
-                l.addView(accountRow(emails.get(i)));
+                l.addView(accountRow(accounts.get(i)));
             }
             col.addView(l);
         }
 
         col.addView(Ui.section(this, "Add account"));
         LinearLayout add = Ui.card(this);
-        EditText in = new EditText(this);
-        in.setHint("you@gmail.com");
-        in.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
-        in.setTextColor(Ui.TEXT); in.setHintTextColor(0xFF5D636E); in.setTextSize(16);
-        in.setSingleLine(true);
-        in.setBackground(Ui.shape(0xFF13161C, Ui.dp(this, 12), Ui.dp(this, 1), Ui.LINE));
-        in.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 14), Ui.dp(this, 12));
-        add.addView(in);
+        // Which site: Google, Microsoft, GitHub or another site (by its sign-in page).
+        final String[] chosen = { Accounts.SERVICES[0].id };
+        LinearLayout pick = new LinearLayout(this);
+        pick.setOrientation(LinearLayout.HORIZONTAL);
+        List<android.widget.Button> chips = new ArrayList<>();
+        EditText site = field("https://site.example/login", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        site.setVisibility(View.GONE);
+        List<String[]> choices = new ArrayList<>();
+        for (Accounts.Service sv : Accounts.SERVICES) choices.add(new String[]{ sv.id, sv.name });
+        choices.add(new String[]{ Accounts.OTHER, "Other" });
+        for (String[] ch : choices) {
+            android.widget.Button b = Ui.button(this, ch[1], false, Ui.ACCENT, () -> {});
+            b.setPadding(Ui.dp(this, 4), 0, Ui.dp(this, 4), 0);
+            b.setOnClickListener(v -> {
+                chosen[0] = ch[0];
+                for (android.widget.Button o : chips) o.setAlpha(o == v ? 1f : 0.5f);
+                site.setVisibility(Accounts.OTHER.equals(ch[0]) ? View.VISIBLE : View.GONE);
+            });
+            b.setAlpha(chips.isEmpty() ? 1f : 0.5f);
+            chips.add(b);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Ui.WRAP, 1);
+            lp.rightMargin = Ui.dp(this, 4);
+            pick.addView(b, lp);
+        }
+        add.addView(pick);
+        add.addView(site, Ui.gapTop(this, 8));
+        EditText in = field("you@example.com", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
+        add.addView(in, Ui.gapTop(this, 8));
         TextView err = Ui.text(this, "", 13, Ui.BAD);
         err.setVisibility(View.GONE);
         add.addView(err, Ui.gapTop(this, 6));
         add.addView(Ui.button(this, "Save", true, Ui.ACCENT, () -> {
-            String e = in.getText().toString().trim().toLowerCase();
-            if (!EMAIL.matcher(e).matches()) { err.setText("That doesn't look like an email address."); err.setVisibility(View.VISIBLE); return; }
-            List<String> l = savedEmails(this);
-            if (!l.contains(e)) l.add(e);
-            saveEmails(l);
+            Accounts.Account a = Accounts.make(chosen[0], in.getText().toString(), site.getText().toString());
+            if (a == null) {
+                err.setText(Accounts.OTHER.equals(chosen[0]) && Accounts.httpsUrl(site.getText().toString()).isEmpty()
+                    ? "Give the site's sign-in page (https://…)." : "That doesn't look like an email address.");
+                err.setVisibility(View.VISIBLE);
+                return;
+            }
+            List<Accounts.Account> l = Accounts.list(this);
+            if (!l.contains(a)) l.add(a);
+            Accounts.save(this, l);
             render();
         }), Ui.gapTop(this, 10));
         col.addView(add);
+
+        TextView tip = Ui.text(this, "New to the key? \"Add key\" opens the site's page for adding your YubiKey as a passkey. The YubiKey guide walks through Google step by step.", 13, Ui.MUTED);
+        tip.setPadding(Ui.dp(this, 6), Ui.dp(this, 10), Ui.dp(this, 6), 0);
+        col.addView(tip);
+        col.addView(Ui.button(this, "Open the YubiKey guide", false, Ui.ACCENT, () -> startActivity(new Intent(this, YubiKeyGuide.class))), Ui.gapTop(this, 8));
     }
 
-    private View accountRow(String email) {
+    private EditText field(String hint, int type) {
+        EditText in = new EditText(this);
+        in.setHint(hint);
+        in.setInputType(type);
+        in.setTextColor(Ui.TEXT); in.setHintTextColor(0xFF5D636E); in.setTextSize(16);
+        in.setSingleLine(true);
+        in.setBackground(Ui.shape(0xFF13161C, Ui.dp(this, 12), Ui.dp(this, 1), Ui.LINE));
+        in.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 14), Ui.dp(this, 12));
+        return in;
+    }
+
+    /** Google signs in through Android's own account screen (the account helper steers it to the key); the rest in Chrome. */
+    private void signIn(Accounts.Account a) {
+        if (a.isGoogle()) { AccountHelper.start(this, "add", a.email); return; }
+        openInChrome(a.signInUrl());
+    }
+
+    private void openInChrome(String url) {
+        Intent i = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)).setPackage(Policy.CHROME);
+        try { startActivity(i); } catch (Exception e) { i.setPackage(null); try { startActivity(i); } catch (Exception ignored) {} }
+    }
+
+    private View accountRow(Accounts.Account a) {
         LinearLayout r = new LinearLayout(this);
         r.setGravity(Gravity.CENTER_VERTICAL);
         r.setPadding(Ui.dp(this, 16), Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12));
-        TextView av = Ui.title(this, email.substring(0, 1).toUpperCase(), 18);
+        TextView av = Ui.title(this, a.label().substring(0, 1).toUpperCase(), 18);
         av.setTextColor(0xFF0E1116);
         av.setGravity(Gravity.CENTER);
         av.setBackground(Ui.shape(Ui.ACCENT, 999, 0, 0));
         LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 40));
         alp.rightMargin = Ui.dp(this, 12);
         r.addView(av, alp);
-        TextView e = Ui.text(this, email, 15, Ui.TEXT);
+        LinearLayout tx = Ui.column(this);
+        TextView e = Ui.text(this, a.email, 15, Ui.TEXT);
         e.setSingleLine(true); e.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
-        r.addView(e, new LinearLayout.LayoutParams(0, Ui.WRAP, 1));
-        r.addView(Ui.button(this, "Sign in", true, Ui.ACCENT, () -> AccountHelper.start(this, "add", email)));
+        tx.addView(e);
+        tx.addView(Ui.text(this, a.label(), 12, Ui.MUTED));
+        r.addView(tx, new LinearLayout.LayoutParams(0, Ui.WRAP, 1));
+        r.addView(Ui.button(this, "Sign in", true, Ui.ACCENT, () -> signIn(a)));
+        Accounts.Service sv = a.svc();
+        if (sv != null) {
+            TextView k = Ui.iconButton(this, "🔑", () -> openInChrome(sv.addKey));
+            k.setContentDescription("Add your YubiKey to this account");
+            k.setTextSize(16);
+            r.addView(k);
+        }
         TextView x = Ui.iconButton(this, "✕", () -> new AlertDialog.Builder(this, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
-            .setTitle("Forget " + email + "?")
-            .setMessage("Only removes it from Thurea's list. Your Google account stays signed in.")
-            .setPositiveButton("Forget", (d, w) -> { List<String> l = savedEmails(this); l.remove(email); saveEmails(l); render(); })
+            .setTitle("Forget " + a.email + "?")
+            .setMessage("Only removes it from Thurea's list. The account stays signed in.")
+            .setPositiveButton("Forget", (d, w) -> { List<Accounts.Account> l = Accounts.list(this); l.remove(a); Accounts.save(this, l); render(); })
             .setNegativeButton("Cancel", null).show());
         x.setTextSize(16); x.setTextColor(Ui.MUTED);
         r.addView(x);

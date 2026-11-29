@@ -59,7 +59,11 @@ public class Remote extends Activity {
             else note = "! No " + f.getName() + " in Thurea's pins folder";
         }
                 String mode = i.getStringExtra("account_mode");
-        if (mode != null) AccountHelper.start(this, mode, i.getStringExtra("email"));
+        if (mode != null) {
+            // Keep my phone signs each Google account back in: remember it in Accounts for one-tap sign-in later.
+            if ("add".equals(mode)) Accounts.remember(this, "google", i.getStringExtra("email"));
+            AccountHelper.start(this, mode, i.getStringExtra("email"));
+        }
         // The account helper opens Settings itself; otherwise show Thurea's screen.
         if (mode == null || "off".equals(mode)) {
             Intent m = new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
