@@ -141,7 +141,10 @@ check "in the bar, first on the right (shell not running: shell.json)" '[ "$(jq 
 check "the rest of the bar kept" '[ "$(jq -c "[.bar.layout.right[].id]" "$C/omarchy/shell.json")" = "[\"thurea.omarea\",\"omarchy.network\",\"omarchy.audio\"]" ]'
 keys=$(menu_keys "$C/omarchy/extensions/omarchy-menu.jsonc")
 check "menu still parses, user's entries kept ($keys)" '[[ " $keys " == *" personal "* && " $keys " == *" personal.notes "* ]]'
-check "Omarea submenu in the menu" '[[ " $keys " == *" omarea "* && " $keys " == *" omarea.family "* && " $keys " == *" omarea.phone "* ]]'
+check "one Omarea entry in the menu, no submenu of shortcuts" '[[ " $keys " == *" omarea "* && " $keys " != *" omarea."* ]]'
+check "the menu entry opens the app" 'grep -q "\"omarea\": {.*\"action\":\"omarea open\"" "$C/omarchy/extensions/omarchy-menu.jsonc"'
+L=$HOME/.local/share/applications/thurea.desktop
+check "one launcher entry, Omarea, in place of Thurea's" 'grep -qx "Name=Omarea" "$L" && grep -qx "Exec=omarea open" "$L"'
 # Every menu action is a real omarea command.
 bad_actions=$(node -e '
   const raw = require("fs").readFileSync(process.argv[1], "utf8");
@@ -160,11 +163,13 @@ newhome o4up
 C=$HOME/.config; mkdir -p "$C/omarchy"; touch "$FAKE/shell-up"
 om install >/dev/null 2>&1
 check "asks the running shell to put it in the bar" 'grep -q "shell enablePlugin thurea.omarea {\"section\":\"right\",\"index\":0}" "$FAKE/shell-calls"'
-check "no widget yet: open says so in a notification" '! om toggle && grep -q "isn.t in the bar" "$FAKE/notes"'
+check "no widget yet: the bar panel falls back to the app" 'om toggle && grep -q "^control-center control-center$" "$FAKE/calls"'
+check "omarea opens the app" ': > "$FAKE/calls"; om && grep -q "^control-center control-center$" "$FAKE/calls"'
 touch "$FAKE/widget-up"
 check "open goes to the widget" 'om toggle && grep -q "thurea.omarea toggle" "$FAKE/shell-calls"'
-check "phone goes to the widget" 'om phone && grep -q "thurea.omarea setupPhone" "$FAKE/shell-calls"'
-check "family opens the control centre" 'om family && grep -q "control-center control-center" "$FAKE/calls"'
+check "phone opens the app on Phones (new phone)" 'om phone && grep -q -- "--page newphone" "$FAKE/calls"'
+check "keep-phone opens the app on Phones" 'om keep-phone && grep -q -- "--page phone$" "$FAKE/calls"'
+check "family opens the app on Family" 'om family && grep -q -- "--page family" "$FAKE/calls"'
 check "downloads opens its page" 'om downloads && grep -q "control-center --page downloads" "$FAKE/calls"'
 
 echo "== Omarchy 4: from the old Thurea bar plugin"
@@ -215,6 +220,7 @@ check "menu back to exactly what it was" 'cmp -s "$T/o4-before/omarchy/extension
 check "bindings back to exactly what they were" 'cmp -s "$T/o4-before/hypr/bindings.lua" "$C/hypr/bindings.lua"'
 check "out of the bar" '[ "$(jq -c "[.bar.layout.right[].id]" "$C/omarchy/shell.json")" = "[\"omarchy.network\",\"omarchy.audio\"]" ]'
 check "plugin link gone" '[ ! -e "$C/omarchy/plugins/thurea.omarea" ]'
+check "launcher entry gone (the system's Thurea shows again)" '[ ! -e "$HOME/.local/share/applications/thurea.desktop" ]'
 om install --auto >/dev/null 2>&1
 check "Thurea's updates respect it (install --auto does nothing)" '[ ! -e "$C/omarchy/plugins/thurea.omarea" ]'
 om install >/dev/null 2>&1
@@ -247,7 +253,7 @@ check "Waybar module added" 'grep -q "Waybar module" "$T/out"'
 check "config still parses" 'jsonc_ok "$C/waybar/config.jsonc"'
 check "first in modules-right" '[ "$(node -e "const r=require(\"fs\").readFileSync(process.argv[1],\"utf8\");const j=JSON.parse(r.replace(/^\s*\/\/[^\n]*(\n|\$)/gm,\"\").replace(/,(\s*[}\]])/g,\"\$1\"));console.log(j[\"modules-right\"][0], j[\"custom/omarea\"].exec)" "$C/waybar/config.jsonc")" = "custom/omarea omarea status --waybar" ]'
 check "style for the module" 'grep -q "#custom-omarea.attention" "$C/waybar/style.css"'
-check "Hyprland binding (bindd)" 'grep -q "^bindd = SUPER CTRL, U, Omarea, exec, omarea toggle" "$C/hypr/bindings.conf"'
+check "Hyprland binding (bindd)" 'grep -q "^bindd = SUPER CTRL, U, Omarea, exec, omarea open" "$C/hypr/bindings.conf"'
 check "no Omarchy 4 menu file on Omarchy 3" '[ ! -e "$C/omarchy/extensions/omarchy-menu.jsonc" ]'
 cp -a "$C" "$T/o3-once"; om install >/dev/null 2>&1
 check "install twice changes nothing" 'diff -r "$T/o3-once" "$C" >/dev/null'

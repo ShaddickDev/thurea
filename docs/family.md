@@ -1,14 +1,16 @@
 # The parents' control center
 
-One control center for every platform Thurea runs on. On a computer it is a page served by
+On Linux the control center is part of the one Thurea window (Omarea on Omarchy): Home, Family,
+Phones, Downloads and Settings, with the household and the family set up from the Family page
+itself, no terminal needed. One control center for every platform Thurea runs on. On a computer it is a page served by
 `thurea` on that computer only; on a phone it is Thurea → Family. Both change the same signed
 family policy, so whatever a parent does on one shows on the other within a minute.
 
 | Where | How a parent opens it |
 |---|---|
 | Windows 10 / 11 | Tray icon → **Family…**, or the **Family** button in the Thurea window |
-| Arch / Omarchy | Omarea in the bar → **Family** (or the family summary in the panel), SUPER + SHIFT + CTRL + U, or Omarchy menu → Omarea → Family |
-| Debian / Ubuntu, Fedora and other desktops | `thurea-tray` → **Family…** |
+| Arch / Omarchy | **Omarea** (app launcher, Omarchy menu, SUPER + CTRL + U, or the bar) → **Family** |
+| Debian / Ubuntu, Fedora and other desktops | **Thurea** in the app launcher, or the tray icon → **Family** |
 | Any desktop with Chrome, Edge, Chromium or Brave | The Thurea extension's tab → **Family** |
 | Any computer, from a terminal | `thurea control-center` (`--no-browser` prints the address instead) |
 | Android | Thurea → **Family** |
@@ -56,16 +58,16 @@ change is also kept for a few minutes (`pending-policy.json` beside the parent k
 change made before the service has taken in the first builds on it instead of being dropped, and
 the page shows it at once.
 
-Two things need admin, once each, asked for the platform's way (UAC on Windows, polkit on Linux):
-starting a family, and making an offline code (it uses the household key, which only admins can
-read). Without polkit (or a polkit agent) the page says which `sudo` command to run instead.
+A few things need admin, once each, asked for the platform's way (UAC on Windows, polkit on
+Linux): starting or joining the household, showing its pairing code, starting a family, and making
+an offline code (they use the household key, which only admins can read). Without polkit (or a polkit agent) the page says which `sudo` command to run instead.
 
 ## If it doesn't open
 
 * `thurea control-center --no-browser` prints the address: open it in any browser on the same
   computer.
 * `thurea control-center --serve` runs the server in the terminal, so you can see any error.
-* "This computer isn't in a household yet": `sudo thurea init` (first computer) or
-  `sudo thurea join CODE`.
+* "Set up your household": *Start our household* on the first computer, *We already have one*
+  with the pairing code on the others (or `sudo thurea init` / `sudo thurea join CODE`).
 * "No admin prompt is available on this desktop": run the `sudo …` command the page shows in a
   terminal, or install a polkit agent (e.g. `hyprpolkitagent`, `polkit-gnome`, `lxqt-policykit`).

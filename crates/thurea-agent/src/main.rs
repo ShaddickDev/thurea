@@ -8,6 +8,7 @@ mod daemon;
 mod control;
 mod downloads;
 mod family;
+mod phones;
 mod platform;
 mod prefs;
 mod setup_phone;

@@ -32,8 +32,8 @@ sudo dnf install https://github.com/ShaddickDev/thurea/releases/latest/download/
 
 * **Windows 10 / 11:** double-click `thurea-windows.msix` → *Install* → *Launch*. (Or extract
   `thurea-windows.zip` and right-click `Thurea\Install Thurea.cmd` → *Run as administrator*.)
-* **Your phone:** on a computer with Thurea, open **Keep my phone** (nothing erased) or
-  **Set up a phone** (new phone) and scan the code.
+* **Your phone:** on a computer with Thurea, open Thurea (Omarea on Omarchy) → **Phones** →
+  **Keep my phone** (nothing erased) or **New or reset phone**, and scan the code.
 * **Browser extension:** nothing to do. Every desktop install puts it in every Chrome-family and
   Firefox-family browser.
 
@@ -41,9 +41,10 @@ sudo dnf install https://github.com/ShaddickDev/thurea/releases/latest/download/
 
 Parents manage their children's devices. Install as above on every device, parents' included, then:
 
-1. `sudo thurea init` on the first computer, `sudo thurea join CODE` on the rest.
+1. Open Thurea → **Family** → *Start our household* on the first computer, and
+   *We already have one* (paste the pairing code from Settings) on the rest. No terminal.
 2. **Family** → *Start a family* on a parent's device.
-3. Set up each child's phone with **Set up a phone**, then mark it *A child's device*.
+3. Set up each child's phone in **Phones**, then mark it *A child's device*.
 
 Every option and the full family setup: [docs/install.md](docs/install.md).
 
@@ -55,7 +56,7 @@ Every option and the full family setup: [docs/install.md](docs/install.md).
   downloads), SafeSearch, no incognito.
 * Parents decide, children ask: approvals, screen time, bedtime and Lock now, from a phone or the
   Family window.
-* One app on every desktop (Omarea on Omarchy, a tray elsewhere) with status, a verse of the day
+* One app on every desktop (Omarea on Omarchy, Thurea elsewhere; one launcher entry, one window) with status, a verse of the day
   and phone setup.
 
 | Omarchy (Omarea) | Windows install |

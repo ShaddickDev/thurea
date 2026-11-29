@@ -3,12 +3,15 @@
 # an Omarchy desktop, and for fitting Thurea into Omarchy the way Omarchy's own pieces fit:
 #
 #   Omarchy 4 (omarchy-shell)   the Omarea bar widget + notification service (a shell plugin),
-#                               an Omarea submenu in the Omarchy menu (SUPER + SPACE),
-#                               SUPER + CTRL + U / SUPER + SHIFT + CTRL + U in hypr/bindings.lua
-#   Omarchy 3 (Waybar, Walker)  an Omarea module in Waybar, the same keybindings in
-#                               hypr/bindings.conf, notifications through mako
-#   Both                        Omarea, Omarea Family and Set up a phone in the app launcher,
-#                               the theme's colours everywhere (live on every theme switch)
+#                               Omarea in the Omarchy menu (SUPER + SPACE),
+#                               SUPER + CTRL + U in hypr/bindings.lua
+#   Omarchy 3 (Waybar, Walker)  an Omarea module in Waybar, the same key in hypr/bindings.conf,
+#                               notifications through mako
+#   Both                        one app: Omarea in the app launcher, which is the Thurea window
+#                               (`thurea control-center`: status, family, phones, downloads,
+#                               settings) in the theme's colours (live on every theme switch)
+#
+# One app, one entry, one key: everything opens the same window, on the page asked for.
 #
 # Everything it adds to your own files sits between "Omarea (Thurea) begin" and "end" lines,
 # so `omarea uninstall` takes out exactly that and nothing else. Thurea's protection itself is
@@ -91,43 +94,20 @@ notifications_on() { ! grep -qx 'notifications=off' "$MARKS/omarea.conf" 2>/dev/
 
 # ── Opening things ──
 
-# thurea-tray's page (Omarchy 3 and other desktops): its address, starting the tray if needed.
-tray_url() {
-  local f=$RUNTIME/thurea-tray.url u port i
-  for i in $(seq 1 40); do
-    if [ -f "$f" ]; then
-      u=$(head -n1 "$f"); port=${u#http://127.0.0.1:}; port=${port%%/*}
-      if [ -n "$port" ] && (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null; then
-        printf '%s' "$u"; return 0
-      fi
-    fi
-    [ "$i" = 1 ] && have thurea-tray && setsid -f thurea-tray >/dev/null 2>&1 </dev/null
-    sleep 0.15
-  done
-  return 1
-}
-
-open_url() {
-  if have xdg-open; then setsid -f xdg-open "$1" >/dev/null 2>&1 </dev/null
-  else printf '%s\n' "$1"; fi
-}
-
-# Omarea itself: the bar panel on Omarchy 4, thurea-tray's window elsewhere.
-open_omarea() {   # open_omarea METHOD ANCHOR
-  if [ "$(omarchy_gen)" = 4 ]; then
-    ipc "$1" && return 0
-    notify normal "$G_OFF" "Omarea isn't in the bar" "Put it back with: omarea install" "Put it back" omarea install
-    return 1
+# Omarea, the app: the one Thurea window, on a page ("" home, family, phone, newphone,
+# downloads, settings).
+app() {   # app [PAGE]
+  if ! have thurea; then
+    notify normal "$G_OFF" "Omarea couldn't open" "Thurea isn't installed. (omarea doctor)"
+    echo "Thurea isn't installed." >&2; return 1
   fi
-  local u
-  if u=$(tray_url); then open_url "$u$2"; return 0; fi
-  notify normal "$G_OFF" "Omarea couldn't open" "Thurea's tray didn't start. Is Thurea installed? (omarea doctor)"
-  return 1
+  if [ -n "${1:-}" ]; then thurea control-center --page "$1"; else thurea control-center; fi
 }
 
-family() {
-  have thurea || { echo "Thurea isn't installed." >&2; return 1; }
-  if [ -n "${1:-}" ]; then thurea control-center --page "$1"; else thurea control-center; fi
+# The bar panel (Omarchy 4): a quick look from the bar. Without the shell, the app.
+toggle_panel() {
+  if [ "$(omarchy_gen)" = 4 ] && ipc toggle; then return 0; fi
+  app ""
 }
 
 reapply() {
@@ -158,7 +138,7 @@ waybar_status() {
         class: ([if $state == "ok" then "protected" else "attention" end] + (if $n > 0 then ["waiting"] else [] end)),
         tooltip: ([ "Omarea · " + ($s.line // "") ]
           + (if $n > 0 then ["\($n) family request\(if $n == 1 then "" else "s" end) waiting"] else [] end)
-          + ["", "Click: Omarea · Middle: set up a phone · Right: family"] | join("\n"))
+          + ["", "Click: open Omarea"] | join("\n"))
       }'
 }
 
@@ -237,15 +217,7 @@ append_block() {   # append_block FILE (block on stdin)
 menu_entries() {
   cat <<EOF
   // $BEGIN: added by \`omarea install\`; \`omarea uninstall\` removes it
-  "omarea": {"icon":"$G_OK","label":"Omarea","description":"Thurea family protection, parental controls, screen time"},
-  "omarea.open": {"icon":"$G_OK","label":"Open Omarea","action":"omarea toggle","description":"protection status verse of the day"},
-  "omarea.family": {"icon":"$G_FAMILY","label":"Family","action":"omarea family","description":"children requests screen time pause lock parents"},
-  "omarea.downloads": {"icon":"$G_DOWN","label":"Video downloads","action":"omarea downloads","description":"youtube video download"},
-  "omarea.phone": {"icon":"$G_PHONE","label":"Set up a phone","action":"omarea phone","description":"android new factory reset qr code"},
-  "omarea.keep-phone": {"icon":"$G_KEEP","label":"Keep my phone","action":"omarea keep-phone","description":"android adopt nothing erased wireless debugging"},
-  "omarea.reapply": {"icon":"$G_REAPPLY","label":"Re-apply protection","action":"omarea reapply"},
-  "omarea.notifications": {"icon":"$G_BELL","label":"Notifications","action":"omarea notifications toggle","checked":"omarea notifications status"},
-  "omarea.doctor": {"icon":"$G_DOCTOR","label":"Check Omarea","action":"omarea doctor --terminal","description":"diagnose troubleshoot"},
+  "omarea": {"icon":"$G_OK","label":"Omarea","action":"omarea open","description":"Thurea family protection parental controls screen time requests phone setup video downloads"},
   // $END
 EOF
 }
@@ -264,10 +236,10 @@ install_menu() {
   return 0
 }
 
-# Hyprland keybindings, in your own bindings file (Omarchy's place for them), so they show in
-# SUPER + K with their descriptions. Skipped, with a word, if you already use the keys.
-KEY_OPEN_LUA="SUPER + CTRL + U"; KEY_FAMILY_LUA="SUPER + SHIFT + CTRL + U"
-KEY_OPEN_CONF="SUPER CTRL, U";   KEY_FAMILY_CONF="SUPER SHIFT CTRL, U"
+# One Hyprland keybinding, in your own bindings file (Omarchy's place for them), so it shows in
+# SUPER + K with its description. Skipped, with a word, if you already use the key.
+KEY_OPEN_LUA="SUPER + CTRL + U"
+KEY_OPEN_CONF="SUPER CTRL, U"
 
 bindings_file() {
   if [ "$1" = 4 ]; then echo "$CFG/hypr/bindings.lua"; else echo "$CFG/hypr/bindings.conf"; fi
@@ -278,9 +250,9 @@ keys_taken() {   # keys_taken FILE GEN
   [ -f "$1" ] || return 1
   local body; body=$(awk -v b="$BEGIN" -v e="$END" 'index($0, b) { skip = 1 } !skip && !/^[[:space:]]*(--|#)/ { print } index($0, e) { skip = 0 }' "$1")
   if [ "$2" = 4 ]; then
-    grep -qiE "\"(SUPER \+ CTRL \+ U|CTRL \+ SUPER \+ U|SUPER \+ SHIFT \+ CTRL \+ U|SUPER \+ CTRL \+ SHIFT \+ U)\"" <<<"$body"
+    grep -qiE "\"(SUPER \+ CTRL \+ U|CTRL \+ SUPER \+ U)\"" <<<"$body"
   else
-    grep -qiE "^[[:space:]]*bind[a-z]*[[:space:]]*=[[:space:]]*(SUPER CTRL|CTRL SUPER|SUPER SHIFT CTRL|SUPER CTRL SHIFT)[[:space:]]*,[[:space:]]*U[[:space:]]*," <<<"$body"
+    grep -qiE "^[[:space:]]*bind[a-z]*[[:space:]]*=[[:space:]]*(SUPER CTRL|CTRL SUPER)[[:space:]]*,[[:space:]]*U[[:space:]]*," <<<"$body"
   fi
 }
 
@@ -294,19 +266,51 @@ install_bindings() {   # install_bindings GEN
   if [ "$1" = 4 ]; then
     append_block "$f" <<EOF
 -- $BEGIN: added by \`omarea install\`; \`omarea uninstall\` removes it
-o.bind("$KEY_OPEN_LUA", "Omarea", "omarea toggle")
-o.bind("$KEY_FAMILY_LUA", "Omarea family", "omarea family")
+o.bind("$KEY_OPEN_LUA", "Omarea", "omarea open")
 -- $END
 EOF
   else
     append_block "$f" <<EOF
 # $BEGIN: added by \`omarea install\`; \`omarea uninstall\` removes it
-bindd = $KEY_OPEN_CONF, Omarea, exec, omarea toggle
-bindd = $KEY_FAMILY_CONF, Omarea family, exec, omarea family
+bindd = $KEY_OPEN_CONF, Omarea, exec, omarea open
 # $END
 EOF
   fi
   have hyprctl && hyprctl reload >/dev/null 2>&1
+  return 0
+}
+
+# ── The app launcher: Thurea's one entry (thurea.desktop), named Omarea on Omarchy ──
+# A file of the same name in your own applications folder takes the system one's place, so the
+# launcher shows one app, Omarea, and never Thurea next to it.
+LAUNCHER=${XDG_DATA_HOME:-$HOME/.local/share}/applications/thurea.desktop
+
+install_launcher() {
+  # Yours (no Omarea mark)? Left alone.
+  [ -f "$LAUNCHER" ] && ! grep -qF "$BEGIN" "$LAUNCHER" && return 1
+  mkdir -p "$(dirname "$LAUNCHER")"
+  cat > "$LAUNCHER" <<EOF
+# $BEGIN: added by \`omarea install\`; \`omarea uninstall\` removes it
+[Desktop Entry]
+Type=Application
+Name=Omarea
+GenericName=Family protection
+Comment=Thurea made for Omarchy: protection, family, phones, video downloads and settings in one app
+Exec=omarea open
+TryExec=omarea
+Icon=omarea
+Terminal=false
+Categories=System;Security;
+Keywords=thurea;family;parental;children;kids;screen time;approve;phone;android;qr;download;video;protection;
+StartupNotify=false
+# $END
+EOF
+  have update-desktop-database && update-desktop-database -q "$(dirname "$LAUNCHER")" >/dev/null 2>&1
+  return 0
+}
+
+remove_launcher() {
+  grep -qF "$BEGIN" "$LAUNCHER" 2>/dev/null && rm -f "$LAUNCHER"
   return 0
 }
 
@@ -414,9 +418,7 @@ install_waybar() {
       print "    \"return-type\": \"json\","
       print "    \"interval\": 30,"
       print "    \"signal\": " sig ","
-      print "    \"on-click\": \"omarea toggle\","
-      print "    \"on-click-middle\": \"omarea phone\","
-      print "    \"on-click-right\": \"omarea family\","
+      print "    \"on-click\": \"omarea open\","
       print "    \"tooltip\": true"
       print "  },"
       print "  // " e
@@ -466,7 +468,7 @@ restart_waybar() {
 install() {   # install [--auto]
   local auto=0; [ "${1:-}" = --auto ] && auto=1
   local gen; gen=$(omarchy_gen)
-  [ "$gen" = 0 ] && { say "This isn't Omarchy: nothing to fit in (Thurea's tray, thurea-tray, is your Thurea app)."; return 0; }
+  [ "$gen" = 0 ] && { say "This isn't Omarchy: nothing to fit in (Thurea in the app launcher is your Thurea app)."; return 0; }
   mkdir -p "$MARKS"
   if [ -e "$MARKS/.omarea-off" ]; then
     [ $auto = 1 ] && return 0          # you took Omarea out: Thurea's updates respect that
@@ -486,7 +488,8 @@ install() {   # install [--auto]
   else
     if install_waybar; then say "  ✓ Waybar module"; else say "  ! Waybar's config.jsonc isn't Omarchy's layout: add \"custom/omarea\" yourself (omarea doctor)"; fi
   fi
-  install_bindings "$gen" && say "  ✓ keys: SUPER + CTRL + U Omarea · SUPER + SHIFT + CTRL + U family"
+  install_bindings "$gen" && say "  ✓ key: SUPER + CTRL + U opens Omarea"
+  install_launcher && say "  ✓ Omarea in the app launcher (one app: status, family, phones, downloads, settings)"
   rm -f "$STATE_DIR/check.json"
   echo "$VERSION" > "$MARKS/.omarea-installed"
   [ $auto = 1 ] || say "Done. Omarea follows your Omarchy theme; \`omarea doctor\` checks everything."
@@ -500,6 +503,7 @@ uninstall() {
   drop_block "$OMA/extensions/omarchy-menu.jsonc"
   have omarchy-shell && omarchy-shell -q omarchy.menu refresh >/dev/null 2>&1
   drop_block "$CFG/hypr/bindings.lua"; drop_block "$CFG/hypr/bindings.conf"
+  remove_launcher
   have hyprctl && hyprctl reload >/dev/null 2>&1
   remove_waybar_quiet; [ "$gen" = 3 ] && restart_waybar
   rm -rf "$STATE_DIR"
@@ -551,14 +555,15 @@ doctor() {
       pgrep -x waybar >/dev/null 2>&1 && ok "Waybar is running" || note "Waybar isn't running"
       have notify-send && ok "notifications (notify-send)" || note "notify-send missing: no notifications"
       ;;
-    *) note "not Omarchy: Omarea leaves this desktop alone (thurea-tray is your Thurea app)" ;;
+    *) note "not Omarchy: Omarea leaves this desktop alone (Thurea in the app launcher is your Thurea app)" ;;
   esac
   if [ "$gen" != 0 ]; then
     local bf; bf=$(bindings_file "$gen")
     if [ ! -d "$CFG/hypr" ]; then note "no ~/.config/hypr: no keybindings"
-    elif has_block "$bf"; then ok "keys: SUPER + CTRL + U, SUPER + SHIFT + CTRL + U"
+    elif has_block "$bf"; then ok "key: SUPER + CTRL + U"
     elif keys_taken "$bf" "$gen"; then note "SUPER + CTRL + U is bound to something else in $bf"
-    else bad "keybindings missing (omarea install)"; fi
+    else bad "keybinding missing (omarea install)"; fi
+    grep -qF "$BEGIN" "$LAUNCHER" 2>/dev/null && ok "Omarea in the app launcher" || bad "not in the app launcher (omarea install)"
     local colors=""
     for c in "$HOME/.local/state/omarchy/current/theme/colors.toml" "$OMA/current/theme/colors.toml"; do
       [ -f "$c" ] && { colors=$c; break; }
@@ -582,30 +587,33 @@ in_terminal() {   # run "$@" in a terminal window and wait for a key
 
 usage() {
   cat <<EOF
-Omarea $VERSION: Thurea, made for Omarchy.
+Omarea $VERSION: Thurea, made for Omarchy. One app: everything opens the same window.
 
-  omarea                     open Omarea (the bar panel; SUPER + CTRL + U)
-  omarea family              the family control centre (SUPER + SHIFT + CTRL + U)
-  omarea downloads           video downloads
-  omarea phone               set up a new or factory-reset Android phone
-  omarea keep-phone          set up a phone that's in use, nothing erased
+  omarea [open]              open Omarea (SUPER + CTRL + U; the app launcher; the bar)
+  omarea family              … on Family: requests, children, screen time, devices
+  omarea phone               … on Phones: a new or factory-reset phone
+  omarea keep-phone          … on Phones: a phone that's in use, nothing erased
+  omarea downloads           … on video downloads
+  omarea settings            … on Settings
+  omarea toggle              the bar panel, a quick look (Omarchy 4)
   omarea reapply             re-apply Thurea's protection now
   omarea status [--json | --waybar]
   omarea notifications on | off | toggle | status
-  omarea install             fit Omarea into this Omarchy (bar, menu, keys)
+  omarea install             fit Omarea into this Omarchy (bar, menu, key, launcher)
   omarea uninstall           take Omarea out again (Thurea's protection stays)
   omarea doctor              check everything Omarea needs
 EOF
 }
 
-case "${1:-toggle}" in
-  toggle|open) open_omarea toggle "" ;;
+case "${1:-open}" in
+  open) app "" ;;
+  toggle) toggle_panel ;;
   close) ipc close ;;
-  family) family "" ;;
-  downloads) family downloads ;;
-  phone|setup-phone) open_omarea setupPhone "#reset" ;;
-  keep-phone|keep) open_omarea keepPhone "#keep" ;;
-  settings) open_omarea settings "" ;;
+  family) app family ;;
+  downloads) app downloads ;;
+  phone|setup-phone|new-phone) app newphone ;;
+  keep-phone|keep) app phone ;;
+  settings) app settings ;;
   reapply) reapply ;;
   status)
     case "${2:-}" in

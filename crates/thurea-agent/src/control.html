@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="data:,">
-<title>Thurea · Family</title>
+<title>Thurea</title>
 <style>
   :root {
     --bg: #f4f5f8; --surface: #ffffff; --surface-2: #f0f2f6; --line: #e3e6ec; --text: #161a22; --muted: #5d6573;
@@ -138,6 +138,31 @@
   dialog .pad { padding: 22px 22px 18px; }
   dialog h3 { margin: 0 0 6px; font-size: 18px; }
   dialog .foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+  /* Home: the logo draws itself (outline 0–0.9s, fill 0.75–1.15s, check 1.05–1.4s), the same
+     timeline as on Android and Windows. */
+  .hello { display: flex; align-items: center; gap: 18px; margin: 26px 0 8px; }
+  .hello .big { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -.01em; }
+  .hello .line { color: var(--muted); }
+  .hello .line.bad { color: var(--bad); font-weight: 600; }
+  .logo .o { fill: none; stroke: #8cc8ff; stroke-width: 2.6; stroke-linejoin: round; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; }
+  .logo .f { opacity: 0; }
+  .logo .c { fill: none; stroke: #111318; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; }
+  .logo.play .o { animation: draw .9s cubic-bezier(.23,1,.32,1) forwards; }
+  .logo.play .f { animation: fade .4s .75s linear forwards; }
+  .logo.play .c { animation: draw .35s 1.05s cubic-bezier(.23,1,.32,1) forwards; }
+  .logo.done .o, .logo.done .c { stroke-dashoffset: 0; } .logo.done .f { opacity: 1; }
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+  @keyframes fade { to { opacity: 1; } }
+  .verse-text { font-family: Georgia, "Times New Roman", serif; font-style: italic; font-size: 17px; margin: 8px 0; }
+  .eyebrow { font-size: 12px; letter-spacing: .08em; color: var(--accent); font-weight: 700; text-transform: uppercase; }
+  a.row { color: inherit; text-decoration: none; }
+  .qr { background: #fff; border-radius: 22px; display: inline-block; margin: 10px 0; box-shadow: 0 0 0 1px var(--line), 0 10px 30px rgba(0,0,0,.18); }
+  .qr:empty, .qr[hidden] { display: none; }
+  .phone-steps { text-align: left; max-width: 620px; margin: 14px auto 0; }
+  .qr svg { display: block; width: min(300px, 76vw); height: auto; stroke: none; }
+  .choice { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 14px; margin-top: 16px; }
+  .choice .card { padding: 18px; display: flex; flex-direction: column; gap: 10px; }
+  .choice h3 { margin: 0; font-size: 16px; }
   footer { color: var(--muted); font-size: 12.5px; text-align: center; margin-top: 34px; }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
@@ -148,7 +173,7 @@
   <div class="wrap">
     <div class="brand">
       <div class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg></div>
-      <div class="grow"><h1>Thurea Family</h1><div class="sub" id="household">Parents' control centre</div></div>
+      <div class="grow"><h1>Thurea</h1><div class="sub" id="household">Family protection</div></div>
       <span class="conn" id="conn" role="status">Connected</span>
     </div>
     <nav id="nav" aria-label="Sections"></nav>
@@ -160,7 +185,7 @@
 <script>
 "use strict";
 const T = "{{TOKEN}}";
-let state = null, lastJson = "", fails = 0, busy = 0, renderedAt = 0;
+let state = null, home = null, lastJson = "", fails = 0, busy = 0, renderedAt = 0, played = false;
 
 // ── Small helpers ──
 const ICONS = {
@@ -240,15 +265,15 @@ function toast(msg, err) {
 async function load(force) {
   if (busy && !force) return;
   try {
-    const r = await fetch("/api/state?t=" + T, { cache: "no-store" });
-    if (!r.ok) throw new Error(r.status);
-    const text = await r.text();
+    const [r, rh] = await Promise.all([fetch("/api/state?t=" + T, { cache: "no-store" }), fetch("/api/home?t=" + T, { cache: "no-store" })]);
+    if (!r.ok || !rh.ok) throw new Error(r.status);
+    const s = JSON.parse(await r.text());
+    home = await rh.json();
     fails = 0; setConn(true);
-    const s = JSON.parse(text);
-    const key = JSON.stringify({ ...s, now: 0 });
+    const key = JSON.stringify({ ...s, now: 0, home });
     state = s;
-    // The Downloads page keeps itself up to date (and what was pasted there stays).
-    if (!force && route() === "downloads") return;
+    // The Downloads and phone pages keep themselves up to date (and what was typed there stays).
+    if (!force && ["downloads", "phone", "newphone"].includes(route())) return;
     // Never redraw under the parent's hands: while they type, pick or read a dialog.
     if (!force && (editing() || document.getElementById("dlg").open)) return;
     if (force || key !== lastJson || Date.now() - renderedAt > 60000) { lastJson = key; render(); }
@@ -263,7 +288,7 @@ function editing() {
 function setConn(ok) {
   const c = document.getElementById("conn");
   c.className = "conn" + (ok ? "" : " off");
-  c.textContent = ok ? "Connected" : fails > 3 ? "Closed — open Family from Thurea again" : "Reconnecting…";
+  c.textContent = ok ? "Connected" : fails > 3 ? "Closed — open Thurea again" : "Reconnecting…";
 }
 
 // Sends one change. The button that asked shows it is working; the page redraws after.
@@ -275,10 +300,10 @@ async function act(body, btn) {
   try {
     const r = await fetch("/api/do?t=" + T, { method: "POST", headers: { "Content-Type": "application/json", "X-Thurea": "1" }, body: JSON.stringify(body) });
     v = await r.json();
-  } catch (e) { v = { ok: false, msg: "Couldn't reach Thurea on this computer. Open Family from Thurea again." }; }
+  } catch (e) { v = { ok: false, msg: "Couldn't reach Thurea on this computer. Open Thurea again." }; }
   busy--;
   els.forEach(b => { b.disabled = false; b.classList.remove("busy"); });
-  if (body.action !== "code") toast(friendly(v), !v.ok);
+  if (!["code", "household-code"].includes(body.action) || !v.ok) toast(friendly(v), !v.ok);
   await load(true);
   return v;
 }
@@ -338,46 +363,200 @@ async function askText(title, text, placeholder, value = "", label = "Save", lis
 }
 
 // ── Routing ──
-const route = () => { const r = decodeURIComponent(location.hash.replace(/^#\/?/, "")); return r || "overview"; };
+const route = () => { const r = decodeURIComponent(location.hash.replace(/^#\/?/, "")); return r || "home"; };
 window.addEventListener("hashchange", () => { render(); window.scrollTo(0, 0); });
 const go = (r) => { location.hash = "#/" + encodeURIComponent(r).replace(/%2F/g, "/"); };
 
 // ── Pages ──
 function render() {
   renderedAt = Date.now();
-  const s = state, app = document.getElementById("app"), nav = document.getElementById("nav");
+  const s = state, hm = home || {}, app = document.getElementById("app"), nav = document.getElementById("nav");
   const sub = [s.household, s.computer].filter(Boolean)[0];
-  document.getElementById("household").textContent = s.parent && s.my_name ? `Signed in as ${s.my_name}${sub ? " · " + sub : ""}` : (sub || "Parents' control centre");
+  document.getElementById("household").textContent = s.parent && s.my_name ? `Signed in as ${s.my_name}${sub ? " · " + sub : ""}` : (sub || "Family protection");
   const n = (s.inbox || []).length;
-  document.title = (n && s.parent ? `(${n}) ` : "") + "Thurea · Family";
+  document.title = (n && s.parent ? `(${n}) ` : "") + "Thurea";
 
-  // Downloads work for everyone, with or without a family.
+  // One window for everything: home, the family (or setting it up), phones, downloads, settings.
   const setup = !s.service || !s.has_family || !s.parent;
-  if (route() === "downloads") {
-    nav.replaceChildren(...[["overview", setup ? "Family" : "Overview"], ["downloads", "Downloads"]].map(([id, label]) => h("a", { href: "#/" + id, "aria-current": id === "downloads" ? "page" : null }, label)));
-    app.replaceChildren(...downloadsPage());
-    return;
-  }
-  if (setup) { nav.replaceChildren(h("a", { href: "#/overview", "aria-current": "page" }, "Family"), h("a", { href: "#/downloads" }, "Downloads")); app.replaceChildren(setupPage(s)); return; }
-
-  const kids = Object.keys(s.children || {});
+  const kids = setup ? [] : Object.keys(s.children || {});
   let r = route();
   if (r.startsWith("child/") && !kids.includes(r.slice(6))) r = "overview";
-  const tabs = [["overview", "Overview", n ? h("span.badge", { "aria-label": `${n} waiting` }, n) : null],
-    ...kids.map(k => ["child/" + k, k, null]), ["devices", "Devices", null], ["settings", "Settings", null], ["downloads", "Downloads", null]];
-  nav.replaceChildren(...tabs.map(([id, label, extra]) => h("a", { href: "#/" + id, "aria-current": r === id ? "page" : null }, label, extra)));
+  if (["devices"].includes(r) && setup) r = "overview";
+  if (["phone", "newphone"].includes(r) && !hm.phones) r = "home";
+  const badge = n && s.parent ? h("span.badge", { "aria-label": `${n} waiting` }, n) : null;
+  const tabs = [["home", "Home"], ["overview", "Family", badge], ...kids.map(k => ["child/" + k, k]),
+    ...(setup ? [] : [["devices", "Devices"]]), ...(hm.phones ? [["phone", "Phones"]] : []), ["downloads", "Downloads"], ["settings", "Settings"]];
+  const here = r === "newphone" ? "phone" : r;
+  nav.replaceChildren(...tabs.map(([id, label, extra]) => h("a", { href: "#/" + id, "aria-current": here === id ? "page" : null }, label, extra)));
+  if (!["phone", "newphone"].includes(r)) phoneStop();
 
-  const page = r === "devices" ? devicesPage(s) : r === "settings" ? settingsPage(s) : r.startsWith("child/") ? childPage(s, r.slice(6)) : overviewPage(s);
+  if (r === "home") { app.replaceChildren(...homePage(s, hm)); return; }
+  if (r === "downloads") { app.replaceChildren(...downloadsPage()); return; }
+  if (r === "phone" || r === "newphone") { app.replaceChildren(...phonePage(r === "newphone" ? "reset" : "keep")); return; }
+  if (r === "settings") { app.replaceChildren(...settingsPage(s, hm, setup)); return; }
+  if (setup) { app.replaceChildren(setupPage(s, hm)); return; }
+  const page = r === "devices" ? devicesPage(s) : r.startsWith("child/") ? childPage(s, r.slice(6)) : overviewPage(s);
   app.replaceChildren(...[].concat(page), h("footer", "Changes are signed with your parent key and reach every device in the household, encrypted."));
 }
 
-function setupPage(s) {
-  if (!s.service) return h("div.card.pad.setup",
-    ico("wifi", "warn"), h("h3", "This computer isn't in a household yet"),
-    h("p.muted", "Thurea's service needs to be set up here before the family can be managed from this computer."),
-    h("ol.steps", h("li", "First computer of the household: open a terminal as administrator and run ", h("code", "sudo thurea init"), "."),
-      h("li", "Any other computer: ", h("code", "sudo thurea join CODE"), " with the code the first one shows (", h("code", "thurea code"), ")."),
-      h("li", "Then open Family again from Thurea.")));
+// ── Home: protection, the verse of the day, and the way to everything else ──
+const LOGO = '<defs><linearGradient id="lg" gradientUnits="userSpaceOnUse" x1="31" y1="27" x2="77" y2="82"><stop offset="0" stop-color="#A9D8FF"/><stop offset="1" stop-color="#4F86E0"/></linearGradient></defs>' +
+  '<path class="f" d="M54,27 L77,35.5 V52 C77,66.5 67.5,76.5 54,82 C40.5,76.5 31,66.5 31,52 V35.5 Z" fill="url(#lg)"/>' +
+  '<path class="o" pathLength="1" d="M54,27 L77,35.5 V52 C77,66.5 67.5,76.5 54,82 C40.5,76.5 31,66.5 31,52 V35.5 Z"/>' +
+  '<path class="c" pathLength="1" d="M43.5,54.5 L51,62 L65,47"/>';
+function logo(animate) {
+  const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  s.setAttribute("viewBox", "26 26.5 56 56"); s.setAttribute("aria-hidden", "true");
+  s.setAttribute("class", "logo " + (animate ? "play" : "done"));
+  s.style.cssText = "width:72px;height:72px;flex:none";
+  s.innerHTML = LOGO; // constant markup only
+  return s;
+}
+function homePage(s, hm) {
+  const st = hm.status || {}, v = hm.verse || {}, p = hm.prefs || {};
+  const ok = st.state === "ok";
+  const animate = !played && p.animation !== false; played = true;
+  const out = [h("div.hello", logo(animate), h("div",
+    h("div.big", ok ? "This computer is protected" : "Thurea"),
+    h("div.line" + (ok || !st.line ? "" : ".bad"), { role: "status" }, ok ? (st.line || "Protected by Thurea") : (st.line || "Checking protection…"))))];
+  if (p.verses !== false && v.text) out.push(h("div.card.pad", h("div.eyebrow", "Verse of the day"),
+    h("div.verse-text", `“${v.text}”`), h("div.muted", { style: "text-align:right;font-size:13px" }, `${v.ref} · ${v.translation || "WEB"}`)));
+
+  const n = (s.inbox || []).length;
+  const fam = !s.service ? ["Set up your household", "Connect this computer with your family's other devices: one click, no terminal."]
+    : !s.has_family ? ["Start a family", "Parental controls for your children's phones and computer accounts."]
+    : !s.parent ? ["Family", `Parents: ${(s.parents || []).join(", ")}. Ask to be a parent too.`]
+    : [n ? `${n} request${n === 1 ? "" : "s"} waiting` : "Family", n ? "Approve or decline what your children asked for." : `${Object.keys(s.children || {}).length} children · requests, screen time, pause and lock`];
+  const link = (to, ic, title, sub, tone) => { const a = h("a.row", { href: "#/" + to }, ico(ic, tone), h("div.main", h("div.title", title), h("div.sub", sub)), h("div.actions", icon("arrow"))); return a; };
+  const list = h("div.card.list", link("overview", "users", fam[0], fam[1], n && s.parent ? "warn" : "accent"));
+  if (hm.phones) list.append(link("phone", "phone", "Set up a phone", "Put Thurea on an Android phone with one QR scan, new or already in use."));
+  list.append(link("downloads", "download", "Video downloads", "Save a video or its sound, from YouTube and most sites."));
+  list.append(row("shield", "Re-apply protection", "Thurea checks and re-applies by itself every 5 minutes.",
+    btn("Re-apply now", b => apiPost("reapply", {}, b))));
+  out.push(h("h2", "Everything in Thurea"), list);
+  return out;
+}
+
+// POST to one of the app's own endpoints; shows the answer.
+async function apiPost(path, body, b) {
+  if (b) { b.disabled = true; b.classList.add("busy"); }
+  let v = { ok: false, msg: "" };
+  try {
+    const r = await fetch(`/api/${path}?t=` + T, { method: "POST", headers: { "Content-Type": "application/json", "X-Thurea": "1" }, body: JSON.stringify(body) });
+    v = await r.json();
+  } catch { v = { ok: false, msg: "Couldn't reach Thurea on this computer. Open Thurea again." }; }
+  if (b) { b.disabled = false; b.classList.remove("busy"); }
+  if (path !== "prefs" || !v.ok) toast(friendly(v), !v.ok);
+  await load(true);
+  return v;
+}
+
+// ── Phones: one QR scan puts Thurea on an Android phone (thurea setup-phone / adopt-phone) ──
+// The codes, dressed up: rounded modules on a white card, round-cornered finder eyes in Thurea
+// blue. "Keep my phone" also has the logo in a clear centre (High error correction, 30%; the
+// centre hides 9%). "Reset phone" is dense (Low correction), so nothing covers it. The same
+// drawing is in the Omarchy panel (Panel.qml) and the Windows tray (ThureaTray.cs QrArt).
+function qrStyled(rows, withLogo) {
+  let k = 0; while (k < rows.length / 2 && !rows[k].includes("1")) k++;
+  rows = rows.slice(k, rows.length - k).map(r => r.slice(k, r.length - k));
+  const n = rows.length, q = 3, S = n + 2 * q;
+  const c = withLogo ? Math.round(n * 0.27) | 1 : 0, c0 = (n - c) / 2;
+  const eye = (x, y) => (x < 7 && y < 7) || (x >= n - 7 && y < 7) || (x < 7 && y >= n - 7);
+  const clear = (x, y) => x >= c0 && x < c0 + c && y >= c0 && y < c0 + c;
+  const rr = (x, y, w, hh, r) => `M${x + r},${y}h${w - 2 * r}a${r},${r} 0 0 1 ${r},${r}v${hh - 2 * r}a${r},${r} 0 0 1 -${r},${r}h-${w - 2 * r}a${r},${r} 0 0 1 -${r},-${r}v-${hh - 2 * r}a${r},${r} 0 0 1 ${r},-${r}z`;
+  let dots = "", eyes = "";
+  rows.forEach((r, y) => { for (let x = 0; x < n; x++) if (r[x] === "1" && !eye(x, y) && !clear(x, y)) dots += rr(x + q + 0.06, y + q + 0.06, 0.88, 0.88, 0.3); });
+  for (const [x, y] of [[0, 0], [n - 7, 0], [0, n - 7]]) eyes += rr(x + q, y + q, 7, 7, 2.1) + rr(x + q + 1, y + q + 1, 5, 5, 1.3) + rr(x + q + 2, y + q + 2, 3, 3, 0.9);
+  const L = c - 1.4, lx = q + c0 + (c - L) / 2;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${S} ${S}"><rect width="${S}" height="${S}" rx="2.4" fill="#fff"/>
+    <path d="${dots}" fill="#14171c"/><path d="${eyes}" fill="#1d4a94" fill-rule="evenodd"/>
+    ${withLogo ? `<svg x="${lx}" y="${lx}" width="${L}" height="${L}" viewBox="26 26.5 56 56">
+      <defs><linearGradient id="qg" gradientUnits="userSpaceOnUse" x1="31" y1="27" x2="77" y2="82"><stop offset="0" stop-color="#A9D8FF"/><stop offset="1" stop-color="#4F86E0"/></linearGradient></defs>
+      <path d="M54,27 L77,35.5 V52 C77,66.5 67.5,76.5 54,82 C40.5,76.5 31,66.5 31,52 V35.5 Z" fill="url(#qg)"/>
+      <path d="M43.5,54.5 L51,62 L65,47" fill="none" stroke="#111318" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>` : ""}</svg>`;
+}
+const PHONE_EVENTS = { downloading: d => `${d} is downloading Thurea…`, downloaded: () => "The phone has Thurea and is setting itself up.",
+  retry: d => `The download broke off (${d}); the phone will retry.`, joined: d => `${d} joined the household. All done.`,
+  finished: () => "Done: the phone is protected. You can close this.", expired: () => "No phone after 45 minutes. Start again when the phone is ready.",
+  found: () => "Found the phone. Pairing…", paired: () => "Paired. Connecting…", connected: () => "Connected to the phone",
+  phone: d => `Setting up ${d}`, installing: () => "Installing Thurea…", installed: () => "Thurea is installed",
+  signout: d => `Signing out for a moment: ${d}. Confirm on the phone, and enter your PIN there if it asks.`,
+  "signout-wait": d => `Signing out for a moment: ${d}. Confirm on the phone, and enter your PIN there if it asks.`,
+  owner: () => "Thurea is in charge of the phone. Signing your accounts back in…",
+  "owner-failed": d => `Thurea couldn't take charge (${d}). Signing your accounts back in.`,
+  signin: d => `Signing back in to ${d}: enter your password or use your passkey on the phone.`,
+  "signin-samsung": d => `Add account is open on the phone: sign back in to your Samsung account (${d}).`,
+  signedin: d => `${d} is back.`, "signin-later": d => `${d} isn't back yet: add it later in Settings → Accounts.`,
+  apps: d => `Open these apps once to sign back in: ${d}`,
+  done: d => d === "updated" ? "Thurea was already in charge of this phone. It's updated." : "All done. Thurea is in charge, your accounts are back, and Wireless debugging is off again." };
+let phoneTimer = 0, phoneOn = false, phoneWifi = true, phoneGen = 0;
+function phoneStop() {
+  clearTimeout(phoneTimer);
+  if (!phoneOn) return;
+  phoneOn = false; phoneGen++;
+  fetch("/api/phone/stop?t=" + T, { method: "POST", keepalive: true, headers: { "X-Thurea": "1" } }).catch(() => {});
+}
+function phonePage(mode) {
+  const qr = h("div.qr"), progress = h("p.muted"), note = h("p.muted", { style: "font-size:13px" });
+  const wifi = h("input", { type: "checkbox", role: "switch", "aria-label": "Include this computer's Wi-Fi" }); wifi.checked = phoneWifi;
+  wifi.addEventListener("change", () => { phoneWifi = wifi.checked; start(); });
+  const steps = mode === "keep"
+    ? h("ol.steps.phone-steps", h("li", "On the phone: Settings → About phone → tap Build number 7 times. (Or plug it in by USB with USB debugging on, and skip to step 3.)"),
+        h("li", "Settings → System → Developer options → Wireless debugging: on → Pair device with QR code."),
+        h("li", "Scan this code. Thurea installs over Wi-Fi, signs your accounts out for a moment (Android needs that once), takes charge, then signs you back in. Nothing is erased; you enter passwords on the phone."))
+    : h("ol.steps.phone-steps", h("li", "Start with a new phone, or factory-reset it (this erases it)."),
+        h("li", "On the first Welcome screen, tap the same spot 6 times. A scanner opens."),
+        h("li", "Scan this code. The phone installs Thurea from this computer, and Thurea is in charge before the home screen appears."));
+  let drawn = false, gen = 0;
+  async function poll() {
+    if (!phoneOn || gen !== phoneGen) return;
+    try {
+      const ph = await (await fetch("/api/phone?t=" + T, { cache: "no-store" })).json();
+      if (ph.error) { qr.replaceChildren(); qr.hidden = true; progress.textContent = ph.error; }
+      else {
+        if (ph.rows && ph.rows.length && !drawn) { qr.innerHTML = qrStyled(ph.rows, mode === "keep"); drawn = true; }  // rows are 0/1 only (checked by Thurea)
+        if (ph.event && ["connected", "phone", "installing", "installed"].includes(ph.event[0])) qr.hidden = true;
+        progress.textContent = ph.event ? (PHONE_EVENTS[ph.event[0]] || (() => ""))(ph.event[1] || "") : ph.ready ? "Waiting for the phone… (on the same network as this computer)" : "Preparing the setup code…";
+      }
+      note.textContent = mode === "keep" || !ph.ready ? "" : (ph.household ? "This code holds your household key: don't photograph or share it." : "The phone is protected on its own (this computer isn't in a household yet: set one up in Family first to manage it).") + (ph.wifi ? ` It joins Wi-Fi “${ph.wifi}”.` : "");
+    } catch { /* the next poll tries again */ }
+    if (gen !== phoneGen) return;
+    phoneTimer = setTimeout(poll, 1000);
+  }
+  async function start() {
+    clearTimeout(phoneTimer); drawn = false; qr.replaceChildren(); qr.hidden = false; progress.textContent = "Preparing the setup code…"; note.textContent = "";
+    phoneOn = true; gen = ++phoneGen;
+    await fetch("/api/phone/start?t=" + T, { method: "POST", headers: { "Content-Type": "application/json", "X-Thurea": "1" }, body: JSON.stringify({ mode, wifi: phoneWifi }) }).catch(() => {});
+    poll();
+  }
+  setTimeout(start, 0);
+  return [h("h2", "Set up a phone"),
+    h("div.split", { style: "margin-bottom:14px" },
+      btn("Keep my phone", { cls: mode === "keep" ? "primary" : "" }, () => go("phone")),
+      btn("New or reset phone", { cls: mode === "reset" ? "primary" : "" }, () => go("newphone"))),
+    h("div.card.pad", { style: "text-align:center" }, qr, progress, steps,
+      mode === "reset" ? h("div", { style: "display:flex;gap:10px;align-items:center;justify-content:center;margin-top:12px" }, h("label.switch", wifi, h("span")), "Include this computer's Wi-Fi in the code") : null, note),
+    h("p.muted", { style: "margin:12px 6px 0" }, "Then mark a child's phone in Family → Devices, so their rules and screen time apply.")];
+}
+
+function setupPage(s, hm) {
+  if (!s.service && hm.household) return h("div.card.pad.setup",
+    ico("wifi", "accent"), h("h3", "Connecting to your household…"),
+    h("p.muted", "This computer is in a household and Thurea's household service is starting. This page carries on by itself in a few seconds."),
+    h("p.muted", "Still here after a minute? ", btn("Re-apply protection", b => apiPost("reapply", {}, b)), " restarts everything."));
+  if (!s.service) {
+    const code = h("input", { type: "text", placeholder: "Pairing code", "aria-label": "Pairing code", autocomplete: "off", spellcheck: "false" });
+    const join = btn("Join", { cls: "primary" }, (b) => code.value.trim() ? act({ action: "household-join", code: code.value.trim() }, b) : code.focus());
+    code.addEventListener("keydown", e => { if (e.key === "Enter") join.click(); });
+    return h("div.setup", { style: "max-width:720px" },
+      h("div.card.pad", ico("users", "accent"), h("h3", "Set up your household"),
+        h("p.muted", { style: "margin:0" }, "A household links your family's computers and phones, so you can manage them from any of them. Your computer asks for administrator permission once.")),
+      h("div.choice",
+        h("div.card", h("h3", "This is our first computer"), h("p.muted", { style: "margin:0;flex:1" }, "Start the household here. Phones you set up from this computer join it by themselves."),
+          btn("Start our household", { cls: "primary" }, b => act({ action: "household-start" }, b))),
+        h("div.card", h("h3", "We already have one"), h("p.muted", { style: "margin:0" }, "On the first computer, open Thurea → Settings → Household and copy the pairing code."),
+          h("div.field", { style: "margin-top:0" }, code, join))));
+  }
   if (!s.has_family) {
     const input = h("input", { type: "text", placeholder: "Your name, e.g. Mum", maxlength: 40, "aria-label": "Your name" });
     const start = btn("Start a family", { cls: "primary" }, (b) => input.value.trim() ? act({ action: "create", name: input.value.trim() }, b) : input.focus());
@@ -593,7 +772,7 @@ function devicesPage(s) {
   const out = [h("h2", "Devices in this household")];
   if (!devs.length) {
     out.push(h("div.card.empty", ico("laptop", "accent"), h("h3", "No devices seen yet"),
-      h("p.muted", "Devices appear here when they're on the same network as this computer, or reach it through your relay. Set up a child's phone from Thurea → Set up a phone.")));
+      h("p.muted", "Devices appear here when they're on the same network as this computer, or reach it through your relay. Set up a child's phone in Phones.")));
     return out;
   }
   const list = h("div.card.list");
@@ -618,11 +797,29 @@ function devicesPage(s) {
     }
   }
   out.push(list);
-  out.push(h("p.muted", { style: "margin:12px 6px 0" }, "Phones: set up a child's phone from Thurea → Set up a phone, then mark it here. Shared computers: give each child a standard account, then mark that account."));
+  out.push(h("p.muted", { style: "margin:12px 6px 0" }, "Phones: set up a child's phone in Phones, then mark it here. Shared computers: give each child a standard account, then mark that account."));
   return out;
 }
 
-function settingsPage(s) {
+function settingsPage(s, hm, setup) {
+  const p = hm.prefs || {};
+  const pref = (key, title, sub) => row(key === "verses" ? "star" : "shield", title, sub,
+    sw(p[key] !== false, title, (on) => apiPost("prefs", { key, on })));
+  const out = [h("h2", "Thurea"), h("div.card.list",
+    pref("verses", "Verse of the day", "A Bible verse on the home screen each day (World English Bible)"),
+    pref("animation", "Opening animation", "The Thurea logo draws itself when Thurea opens"))];
+  if (s.service) out.push(h("h2", "Household"), h("div.card.list",
+    row("key", "Pairing code", "Lets another computer join this household (Family on that computer → We already have one). Keep it secret.",
+      btn("Show the code", async b => {
+        const v = await act({ action: "household-code" }, b);
+        if (v.ok) dialog("This household's pairing code", "Type or paste it on the other computer. Anyone with it can add a device to your household.", h("div.code.small", { style: "user-select:all;overflow-wrap:anywhere;margin-top:12px" }, v.msg), [["Close", "primary", true]]);
+      }))));
+  if (!setup) out.push(...familySettings(s));
+  out.push(h("p.muted", { style: "margin:18px 6px 0;font-size:12px" }, `Thurea ${hm.version || ""}. Verses: World English Bible (public domain). Adult-site list: StevenBlack/hosts (MIT) and The Block List Project (Unlicense). Ad and tracker filters: EasyList and EasyPrivacy. All credits: CREDITS.md.`));
+  return out;
+}
+
+function familySettings(s) {
   const out = [h("h2", "Parents")];
   out.push(h("div.card.list",
     (s.parents || []).map(p => row("user", p, p === s.my_name ? "You" : "Parent", null, { tone: p === s.my_name ? "accent" : "" })),
@@ -777,6 +974,7 @@ loadTheme();
 load(true);
 setInterval(() => load(false), 4000);
 setInterval(loadTheme, 3000);
+addEventListener("pagehide", phoneStop);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { load(false); loadTheme(); } });
 </script>
 </body>

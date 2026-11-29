@@ -4,6 +4,18 @@ Each release's section below is used as its GitHub release notes (`release/publi
 
 ## Unreleased
 
+### Linux and Omarea: one app
+- Everything Thurea does on a Linux computer is in one window: Home (protection, verse of the
+  day, re-apply), Family, Phones, Downloads and Settings. It opens from one launcher entry
+  (**Thurea**, or **Omarea** on Omarchy), one Omarchy menu entry, one key (SUPER + CTRL + U), the
+  tray icon and the bar. The separate Omarea Family and Set up a phone launchers, the Omarea
+  submenu and the SUPER + SHIFT + CTRL + U key are gone, and the tray no longer has its own page.
+- The household is set up in the app: *Start our household* on the first computer, *We already
+  have one* with the pairing code (Settings → Household → Show the code) on the others. Each asks
+  for admin once in a window; `sudo thurea init` / `join` are no longer needed.
+- Phone setup (new or in use) moved into the window's Phones page; the browser extension's phone
+  and Thurea buttons open it too.
+
 ### Android
 - VPNs are free on every phone but a child's (a Single adult install, a parent's phone): Thurea
   no longer disconnects a VPN that uses its own DNS. On a child's phone, every VPN must still use

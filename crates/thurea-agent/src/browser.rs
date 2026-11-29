@@ -10,8 +10,6 @@
 use serde_json::{json, Value};
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
-#[cfg(not(windows))]
-use std::time::{Duration, Instant};
 
 pub fn reply(msg: &Value) -> Value {
     match msg["type"].as_str() {
@@ -126,57 +124,19 @@ fn open_tray(what: &str) -> Value {
     }
 }
 
+/// Linux: everything is in the one Thurea window (`thurea control-center`), on Omarchy too.
 #[cfg(not(windows))]
 fn open_tray(what: &str) -> Value {
-    if on_omarchy() {
-        let method = match what {
-            "phone" => "keepPhone",
-            "reset" => "setupPhone",
-            _ => "open",
-        };
-        // Omarea answers on its own IPC target (the plugin was `thurea.omarchy` before 1.1).
-        let shown = ["thurea.omarea", "thurea.omarchy"].iter().any(|target| {
-            Command::new("omarchy-shell")
-                .args([target, method])
-                .stdin(Stdio::null())
-                .stderr(Stdio::null())
-                .output()
-                .is_ok_and(|o| o.status.success() && !String::from_utf8_lossy(&o.stdout).trim_start().starts_with("unknown"))
-        });
-        return if shown { ok() } else { fail("Omarea isn't in the Omarchy bar. Put it back with: omarea install") };
-    }
-    // thurea-tray: its page, in a tab of the browser that asked. Start the tray if it isn't running.
-    let anchor = match what {
-        "phone" => "#keep",
-        "reset" => "#reset",
+    let page = match what {
+        "phone" => "phone",
+        "reset" => "newphone",
         _ => "",
     };
-    let url = tray_url().or_else(|| {
-        spawn("thurea-tray", &[]).ok()?;
-        let start = Instant::now();
-        while start.elapsed() < Duration::from_secs(5) {
-            std::thread::sleep(Duration::from_millis(150));
-            if let Some(u) = tray_url() {
-                return Some(u);
-            }
-        }
-        None
-    });
-    match url {
-        Some(u) => json!({ "ok": true, "url": format!("{u}{anchor}") }),
-        None => fail("Thurea's tray didn't start. Is Thurea installed?"),
+    let args: Vec<&str> = if page.is_empty() { vec!["control-center"] } else { vec!["control-center", "--page", page] };
+    match spawn(me(), &args) {
+        Ok(()) => ok(),
+        Err(e) => fail(format!("Couldn't open Thurea: {e}")),
     }
-}
-
-/// The running thurea-tray's page (it writes the address there, readable by this user only).
-#[cfg(not(windows))]
-fn tray_url() -> Option<String> {
-    let base = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
-    let u = std::fs::read_to_string(base.join("thurea-tray.url")).ok()?.trim().to_string();
-    let port: u16 = u.strip_prefix("http://127.0.0.1:")?.split('/').next()?.parse().ok()?;
-    // Left over from a tray that has gone? Nobody answers there.
-    std::net::TcpStream::connect_timeout(&([127, 0, 0, 1], port).into(), Duration::from_millis(300)).ok()?;
-    Some(u)
 }
 
 fn reapply() -> Value {
