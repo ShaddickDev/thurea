@@ -150,7 +150,7 @@ public class MainActivity extends Activity {
         l.addView(Ui.divider(this));
         l.addView(Ui.row(this, "📌", "Pinned apps", pinSummary(), () -> PageActivity.open(this, PageActivity.PINS)));
         l.addView(Ui.divider(this));
-        l.addView(Ui.row(this, "🔑", "YubiKey guide", "Needs the key connected",
+        l.addView(Ui.row(this, "🔑", "YubiKey guide", "Add your key to Google, step by step",
             () -> startActivity(new Intent(this, YubiKeyGuide.class))));
         col.addView(l);
     }

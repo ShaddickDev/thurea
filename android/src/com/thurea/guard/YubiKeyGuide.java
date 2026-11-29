@@ -24,9 +24,11 @@ import android.widget.TextView;
 
 /**
  * Google sign-in with a YubiKey 5 (NFC / USB-C): how to add the key to every Google account
- * and sign the pinned YouTube in with it. The guide only loads while a YubiKey is plugged in,
- * or for 10 minutes after one is held to the phone. Thurea opens it by itself when a YubiKey
- * is plugged in or tapped. Thurea never sees your passwords, PIN or the key's secrets: every
+ * and sign the pinned YouTube in with it. The guide is always open, key or no key: some phones
+ * never report a YubiKey (NFC off, or the key's NFC OTP switched off), and Google's pages do
+ * the key step themselves anyway. When the key is seen (plugged in, or held to the phone in the
+ * last 10 minutes) the guide says so and tailors the "touch / hold the key" hints. Thurea opens
+ * it by itself when a YubiKey is plugged in or tapped. Thurea never sees your passwords, PIN or the key's secrets: every
  * step happens on Google's own pages in Chrome or in Google's/MicroG's sign-in.
  */
 public class YubiKeyGuide extends Activity {
@@ -118,11 +120,10 @@ public class YubiKeyGuide extends Activity {
         via = present();
         title("🔑 YubiKey sign-in guide");
         if (via == null) {
-            text("Connect your YubiKey 5 to open the guide:\n\n• USB-C: plug it into the phone, or\n• NFC: hold it flat against the back of the phone for a second.\n\nThe guide stays closed without the key.", 16);
-            return;
+            text("No YubiKey seen yet. That's fine: follow the steps below, and plug the key in (USB-C) or hold it flat against the back of the phone when Google asks for it.\n\nIf Google can't find the key over NFC, check NFC is on (Settings → Connected devices → NFC), hold the key still for two seconds, or use USB-C.", 14);
+        } else {
+            text("YubiKey connected by " + via + ("NFC".equals(via) ? " — tap the key again any time." : "."), 14);
         }
-        text("YubiKey connected by " + via + ("NFC".equals(via) ? " — open for 10 minutes; tap the key again any time." : "."), 14);
-
         section("1 · Give the key a PIN (once)");
         text("Google asks for the key's FIDO2 PIN. If you've never set one:\n• on the computer: ykman fido access change-pin\n• or Yubico Authenticator (Play Store) → Passkeys → Set PIN.\nPick 6+ digits. 8 wrong PINs lock the key's passkeys.", 14);
         link("Yubico Authenticator on Play", "market://details?id=com.yubico.yubioath", false);
@@ -131,7 +132,7 @@ public class YubiKeyGuide extends Activity {
         section("2 · Add the key to each Google account (" + done + " done)");
         text("Do these for one account, tap \"This account is done\", then repeat for the next. Each button lets you choose the account. Google may ask you to sign in first — that's Google's own page.", 14);
         link("a. Add the YubiKey as a passkey", acct("https://myaccount.google.com/signinoptions/passkeys"), true);
-        text("   → Create a passkey → Use another device / security key → " + ("NFC".equals(via) ? "hold the key to the phone" : "touch the key") + " → enter its PIN.", 13);
+        text("   → Create a passkey → Use another device / security key → " + keyHint() + " → enter its PIN.", 13);
         link("b. Add it as a 2-Step Verification security key", acct("https://myaccount.google.com/signinoptions/two-step-verification"), true);
         text("   → Security keys / Passkeys and security keys → Add.", 13);
         link("c. Turn on \"Skip password when possible\"", acct("https://myaccount.google.com/security"), true);
@@ -142,7 +143,7 @@ public class YubiKeyGuide extends Activity {
         box.addView(next);
 
         section("3 · Sign the pinned YouTube in with the key");
-        text("Pinned YouTube and YouTube Music sign in through MicroG-RE, which shows Google the official YouTube app — Google never sees Thurea.\nMicroG-RE → Accounts → Add Google account → choose \"passkey / security key\" → " + ("NFC".equals(via) ? "hold the key to the phone" : "touch the key") + ". Then open the pinned YouTube and pick the account.", 14);
+        text("Pinned YouTube and YouTube Music sign in through MicroG-RE, which shows Google the official YouTube app — Google never sees Thurea.\nMicroG-RE → Accounts → Add Google account → choose \"passkey / security key\" → " + keyHint() + ". Then open the pinned YouTube and pick the account.", 14);
         Button mg = new Button(this);
         mg.setText(Pins.installed(this, Pins.MICROG) ? "Open MicroG-RE" : "MicroG-RE not installed yet (pin YouTube first)");
         mg.setEnabled(Pins.installed(this, Pins.MICROG));
@@ -157,6 +158,13 @@ public class YubiKeyGuide extends Activity {
            + "• Don't turn on Google Advanced Protection: it blocks MicroG sign-ins, so the pinned YouTube couldn't sign in.\n"
            + "• Google may ask you to confirm \"Is it you?\" on another device the first time — that's normal.\n"
            + "• Thurea never types passwords or PINs and never sees the key's secrets.", 14);
+    }
+
+    /** How to use the key at Google's prompt, by how it's connected (or both ways if it hasn't been seen). */
+    private String keyHint() {
+        if ("NFC".equals(via)) return "hold the key to the phone";
+        if ("USB-C".equals(via)) return "touch the key";
+        return "plug the key in and touch it, or hold it to the back of the phone";
     }
 
     /** Google's account chooser in front of a page, so each step can be done per account. */
