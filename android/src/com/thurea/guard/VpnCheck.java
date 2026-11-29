@@ -20,9 +20,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * VPN rule, for phones in a family: a VPN (ProtonVPN or any other) may only run with the family
+ * VPN rule, for children's phones: a VPN (ProtonVPN or any other) may only run with the family
  * DNS of the policy (Cloudflare for Families, custom DNS 1.1.1.3). Otherwise Thurea disconnects it
- * by briefly taking the VPN slot itself. A single adult's phone (no family) may run any VPN.
+ * by briefly taking the VPN slot itself. Every other phone (a single adult's, a parent's) may run any VPN.
  * Android wakes this receiver whenever a VPN connects, even with Thurea closed.
  */
 public class VpnCheck extends BroadcastReceiver {
@@ -59,9 +59,9 @@ public class VpnCheck extends BroadcastReceiver {
     static String check(Context c, boolean last) {
         if (!Policy.isOwner(c)) return "! VPN rule: not enforced (Thurea is not the device owner)";
         // Woken by a VPN connecting, this may be a fresh process: load the policy (and with it
-        // the family) before asking the core, or a family phone would look like it has none.
+        // the family) before asking the core, or a child's phone would look like an adult's.
         Native.policy(c);
-        if (Native.vpnFree()) return "✓ VPN rule: off — no family on this phone, any VPN may run";
+        if (Native.vpnFree()) return "✓ VPN rule: off — not a child's phone, any VPN may run";
         if (ThureaVpn.active) return "✓ VPN rule: family DNS required";
         ConnectivityManager cm = c.getSystemService(ConnectivityManager.class);
         boolean unknown = false;
@@ -77,7 +77,7 @@ public class VpnCheck extends BroadcastReceiver {
                 return kick(c, bad) ? "! A VPN without family DNS (" + bad + ") was disconnected"
                                     : "! A VPN uses unfiltered DNS " + bad + " and Thurea could not disconnect it";
             }
-            if (v.equals("free")) return "✓ VPN rule: off — no family on this phone, any VPN may run";
+            if (v.equals("free")) return "✓ VPN rule: off — not a child's phone, any VPN may run";
             if (v.equals("unknown")) unknown = true;
         }
         if (unknown) {

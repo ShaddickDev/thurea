@@ -107,8 +107,8 @@ if [ "$users" -gt 1 ] && [ "${1:-}" != check ]; then
 fi
 
 if sh dumpsys connectivity | grep -q 'VPN CONNECTED\|type: VPN\[.*CONNECTED'; then
-  say "Note: a VPN is connected. On a phone in a family, Thurea pauses any VPN that doesn't use family DNS (1.1.1.3)"
-  say "      for 90 seconds (a phone with no family may run any VPN) —"
+  say "Note: a VPN is connected. On a child's phone, Thurea pauses any VPN that doesn't use family DNS (1.1.1.3)"
+  say "      for 90 seconds (other phones may run any VPN) —"
   say "      disconnect it for setup, or set ProtonVPN's Custom DNS to 1.1.1.3 and 1.0.0.3 first."
 fi
 

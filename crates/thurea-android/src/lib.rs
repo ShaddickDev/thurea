@@ -88,14 +88,16 @@ pub fn is_blocked(site: &str) -> bool {
     lock().policy.domains().is_blocked(site)
 }
 
-/// Is the VPN rule off? Only a phone in a family (one with parents) must keep its VPNs on
-/// family DNS; a single adult's phone may run any VPN with any DNS.
+/// Is the VPN rule off? Only a child's phone must keep its VPNs on family DNS; every other
+/// phone (a single adult's, a parent's, another adult's in a family) may run any VPN.
 pub fn vpn_free() -> bool {
-    lock().policy.family.parents.is_empty()
+    let s = lock();
+    let me = mesh_file(&s.dir).map(|f| f.id).unwrap_or_default();
+    s.policy.family.role(&me) != Role::Child
 }
 
-/// "free" (no family: any VPN may run), "ok", "unknown" (no DNS servers reported yet), or
-/// "bad:<server>".
+/// "free" (not a child's phone: any VPN may run), "ok", "unknown" (no DNS servers reported
+/// yet), or "bad:<server>".
 pub fn vpn_verdict(dns: &[String]) -> String {
     if vpn_free() {
         return "free".into();
@@ -1069,12 +1071,15 @@ mod tests {
         assert!(family_create("Mum").starts_with('✓'));
         assert!(family_create("Mum").starts_with('!'));
         assert!(poll_events().contains("policy_updated"));
-        // In a family the VPN rule is back on: VPNs must use family DNS.
+        // A parent's phone in a family: still any VPN.
+        assert!(vpn_free());
+        assert_eq!(vpn_verdict(&["8.8.8.8".into()]), "free");
+        assert!(family_set_role(&me, "Test phone", "child", "Sam").starts_with('✓'));
+        // A child's phone: VPNs must use family DNS.
         assert!(!vpn_free());
         assert_eq!(vpn_verdict(&[]), "unknown");
         assert_eq!(vpn_verdict(&["1.1.1.3".into()]), "ok");
         assert_eq!(vpn_verdict(&["8.8.8.8".into()]), "bad:8.8.8.8");
-        assert!(family_set_role(&me, "Test phone", "child", "Sam").starts_with('✓'));
         let f: Value = serde_json::from_str(&family_json()).unwrap();
         assert_eq!(f["parent"], true);
         assert_eq!(f["role"], "child");
