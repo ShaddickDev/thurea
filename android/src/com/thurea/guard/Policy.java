@@ -131,7 +131,8 @@ final class Policy {
         r.append("✓ Chrome locked: family DNS, safe-sites filter, SafeSearch, YouTube Restricted").append(child ? " (strict)" : "").append(", no incognito, ")
          .append(chrome.getStringArray("URLBlocklist").length).append(" harmful sites blocked\n");
 
-        // 4. VPNs must use family DNS (watched whenever a VPN connects); Thurea may show notices.
+        // 4. On a child's phone, VPNs must use family DNS (watched whenever a VPN connects); Thurea
+        // may show notices. Every other phone may run any VPN.
         try { dpm.setPermissionGrantState(a, c.getPackageName(), "android.permission.POST_NOTIFICATIONS", DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED); } catch (Exception ignored) {}
         VpnCheck.watch(c);
         r.append(VpnCheck.check(c)).append('\n');

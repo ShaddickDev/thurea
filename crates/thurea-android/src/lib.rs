@@ -88,8 +88,20 @@ pub fn is_blocked(site: &str) -> bool {
     lock().policy.domains().is_blocked(site)
 }
 
-/// "ok", "unknown" (no DNS servers reported yet), or "bad:<server>".
+/// Is the VPN rule off? Only a child's phone must keep its VPNs on family DNS; every other
+/// phone (a single adult's, a parent's, another adult's in a family) may run any VPN.
+pub fn vpn_free() -> bool {
+    let s = lock();
+    let me = mesh_file(&s.dir).map(|f| f.id).unwrap_or_default();
+    s.policy.family.role(&me) != Role::Child
+}
+
+/// "free" (not a child's phone: any VPN may run), "ok", "unknown" (no DNS servers reported
+/// yet), or "bad:<server>".
 pub fn vpn_verdict(dns: &[String]) -> String {
+    if vpn_free() {
+        return "free".into();
+    }
     let fam = lock().policy.family_dns.servers.clone();
     match dns_verdict(dns, &fam) {
         (State::Ok, _) => "ok".into(),
@@ -721,6 +733,11 @@ pub extern "system" fn Java_com_thurea_guard_Native_isBlocked<'l>(mut env: JNIEn
 }
 
 #[no_mangle]
+pub extern "system" fn Java_com_thurea_guard_Native_vpnFree<'l>(_: JNIEnv<'l>, _: JClass<'l>) -> jboolean {
+    jbool(vpn_free())
+}
+
+#[no_mangle]
 pub extern "system" fn Java_com_thurea_guard_Native_vpnVerdict<'l>(mut env: JNIEnv<'l>, _: JClass<'l>, dns: JObjectArray<'l>) -> jstring {
     let n = env.get_array_length(&dns).unwrap_or(0);
     let mut v = Vec::new();
@@ -1029,9 +1046,10 @@ mod tests {
         let p = init(dir.clone());
         assert!(Policy::from_json(&p).is_ok());
         assert!(is_blocked("m.pornhub.com"));
-        assert_eq!(vpn_verdict(&[]), "unknown");
-        assert_eq!(vpn_verdict(&["1.1.1.3".into()]), "ok");
-        assert_eq!(vpn_verdict(&["8.8.8.8".into()]), "bad:8.8.8.8");
+        // No family yet (a single adult's phone): any VPN may run, whatever its DNS.
+        assert!(vpn_free());
+        assert_eq!(vpn_verdict(&[]), "free");
+        assert_eq!(vpn_verdict(&["8.8.8.8".into()]), "free");
         assert_eq!(set_status("✓ Family DNS locked on\n✓ Chrome locked\n"), "\"ok\"");
         assert_eq!(set_status("✓ Family DNS locked on\n? VPN DNS not reported yet\n"), "\"unknown\"");
         assert_eq!(set_status("Thurea is not the device owner yet — nothing is enforced."), "\"degraded\"");
@@ -1053,7 +1071,15 @@ mod tests {
         assert!(family_create("Mum").starts_with('✓'));
         assert!(family_create("Mum").starts_with('!'));
         assert!(poll_events().contains("policy_updated"));
+        // A parent's phone in a family: still any VPN.
+        assert!(vpn_free());
+        assert_eq!(vpn_verdict(&["8.8.8.8".into()]), "free");
         assert!(family_set_role(&me, "Test phone", "child", "Sam").starts_with('✓'));
+        // A child's phone: VPNs must use family DNS.
+        assert!(!vpn_free());
+        assert_eq!(vpn_verdict(&[]), "unknown");
+        assert_eq!(vpn_verdict(&["1.1.1.3".into()]), "ok");
+        assert_eq!(vpn_verdict(&["8.8.8.8".into()]), "bad:8.8.8.8");
         let f: Value = serde_json::from_str(&family_json()).unwrap();
         assert_eq!(f["parent"], true);
         assert_eq!(f["role"], "child");

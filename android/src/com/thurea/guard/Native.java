@@ -19,7 +19,9 @@ final class Native {
     static native String init(String filesDir);
     static native String policyJson();
     static native boolean isBlocked(String site);
-    /** "ok", "unknown" (no DNS reported yet) or "bad:<server>". */
+    /** Is the VPN rule off? True on every phone but a child's: any VPN may run. */
+    static native boolean vpnFree();
+    /** "free" (not a child's phone), "ok", "unknown" (no DNS reported yet) or "bad:<server>". */
     static native String vpnVerdict(String[] dns);
     /** Status lines in, overall state out ("ok", "unknown", "degraded"). */
     static native String setStatus(String lines);
