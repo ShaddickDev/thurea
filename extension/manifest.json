@@ -364,7 +364,6 @@
         "<all_urls>"
       ],
       "js": [
-        "adult-words.js",
         "blur.js"
       ],
       "all_frames": true,

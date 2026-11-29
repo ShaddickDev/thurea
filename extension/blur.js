@@ -65,14 +65,24 @@ function thureaBlur() {
     `html[data-thurea-blur-strict] :is(img, picture, video, image, [style*="background-image"]):hover ` +
     `{ filter: blur(40px) saturate(.3) !important; }`;
   (document.head || html).appendChild(strictCss);
+  // The background reads the search with the porn blocker's words (adult-words.js):
+  // "Moby Dick" is not adult, "big dick" is.
+  let lastQuery = null;
   const strictCheck = () => {
-    let on = false;
+    let q = "";
     if (SEARCH_HOST.test(location.hostname)) {
       const p = new URLSearchParams(location.search);
-      // Same words as the porn blocker (adult-words.js): "Moby Dick" is not adult, "big dick" is.
-      on = !!thureaAdult.classify([p.get("q"), p.get("p"), p.get("query"), p.get("text")].filter(Boolean).join(" "));
+      q = [p.get("q"), p.get("p"), p.get("query"), p.get("text")].filter(Boolean).join(" ");
     }
-    if (on) html.setAttribute("data-thurea-blur-strict", ""); else html.removeAttribute("data-thurea-blur-strict");
+    if (q === lastQuery) return;
+    lastQuery = q;
+    const apply = on => { if (on) html.setAttribute("data-thurea-blur-strict", ""); else html.removeAttribute("data-thurea-blur-strict"); };
+    if (!q) return apply(false);
+    apply(true);                                   // blurred until the background answers
+    try {
+      chrome.runtime.sendMessage({ type: "adult:classify", text: q })
+        .then(r => { if (q === lastQuery) apply(!r || !!r.kind); }, () => {});
+    } catch {}
   };
   strictCheck();
   setInterval(strictCheck, 500);                  // search pages change query without reloading

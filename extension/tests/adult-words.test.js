@@ -3,19 +3,22 @@
 // names or ordinary words count only in context.
 const test = require("node:test");
 const assert = require("node:assert");
+require("../lib/obscenity.min.js");
 require("../adult-words.js");
 const { classify } = globalThis.thureaAdult, pass = globalThis.thureaAdultPass;
 
 test("names and ordinary words are not adult", () => {
   for (const q of ["Luke Shaddick", "shaddick", "ShaddickDev github", "Moby Dick", "Dick Van Dyke", "Philip K. Dick",
     "magna cum laude", "blue tits", "pussy cat", "Ford Escort", "naked eye", "sex of my baby", "analysis", "anal gland",
-    "Sussex", "Scunthorpe", "cocktail", "cock-a-doodle-doo", "hookup wire", "java jav", "Hancock", "Dickens"])
+    "Sussex", "Scunthorpe", "cocktail", "cock-a-doodle-doo", "hookup wire", "java jav", "Hancock", "Dickens",
+    "Moby Dick video", "Moby Dick audiobook free", "titanic", "shit", "fuck you song", "dicks"])
     assert.strictEqual(classify(q), "", q);
 });
 
 test("porn in context is adult", () => {
   for (const q of ["fuck dick", "dick fuck", "big dick", "dick pics", "big tits", "sex video", "naked girls",
-    "free sex", "wet pussy", "cum on tits", "my big hard cock", "FUCK-DICK", "fuck  dick"])
+    "free sex", "wet pussy", "cum on tits", "my big hard cock", "FUCK-DICK", "fuck  dick",
+    "d1ck fuuuck", "big d1ck", "p0rn"])
     assert.strictEqual(classify(q), "porn", q);
 });
 

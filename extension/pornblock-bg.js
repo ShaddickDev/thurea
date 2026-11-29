@@ -147,6 +147,12 @@ chrome.webRequest.onBeforeRequest.addListener(d => {
   chrome.tabs.update(d.tabId, { url: chrome.runtime.getURL("porn-block.html") }).catch(() => {});
 }, { urls: PB_SOCIAL_DOMAINS.flatMap(h => [`*://${h}/*`, `*://*.${h}/*`]), types: ["xmlhttprequest", "sub_frame"] });
 
+// blur.js asks whether a search is adult ("porn", "topic" or "").
+chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
+  if (msg.type !== "adult:classify" || typeof msg.text !== "string") return;
+  reply({ kind: thureaAdult.classify(msg.text.slice(0, 2000)) });
+});
+
 // ── Is this host an adult site? (for blur.js: images from / linking to adult sites) ──
 let pbSet = null;
 const pbKnown = () => (pbSet ||= (async () => {

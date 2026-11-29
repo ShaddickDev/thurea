@@ -1,5 +1,7 @@
 // Adult search words, shared by the porn blocker (pornblock-bg.js), the search check page
-// (search-check.js) and the image blur (blur.js).
+// (search-check.js) and the image blur (blur.js, through the background). Needs
+// lib/obscenity.min.js loaded first: obscenity's English list also finds disguised spellings
+// ("d1ck", "fuuuck", "p0rn"); Thurea's lists below add porn sites and words it doesn't have.
 //
 // Words count only as whole words: "shaddick", "analysis" or "sussex" never match "dick",
 // "anal" or "sex". Some words are also names or ordinary words (Dick Van Dyke, Moby Dick,
@@ -27,13 +29,56 @@ globalThis.thureaAdult ||= (() => {
     "foreplay|condom|condoms");
   const PORN = new Set(porn), PAIR = new Set(pair), HINT = new Set(hints), TOPIC = new Set(topic);
   const words = text => String(text || "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+
+  // Names and ordinary phrases that contain a context word: taken out of the search before it is
+  // read, so "Moby Dick video" stays a book search.
+  const SAFE_PHRASES = list("moby dick|dick van dyke|philip k dick|philip k. dick|dick tracy|dick whittington|dick turpin|" +
+    "dick cheney|dick smith|dick francis|spotted dick|cum laude|summa cum|magna cum|blue tit|blue tits|great tit|great tits|" +
+    "coal tit|coal tits|long-tailed tit|tit for tat|pussy willow|pussy cat|pussycat dolls|puss in boots|sex education|" +
+    "sex ed|sex of|same sex|same-sex|opposite sex|sex discrimination|sex offender|cock-a-doodle-doo|cocker spaniel|" +
+    "weather cock|ford escort|escort mission|naked eye|naked juice|the naked chef|anal gland|anal glands");
+  const safeRe = new RegExp(`(^|[^\\p{L}])(?:${SAFE_PHRASES.map(p => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/[\s-]+/g, "[\\s+-]+")).join("|")})(?=[^\\p{L}]|$)`, "giu");
+
+  // obscenity's words, split by what they mean for the porn blocker. Swear words and slurs that
+  // aren't sexual (shit, bitch, ...) aren't porn searches and are ignored here.
+  const OB_PORN = new Set(list("blowjob|buttplug|deepthroat|dildo|doggystyle|double penetration|fellatio|finger bang|fisting|" +
+    "gangbang|handjob|hentai|jerk off|jizz|lubejob|porn|felch|bestiality|incest|orgy|boob"));
+  const OB_PAIR = new Set(list("anal|anus|cock|cum|dick|fuck|pussy|sex|tit|hooker|slut|whore|wank|prick|twat|cunt|semen|ejaculate"));
+  const OB_TOPIC = new Set(list("masturbate|orgasm|penis|vagina"));
+  // A match only counts as a whole word, with an ordinary ending at most ("dicks", "fucking"):
+  // "shaddick", "hancock" and "titanic" don't count.
+  const ENDING = /^(?:s|es|ed|er|ers|ing|ings|in|y|ie|ies|o|os|z)?(?![\p{L}])/u;
+  let matcher = null, dataset = null;
+  const obscene = text => {
+    if (!globalThis.obscenity) return [];
+    if (!matcher) {
+      const { RegExpMatcher, englishDataset, englishRecommendedTransformers } = globalThis.obscenity;
+      dataset = englishDataset;
+      matcher = new RegExpMatcher({ ...englishDataset.build(), ...englishRecommendedTransformers });
+    }
+    const out = [];
+    for (const m of matcher.getAllMatches(text)) {
+      if (m.startIndex > 0 && /\p{L}/u.test(text[m.startIndex - 1])) continue;
+      if (!ENDING.test(text.slice(m.endIndex + 1))) continue;
+      const word = dataset.getPayloadWithPhraseMetadata(m).phraseMetadata?.originalWord;
+      if (word) out.push({ word, at: m.startIndex });
+    }
+    return out;
+  };
+
   // "porn", "topic" or "" for a search.
-  const classify = text => {
+  const classify = raw => {
+    const text = String(raw || "").toLowerCase().replace(safeRe, "$1 ");
     const w = words(text);
-    if (w.some(t => PORN.has(t))) return "porn";
-    const paired = w.filter(t => PAIR.has(t)).length;
-    if (paired >= 2 || (paired === 1 && w.some(t => HINT.has(t) || TOPIC.has(t)))) return "porn";
-    return w.some(t => TOPIC.has(t)) ? "topic" : "";
+    const found = obscene(text);
+    if (w.some(t => PORN.has(t)) || found.some(f => OB_PORN.has(f.word))) return "porn";
+    // Words in context: Thurea's own, plus obscenity's (one per place in the search).
+    const places = new Set();
+    for (const m of text.matchAll(/[\p{L}\p{N}]+/gu)) { if (PAIR.has(m[0])) places.add(m.index); }
+    for (const f of found) if (OB_PAIR.has(f.word)) places.add(f.at);
+    const topical = w.some(t => TOPIC.has(t)) || found.some(f => OB_TOPIC.has(f.word));
+    if (places.size >= 2 || (places.size === 1 && (topical || w.some(t => HINT.has(t))))) return "porn";
+    return topical ? "topic" : "";
   };
   return { porn, pair, hints, topic, words, classify };
 })();
