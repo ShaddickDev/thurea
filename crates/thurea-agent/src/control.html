@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<link rel="icon" href="data:,">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='26%2026.5%2056%2056'%3E%3Cdefs%3E%3ClinearGradient%20id='g'%20gradientUnits='userSpaceOnUse'%20x1='31'%20y1='27'%20x2='77'%20y2='82'%3E%3Cstop%20offset='0'%20stop-color='%23A9D8FF'/%3E%3Cstop%20offset='1'%20stop-color='%234F86E0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath%20d='M54,27%20L77,35.5%20V52%20C77,66.5%2067.5,76.5%2054,82%20C40.5,76.5%2031,66.5%2031,52%20V35.5%20Z'%20fill='url(%23g)'/%3E%3Cpath%20d='M43.5,54.5%20L51,62%20L65,47'%20fill='none'%20stroke='%23111318'%20stroke-width='5'%20stroke-linecap='round'%20stroke-linejoin='round'/%3E%3C/svg%3E">
 <title>Thurea</title>
 <style>
   :root {
@@ -30,9 +30,9 @@
   /* Top bar and navigation */
   .top { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
   .brand { display: flex; align-items: center; gap: 12px; padding: 16px 0 10px; }
-  .mark { width: 34px; height: 34px; border-radius: 10px; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; }
-  .mark svg { width: 20px; height: 20px; stroke-width: 2; }
-  .brand h1 { margin: 0; font-size: 19px; letter-spacing: -.01em; }
+  .mark { width: 36px; height: 36px; display: grid; place-items: center; flex: none; }
+  .mark svg { width: 36px; height: 36px; stroke: none; }
+  .brand h1 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -.01em; line-height: 1.25; }
   .brand .sub { color: var(--muted); font-size: 13px; line-height: 1.3; }
   .brand .grow { flex: 1; min-width: 0; }
   .conn { font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: var(--good-soft); color: var(--good); display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
@@ -47,8 +47,11 @@
 
   main.wrap { padding-top: 26px; padding-bottom: 70px; }
   .kid .split button { padding: 6px 11px; }
-  h2 { font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 30px 4px 10px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
-  h2:first-child { margin-top: 4px; }
+  .page-head { margin: 6px 4px 22px; }
+  .page-head h1 { margin: 0; font-size: 28px; font-weight: 750; letter-spacing: -.02em; line-height: 1.15; }
+  .page-head p { margin: 6px 0 0; color: var(--muted); font-size: 14.5px; }
+  h2 { font-size: 12px; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); margin: 34px 4px 10px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+  h2:first-child, .page-head + h2 { margin-top: 4px; }
   .card { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); border: 1px solid var(--line); }
   .pad { padding: 18px 20px; }
   .list > .row + .row { border-top: 1px solid var(--line); }
@@ -140,10 +143,14 @@
   dialog .foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
   /* Home: the logo draws itself (outline 0–0.9s, fill 0.75–1.15s, check 1.05–1.4s), the same
      timeline as on Android and Windows. */
-  .hello { display: flex; align-items: center; gap: 18px; margin: 26px 0 8px; }
-  .hello .big { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -.01em; }
-  .hello .line { color: var(--muted); }
+  .hello { display: flex; align-items: center; gap: 22px; padding: 26px 28px; margin: 4px 0 0; flex-wrap: wrap; }
+  .hello .grow { flex: 1; min-width: 220px; }
+  .hello .big { margin: 0; font-size: 28px; font-weight: 750; letter-spacing: -.02em; line-height: 1.15; }
+  .hello .line { color: var(--muted); margin-top: 6px; font-size: 14.5px; }
   .hello .line.bad { color: var(--bad); font-weight: 600; }
+  .hello.ok { background: linear-gradient(135deg, var(--good-soft), var(--surface) 70%); }
+  .hello.warn { background: linear-gradient(135deg, var(--warn-soft), var(--surface) 70%); }
+  .verse { margin-top: 14px; }
   .logo .o { fill: none; stroke: #8cc8ff; stroke-width: 2.6; stroke-linejoin: round; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; }
   .logo .f { opacity: 0; }
   .logo .c { fill: none; stroke: #111318; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; }
@@ -153,7 +160,7 @@
   .logo.done .o, .logo.done .c { stroke-dashoffset: 0; } .logo.done .f { opacity: 1; }
   @keyframes draw { to { stroke-dashoffset: 0; } }
   @keyframes fade { to { opacity: 1; } }
-  .verse-text { font-family: Georgia, "Times New Roman", serif; font-style: italic; font-size: 17px; margin: 8px 0; }
+  .verse-text { font-family: Georgia, "Times New Roman", serif; font-style: italic; font-size: 16px; margin: 6px 0; }
   .eyebrow { font-size: 12px; letter-spacing: .08em; color: var(--accent); font-weight: 700; text-transform: uppercase; }
   a.row { color: inherit; text-decoration: none; }
   .qr { background: #fff; border-radius: 22px; display: inline-block; margin: 10px 0; box-shadow: 0 0 0 1px var(--line), 0 10px 30px rgba(0,0,0,.18); }
@@ -172,7 +179,7 @@
 <header class="top">
   <div class="wrap">
     <div class="brand">
-      <div class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg></div>
+      <div class="mark" aria-hidden="true"><svg viewBox="26 26.5 56 56"><defs><linearGradient id="mg" gradientUnits="userSpaceOnUse" x1="31" y1="27" x2="77" y2="82"><stop offset="0" stop-color="#A9D8FF"/><stop offset="1" stop-color="#4F86E0"/></linearGradient></defs><path d="M54,27 L77,35.5 V52 C77,66.5 67.5,76.5 54,82 C40.5,76.5 31,66.5 31,52 V35.5 Z" fill="url(#mg)"/><path d="M43.5,54.5 L51,62 L65,47" fill="none" stroke="#111318" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
       <div class="grow"><h1>Thurea</h1><div class="sub" id="household">Family protection</div></div>
       <span class="conn" id="conn" role="status">Connected</span>
     </div>
@@ -212,7 +219,8 @@ const ICONS = {
   hourglass: '<path d="M6 3h12M6 21h12M7 3c0 5 10 5 10 9s-10 4-10 9M17 3c0 5-10 5-10 9s10 4 10 9"/>',
   chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
   wifi: '<path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19" r="1"/>',
-  shield: '<path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3z"/>',
+  // The Thurea logo's shield (x 31..77, y 27..82) at 0.35 scale, the same shape as everywhere else.
+  shield: '<path d="M12,2.5 L20.05,5.475 V11.25 C20.05,16.325 16.725,19.825 12,21.75 C7.275,19.825 3.95,16.325 3.95,11.25 V5.475 Z"/><path d="M8.3,12.1 L10.95,14.75 L15.85,9.5"/>',
   alert: '<path d="M12 3l10 18H2L12 3z"/><path d="M12 10v5M12 18h.01"/>',
   x: '<path d="M6 6l12 12M18 6L6 18"/>',
   arrow: '<path d="M9 6l6 6-6 6"/>',
@@ -390,12 +398,15 @@ function render() {
   nav.replaceChildren(...tabs.map(([id, label, extra]) => h("a", { href: "#/" + id, "aria-current": here === id ? "page" : null }, label, extra)));
   if (!["phone", "newphone"].includes(r)) phoneStop();
 
+  const head = (title, sub) => h("div.page-head", h("h1", title), sub ? h("p", sub) : null);
   if (r === "home") { app.replaceChildren(...homePage(s, hm)); return; }
-  if (r === "downloads") { app.replaceChildren(...downloadsPage()); return; }
-  if (r === "phone" || r === "newphone") { app.replaceChildren(...phonePage(r === "newphone" ? "reset" : "keep")); return; }
-  if (r === "settings") { app.replaceChildren(...settingsPage(s, hm, setup)); return; }
+  if (r === "downloads") { app.replaceChildren(head("Downloads", "Save a video or its sound, from YouTube and most sites."), ...downloadsPage()); return; }
+  if (r === "phone" || r === "newphone") { app.replaceChildren(head("Set up a phone", "Put Thurea on an Android phone with one QR scan."), ...phonePage(r === "newphone" ? "reset" : "keep")); return; }
+  if (r === "settings") { app.replaceChildren(head("Settings"), ...settingsPage(s, hm, setup)); return; }
   if (setup) { app.replaceChildren(setupPage(s, hm)); return; }
-  const page = r === "devices" ? devicesPage(s) : r.startsWith("child/") ? childPage(s, r.slice(6)) : overviewPage(s);
+  const famSub = () => { const k = Object.keys(s.children || {}).length; return `${k} ${k === 1 ? "child" : "children"} · parents: ${(s.parents || []).join(", ")}`; };
+  const page = r === "devices" ? [head("Devices", "Phones and computers in this household"), ...devicesPage(s)]
+    : r.startsWith("child/") ? childPage(s, r.slice(6)) : [head("Family", famSub()), ...overviewPage(s)];
   app.replaceChildren(...[].concat(page), h("footer", "Changes are signed with your parent key and reach every device in the household, encrypted."));
 }
 
@@ -416,10 +427,15 @@ function homePage(s, hm) {
   const st = hm.status || {}, v = hm.verse || {}, p = hm.prefs || {};
   const ok = st.state === "ok";
   const animate = !played && p.animation !== false; played = true;
-  const out = [h("div.hello", logo(animate), h("div",
-    h("div.big", ok ? "This computer is protected" : "Thurea"),
-    h("div.line" + (ok || !st.line ? "" : ".bad"), { role: "status" }, ok ? (st.line || "Protected by Thurea") : (st.line || "Checking protection…"))))];
-  if (p.verses !== false && v.text) out.push(h("div.card.pad", h("div.eyebrow", "Verse of the day"),
+  // The one thing that matters most comes first and biggest: is this computer protected?
+  const title = ok ? "This computer is protected" : st.state === "degraded" ? "Not fully protected"
+    : st.state === "stale" ? "Protection hasn't been checked lately" : st.state === "unknown" ? "Thurea isn't running" : "Checking protection…";
+  const mins = Math.round((st.age || 0) / 60);
+  const line = ok ? `Checked ${mins < 1 ? "just now" : mins + " min ago"}. Thurea checks and re-applies by itself every 5 minutes.` : (st.line || "");
+  const out = [h("div.card.hello" + (ok ? ".ok" : st.state ? ".warn" : ""), logo(animate),
+    h("div.grow", h("h1.big", title), h("div.line" + (ok || !line ? "" : ".bad"), { role: "status" }, line)),
+    btn(ok ? "Re-apply now" : "Fix it now", { cls: ok ? "" : "primary", icon: "shield" }, b => apiPost("reapply", {}, b)))];
+  if (p.verses !== false && v.text) out.push(h("div.card.pad.verse", h("div.eyebrow", "Verse of the day"),
     h("div.verse-text", `“${v.text}”`), h("div.muted", { style: "text-align:right;font-size:13px" }, `${v.ref} · ${v.translation || "NIV"}`)));
 
   const n = (s.inbox || []).length;
@@ -431,8 +447,6 @@ function homePage(s, hm) {
   const list = h("div.card.list", link("overview", "users", fam[0], fam[1], n && s.parent ? "warn" : "accent"));
   if (hm.phones) list.append(link("phone", "phone", "Set up a phone", "Put Thurea on an Android phone with one QR scan, new or already in use."));
   list.append(link("downloads", "download", "Video downloads", "Save a video or its sound, from YouTube and most sites."));
-  list.append(row("shield", "Re-apply protection", "Thurea checks and re-applies by itself every 5 minutes.",
-    btn("Re-apply now", b => apiPost("reapply", {}, b))));
   out.push(h("h2", "Everything in Thurea"), list);
   return out;
 }
@@ -530,7 +544,7 @@ function phonePage(mode) {
     poll();
   }
   setTimeout(start, 0);
-  return [h("h2", "Set up a phone"),
+  return [
     h("div.split", { style: "margin-bottom:14px" },
       btn("Keep my phone", { cls: mode === "keep" ? "primary" : "" }, () => go("phone")),
       btn("New or reset phone", { cls: mode === "reset" ? "primary" : "" }, () => go("newphone"))),
@@ -769,7 +783,7 @@ function deviceList(s) {
 
 function devicesPage(s) {
   const devs = deviceList(s), kids = Object.keys(s.children || {});
-  const out = [h("h2", "Devices in this household")];
+  const out = [];
   if (!devs.length) {
     out.push(h("div.card.empty", ico("laptop", "accent"), h("h3", "No devices seen yet"),
       h("p.muted", "Devices appear here when they're on the same network as this computer, or reach it through your relay. Set up a child's phone in Phones.")));
