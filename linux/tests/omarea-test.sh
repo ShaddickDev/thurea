@@ -31,6 +31,7 @@ cat > "$BIN/omarchy-shell" <<'EOF'
 #!/bin/bash
 [ "$1" = -q ] && shift
 echo "$*" >> "$FAKE/shell-calls"
+echo "${OMARCHY_PATH:-unset}" >> "$FAKE/shell-env"
 [ -e "$FAKE/shell-up" ] || exit 1
 case "$1 $2" in
   "shell ping") echo ok ;;
@@ -163,6 +164,14 @@ newhome o4up
 C=$HOME/.config; mkdir -p "$C/omarchy"; touch "$FAKE/shell-up"
 om install >/dev/null 2>&1
 check "asks the running shell to put it in the bar" 'grep -q "shell enablePlugin thurea.omarea {\"section\":\"right\",\"index\":0}" "$FAKE/shell-calls"'
+check "a new Omarea: the running shell reloads its plugins" 'grep -qx "shell reloadPlugins" "$FAKE/shell-calls"'
+: > "$FAKE/shell-calls"; om install --auto >/dev/null 2>&1
+check "same version again: only a rescan, no reload" '! grep -qx "shell reloadPlugins" "$FAKE/shell-calls" && grep -qx "shell rescanPlugins" "$FAKE/shell-calls"'
+echo 1.0.0 > "$C/thurea/.omarea-installed"; : > "$FAKE/shell-calls"; om install --auto >/dev/null 2>&1
+check "after an update (--auto, as the package runs it): reload" 'grep -qx "shell reloadPlugins" "$FAKE/shell-calls"'
+mkdir -p "$HOME/.local/share/omarchy"; : > "$FAKE/shell-env"; echo 1.0.0 > "$C/thurea/.omarea-installed"
+(unset OMARCHY_PATH; om install --auto >/dev/null 2>&1)
+check "run from the package (no OMARCHY_PATH): omarchy-shell still gets one" '! grep -qx unset "$FAKE/shell-env" && grep -qx "$HOME/.local/share/omarchy" "$FAKE/shell-env"'
 check "no widget yet: the bar panel falls back to the app" 'om toggle && grep -q "^control-center control-center$" "$FAKE/calls"'
 check "omarea opens the app" ': > "$FAKE/calls"; om && grep -q "^control-center control-center$" "$FAKE/calls"'
 touch "$FAKE/widget-up"

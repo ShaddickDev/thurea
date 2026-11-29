@@ -2,10 +2,13 @@
 Description=Thurea: check GitHub for a newer Thurea every hour
 
 [Timer]
-OnBootSec=3min
-OnUnitActiveSec=1h
-RandomizedDelaySec=5min
+# On the clock, not "an hour after the last run": a laptop's suspended time doesn't count towards
+# a monotonic timer, so one that sleeps between uses could go days without a check. A clock timer
+# that came due while the computer slept runs on wake (and Persistent catches up after power-off).
+OnCalendar=hourly
 Persistent=true
+OnBootSec=3min
+RandomizedDelaySec=5min
 
 [Install]
 WantedBy=timers.target
