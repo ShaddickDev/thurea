@@ -240,19 +240,22 @@ Panel {
             ColumnLayout {
               Layout.fillWidth: true
               spacing: Style.space(2)
-              PlainText { text: "Omarea"; font.pixelSize: Style.font.title; font.bold: true }
+              // The hierarchy of Thurea's window: whether this computer is protected is the
+              // title; the app's name and version are the small line under it.
               PlainText {
                 Layout.fillWidth: true
                 text: root.isProtected ? strings.t("status.protected") : (root.status.line || strings.t("status.checking"))
                 color: root.isProtected ? root.foreground : root.urgent
-                font.pixelSize: Style.font.bodySmall
+                font.pixelSize: Style.font.title
+                font.bold: true
                 wrapMode: Text.WordWrap
               }
               PlainText {
-                visible: !!root.status.version
-                text: strings.t("status.version").arg(root.status.version || "")
+                Layout.fillWidth: true
+                text: root.status.version ? "Omarea · " + strings.t("status.version").arg(root.status.version) : "Omarea"
                 color: root.dim
                 font.pixelSize: Style.font.caption
+                wrapMode: Text.WordWrap
               }
             }
             PanelActionButton {

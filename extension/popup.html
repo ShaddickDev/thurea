@@ -97,7 +97,8 @@
   .blk span:last-child { color: #777; white-space: nowrap; }
   /* Header and home: the same as the tray apps. */
   header { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
-  header h1 { margin: 0; font-size: 18px; }
+  header h1 { margin: 0; font-size: 18px; line-height: 1.25; }
+  header h1.bad { color: var(--bad); }
   #line { color: var(--muted); font-size: 12px; }
   #line.bad { color: var(--bad); }
   .eyebrow { font-size: 10px; letter-spacing: .08em; color: var(--accent); font-weight: 600; margin-top: 8px; }
@@ -128,7 +129,7 @@
       <path class="o" pathLength="1" d="M54,27 L77,35.5 V52 C77,66.5 67.5,76.5 54,82 C40.5,76.5 31,66.5 31,52 V35.5 Z"/>
       <path class="c" pathLength="1" d="M43.5,54.5 L51,62 L65,47"/>
     </svg>
-    <div><h1>Thurea</h1><div id="line" role="status"></div></div>
+    <div><h1 id="title">Thurea</h1><div id="line" role="status"></div></div>
   </header>
   <div class="site" id="host"></div>
 

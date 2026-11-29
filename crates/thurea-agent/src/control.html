@@ -80,9 +80,10 @@
   button.busy::after { content: ""; width: 12px; height: 12px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin .7s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
 
-  input[type=text], input[type=number], input[type=time], select {
+  input[type=text], input[type=url], input[type=number], input[type=time], select {
     font: inherit; font-size: 14px; background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 8px 11px; min-width: 0; }
   select { padding-right: 28px; cursor: pointer; }
+  input::placeholder { color: var(--muted); opacity: .8; }
   input:focus, select:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px var(--accent-soft); }
   .field { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
   .field input { flex: 1 1 200px; }

@@ -21,9 +21,15 @@
   function render(h) {
     const st = h.status || {}, v = h.verse || {}, p = h.prefs || {};
     const ok = st.state === "ok";
+    // The hierarchy of Thurea's window: whether this computer is protected is the title, and
+    // the line under it says when it was checked or what's wrong.
+    const title = ok ? "Your Device is protected by Thurea" : st.state === "degraded" ? "Not fully protected"
+      : st.state === "stale" ? "Protection hasn't been checked lately" : st.state === "unknown" ? "Thurea isn't running" : "Checking protection…";
+    const mins = Math.round((st.age || 0) / 60);
+    $("title").textContent = title;
+    $("title").classList.toggle("bad", !ok && !!st.state);
     const line = $("line");
-    line.textContent = ok ? "Your Device is protected by Thurea" : st.line || "";
-    line.classList.toggle("bad", !ok && !!st.line);
+    line.textContent = ok ? `Checked ${mins < 1 ? "just now" : mins + " min ago"}` : st.line || "";
     $("verse").hidden = p.verses === false || !v.text;
     $("verse-text").textContent = v.text ? `“${v.text}”` : "";
     $("verse-ref").textContent = v.ref ? `${v.ref} · ${v.translation || "NIV"}` : "";

@@ -2,6 +2,32 @@
 
 Each release's section below is used as its GitHub release notes (`release/publish.sh`).
 
+## 1.1.2
+
+### Thurea window: one shield and a clearer layout
+- One Thurea shield everywhere: the header, the Re-apply button and the window's taskbar icon all
+  use the Thurea logo.
+- Home leads with a large protection card that says when it was last checked, with Re-apply (or
+  *Fix it now* when something is wrong) inside it. Every page has its own title, and section
+  labels are smaller so they group the page instead of competing with it.
+- The same layout on the other apps: the Omarea bar panel, the browser extension's popup and
+  Android's home screen now lead with whether the device is protected, in large type, with when
+  it was last checked underneath.
+- The Downloads page's address box follows the light and dark theme (it stayed grey on Omarea).
+
+### Omarea
+- After Thurea updates itself, the bar picks up the new version at once, and laptops check for
+  updates hourly on the real clock, including after sleep.
+
+### Block and lock screens: a verse or a quote
+- The browser's lock screen and the porn-block page show a motivational NIV verse or a short
+  quote, chosen at random each time.
+- The verse of the day switches from the WEB to the NIV on every platform. Biblica's copyright
+  notice is in CREDITS.md and in each app's credits.
+
+### README
+- Real screenshots of the Thurea window in place of the drawn previews.
+
 ## 1.1.1
 
 ### Linux and Omarea: one app
