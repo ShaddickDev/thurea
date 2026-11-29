@@ -66,9 +66,17 @@ globalThis.thureaAdult ||= (() => {
     return out;
   };
 
+  // "f*ck", "d**k": a word with * for letters becomes the listed word it can only be.
+  const KNOWN = [...porn, ...pair, ...topic, ...list("fuck|dick|cock|cunt|pussy|slut|whore|porn|tits")];
+  const unstar = text => text.replace(/[\p{L}*]*\*[\p{L}*]*/gu, tok => {
+    if (!/\p{L}/u.test(tok)) return tok;
+    const re = new RegExp(`^${tok.replace(/\*/g, "\\p{L}")}$`, "u");
+    return KNOWN.find(w => re.test(w)) || tok;
+  });
+
   // "porn", "topic" or "" for a search.
   const classify = raw => {
-    const text = String(raw || "").toLowerCase().replace(safeRe, "$1 ");
+    const text = unstar(String(raw || "").toLowerCase().replace(safeRe, "$1 "));
     const w = words(text);
     const found = obscene(text);
     if (w.some(t => PORN.has(t)) || found.some(f => OB_PORN.has(f.word))) return "porn";
@@ -80,15 +88,22 @@ globalThis.thureaAdult ||= (() => {
     if (places.size >= 2 || (places.size === 1 && (topical || w.some(t => HINT.has(t))))) return "porn";
     return topical ? "topic" : "";
   };
-  return { porn, pair, hints, topic, words, classify };
+  // A word with numbers or * among its letters, as a regex for the search rules ("d1ck", "p0rn",
+  // "f*ck"; also innocent ones like "w3schools", which search-check.html lets through).
+  const disguised = "[a-z0-9*]*[a-z][0-9*]+[a-z][a-z0-9*]*";
+  return { porn, pair, hints, topic, words, classify, disguised };
 })();
 
-// The same address with the last letter of every context word in its search parameters
-// percent-encoded ("moby+dick" → "moby+dic%6B", also inside other words): the site reads the
-// same search, and the word rules (which look for plain letters) can't match it again.
+// The same address with its search parameters made invisible to the search rules, which look
+// for plain characters: the last letter of every context word (also stretched, "fuuuck", or
+// inside other words) and every number or * between letters are percent-encoded
+// ("moby+dick" → "moby+dic%6B", "w3schools" → "w%33schools"). The site reads the same search.
 // Used by search-check.js.
 globalThis.thureaAdultPass ||= address => {
-  const words = new RegExp(thureaAdult.pair.join("|"), "gi");
-  const hide = w => w.slice(0, -1) + "%" + w.charCodeAt(w.length - 1).toString(16).toUpperCase();
-  return address.replace(/([?&](?:q|p|query|text|search_query)=)([^&#]*)/gi, (_, key, value) => key + value.replace(words, hide));
+  const words = new RegExp(thureaAdult.pair.map(w => w.replace(/[a-z]/g, "$&+")).join("|"), "gi");
+  const hex = c => "%" + c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0");
+  const hide = w => w.slice(0, -1) + hex(w.slice(-1));
+  return address.replace(/([?&](?:q|p|query|text|search_query)=)([^&#]*)/gi, (_, key, value) => key + value
+    .replace(/([a-z])([0-9*]+)(?=[a-z])/gi, (_, a, d) => a + [...d].map(hex).join(""))
+    .replace(words, hide));
 };

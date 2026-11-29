@@ -70,7 +70,9 @@ const PB_ENGINE_DOMAINS = ["google.com", "google.co.uk", "google.ch", "google.de
 const PB_SOCIAL_DOMAINS = ["reddit.com", "x.com", "twitter.com", "youtube.com", "tiktok.com"];
 const PB_AI_ALLOW = 9658;                                  // the AI Mode page itself is left alone (no loop)
 const PB_SOCIAL_FIRST = 9700, PB_SOCIAL_LAST = 9759;
-const PB_PAIR_FIRST = 9760, PB_PAIR_LAST = 9799;           // context words → search-check.html
+const PB_PAIR_FIRST = 9760, PB_PAIR_LAST = 9799;           // context and disguised words → search-check.html
+// In the rules, every letter may repeat ("fuuuck", "pooorn"); see also thureaAdult.disguised.
+const pbStretch = list => list.map(w => w.replace(/[a-z]/g, "$&+"));
 const PB_QUERY_KEYS = ["q", "p", "query", "text", "search_query"];
 const PB_ENGINE_FIRST = 9860, PB_ENGINE_LAST = 9959;
 // A word counts only as a whole word in the query (q=, p=, query=, text=, search_query=).
@@ -109,9 +111,11 @@ async function syncPornSearch() {
       }
     }
   };
-  await install(chunk([...PB_WORDS, ...PB_TOPIC_WORDS], 4), engineRule, PB_ENGINE_FIRST, PB_ENGINE_LAST);
-  await install(chunk(PB_WORDS, 4), socialRule, PB_SOCIAL_FIRST, PB_SOCIAL_LAST);
-  await install(chunk(PB_PAIR_WORDS, 4), pairRule, PB_PAIR_FIRST, PB_PAIR_LAST);
+  await install(chunk(pbStretch([...PB_WORDS, ...PB_TOPIC_WORDS]), 2), engineRule, PB_ENGINE_FIRST, PB_ENGINE_LAST);
+  await install(chunk(pbStretch(PB_WORDS), 2), socialRule, PB_SOCIAL_FIRST, PB_SOCIAL_LAST);
+  // Context words, and any word with numbers or * among its letters ("d1ck", "p0rn", "f*ck"):
+  // search-check.html reads those with obscenity, which knows the disguised spellings.
+  await install([[thureaAdult.disguised], ...chunk(pbStretch(PB_PAIR_WORDS), 2)], pairRule, PB_PAIR_FIRST, PB_PAIR_LAST);
   const aiAllow = { id: PB_AI_ALLOW, priority: 30, action: { type: "allow" },
     condition: { regexFilter: "^https://www\\.google\\.[a-z.]+/search\\?(?:[^#]*&)?udm=50(?:[&#]|$)", resourceTypes: ["main_frame"] } };
   const rules = [aiAllow];
