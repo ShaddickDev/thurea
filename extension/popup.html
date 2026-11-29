@@ -51,6 +51,10 @@
   .sbcats .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
   .locked { background: #2a2020; border: 1px solid #5a2d2d; border-radius: 6px; padding: 8px 10px; color: #ffb4a8; }
   .note { font-size: 11px; color: #777; margin-top: 10px; }
+  #acctCard select, #acctCard input { box-sizing: border-box; padding: 7px 8px; border: 1px solid var(--raised-hi); border-radius: 8px; background: var(--raised); color: var(--text); font: inherit; }
+  .acct { display: flex; align-items: center; gap: 6px; margin: 6px 0; }
+  .acct .who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .acct button { padding: 5px 8px; font-size: 12px; }
   .hide-item { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 11px; color: #aaa; margin: 4px 0; }
   .hide-item code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .hide-item button { padding: 2px 7px; font-size: 11px; }
@@ -177,6 +181,19 @@
         <label class="switch"><input type="checkbox" id="cookieReject"><span class="slider"></span></label>
       </div>
     </div>
+    <h2>🔑 Accounts</h2>
+    <div class="card" id="acctCard">
+      <div class="note" style="margin:0 0 6px">Sign in with your YubiKey: Thurea fills in the email and picks the passkey option, you touch the key. Only emails are saved, never passwords.</div>
+      <div id="acctList"><div class="empty">No accounts yet.</div></div>
+      <details class="drop" id="acctAddBox">
+        <summary>＋ Add an account</summary>
+        <select id="acctService" class="full"></select>
+        <input id="acctUrl" class="full" type="url" placeholder="https://site.example/login" hidden>
+        <input id="acctEmail" class="full" type="email" placeholder="you@example.com">
+        <button id="acctAdd" class="primary full">Save</button>
+        <div class="note" id="acctNote" style="margin-top:4px"></div>
+      </details>
+    </div>
     <h2><img src="icons/thurea.svg" alt="" style="width:1em;height:1em;vertical-align:-0.12em"> Protection</h2>
     <div class="card">
       <div class="row"><span>Site protection <span class="host" id="adultMode"></span></span>
@@ -302,7 +319,9 @@
   </section>
 
   <script src="userscripts-lib.js"></script>
+  <script src="accounts-catalog.js"></script>
   <script src="popup.js"></script>
+  <script src="accounts-popup.js"></script>
   <script src="home.js"></script>
 </body>
 </html>
