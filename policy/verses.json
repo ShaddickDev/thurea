@@ -1,130 +1,130 @@
 {
- "translation": "World English Bible",
- "abbreviation": "WEB",
- "license": "Public Domain",
- "notice": "Scripture quotations are from the World English Bible (WEB), which is in the public domain.",
- "source": "https://ebible.org/web/",
+ "translation": "New International Version",
+ "abbreviation": "NIV",
+ "license": "Quoted under Biblica's gratis-use terms (at most 500 verses, never a whole book or 25% of the work); not covered by Thurea's MIT License",
+ "notice": "Scripture quotations taken from The Holy Bible, New International Version® NIV®. Copyright © 1973, 1978, 1984, 2011 by Biblica, Inc.™ Used by permission. All rights reserved worldwide.",
+ "source": "https://www.biblica.com/permissions/",
  "order": "one per day: index = days since 1970-01-01 modulo the list length",
  "verses": [
   {
    "ref": "1 Corinthians 10:13",
-   "text": "No temptation has taken you except what is common to man. God is faithful, who will not allow you to be tempted above what you are able, but will with the temptation also make the way of escape, that you may be able to endure it."
+   "text": "No temptation has overtaken you except what is common to mankind. And God is faithful; he will not let you be tempted beyond what you can bear. But when you are tempted, he will also provide a way out so that you can endure it."
   },
   {
    "ref": "Galatians 5:1",
-   "text": "Stand firm therefore in the liberty by which Christ has made us free, and don’t be entangled again with a yoke of bondage."
+   "text": "It is for freedom that Christ has set us free. Stand firm, then, and do not let yourselves be burdened again by a yoke of slavery."
   },
   {
    "ref": "John 8:36",
-   "text": "If therefore the Son makes you free, you will be free indeed."
+   "text": "So if the Son sets you free, you will be free indeed."
   },
   {
    "ref": "Philippians 4:13",
-   "text": "I can do all things through Christ, who strengthens me."
+   "text": "I can do all this through him who gives me strength."
   },
   {
    "ref": "2 Corinthians 5:17",
-   "text": "Therefore if anyone is in Christ, he is a new creation. The old things have passed away. Behold, all things have become new."
+   "text": "Therefore, if anyone is in Christ, the new creation has come: The old has gone, the new is here!"
   },
   {
    "ref": "Romans 8:1",
-   "text": "There is therefore now no condemnation to those who are in Christ Jesus, who don’t walk according to the flesh, but according to the Spirit."
+   "text": "Therefore, there is now no condemnation for those who are in Christ Jesus."
   },
   {
    "ref": "1 John 1:9",
-   "text": "If we confess our sins, he is faithful and righteous to forgive us the sins, and to cleanse us from all unrighteousness."
+   "text": "If we confess our sins, he is faithful and just and will forgive us our sins and purify us from all unrighteousness."
   },
   {
    "ref": "Psalm 51:10",
-   "text": "Create in me a clean heart, O God. Renew a right spirit within me."
+   "text": "Create in me a pure heart, O God, and renew a steadfast spirit within me."
   },
   {
    "ref": "Psalm 119:9",
-   "text": "How can a young man keep his way pure? By living according to your word."
+   "text": "How can a young person stay on the path of purity? By living according to your word."
   },
   {
    "ref": "Psalm 119:11",
-   "text": "I have hidden your word in my heart, that I might not sin against you."
+   "text": "I have hidden your word in my heart that I might not sin against you."
   },
   {
    "ref": "Job 31:1",
-   "text": "I made a covenant with my eyes, how then should I look lustfully at a young woman?"
+   "text": "I made a covenant with my eyes not to look lustfully at a young woman."
   },
   {
    "ref": "Matthew 26:41",
-   "text": "Watch and pray, that you don’t enter into temptation. The spirit indeed is willing, but the flesh is weak."
+   "text": "Watch and pray so that you will not fall into temptation. The spirit is willing, but the flesh is weak."
   },
   {
    "ref": "James 4:7",
-   "text": "Be subject therefore to God. Resist the devil, and he will flee from you."
+   "text": "Submit yourselves, then, to God. Resist the devil, and he will flee from you."
   },
   {
    "ref": "2 Timothy 2:22",
-   "text": "Flee from youthful lusts; but pursue righteousness, faith, love, and peace with those who call on the Lord out of a pure heart."
+   "text": "Flee the evil desires of youth and pursue righteousness, faith, love and peace, along with those who call on the Lord out of a pure heart."
   },
   {
    "ref": "Hebrews 4:15–16",
-   "text": "For we don’t have a high priest who can’t be touched with the feeling of our infirmities, but one who has been in all points tempted like we are, yet without sin. Let us therefore draw near with boldness to the throne of grace, that we may receive mercy, and may find grace for help in time of need."
+   "text": "For we do not have a high priest who is unable to empathize with our weaknesses, but we have one who has been tempted in every way, just as we are—yet he did not sin. Let us then approach God’s throne of grace with confidence, so that we may receive mercy and find grace to help us in our time of need."
   },
   {
    "ref": "Lamentations 3:22–23",
-   "text": "It is because of Yahweh’s loving kindnesses that we are not consumed, because his compassion doesn’t fail. They are new every morning. Great is your faithfulness."
+   "text": "Because of the LORD’s great love we are not consumed, for his compassions never fail. They are new every morning; great is your faithfulness."
   },
   {
    "ref": "Isaiah 41:10",
-   "text": "Don’t you be afraid, for I am with you. Don’t be dismayed, for I am your God. I will strengthen you. Yes, I will help you. Yes, I will uphold you with the right hand of my righteousness."
+   "text": "So do not fear, for I am with you; do not be dismayed, for I am your God. I will strengthen you and help you; I will uphold you with my righteous right hand."
   },
   {
    "ref": "2 Corinthians 12:9",
-   "text": "He has said to me, “My grace is sufficient for you, for my power is made perfect in weakness.” Most gladly therefore I will rather glory in my weaknesses, that the power of Christ may rest on me."
+   "text": "But he said to me, “My grace is sufficient for you, for my power is made perfect in weakness.” Therefore I will boast all the more gladly about my weaknesses, so that Christ’s power may rest on me."
   },
   {
    "ref": "Romans 12:2",
-   "text": "Don’t be conformed to this world, but be transformed by the renewing of your mind, so that you may prove what is the good, well-pleasing, and perfect will of God."
+   "text": "Do not conform to the pattern of this world, but be transformed by the renewing of your mind. Then you will be able to test and approve what God’s will is—his good, pleasing and perfect will."
   },
   {
    "ref": "Galatians 5:16",
-   "text": "But I say, walk by the Spirit, and you won’t fulfill the lust of the flesh."
+   "text": "So I say, walk by the Spirit, and you will not gratify the desires of the flesh."
   },
   {
    "ref": "Philippians 4:8",
-   "text": "Finally, brothers, whatever things are true, whatever things are honorable, whatever things are just, whatever things are pure, whatever things are lovely, whatever things are of good report; if there is any virtue, and if there is any praise, think about these things."
+   "text": "Finally, brothers and sisters, whatever is true, whatever is noble, whatever is right, whatever is pure, whatever is lovely, whatever is admirable—if anything is excellent or praiseworthy—think about such things."
   },
   {
    "ref": "Philippians 1:6",
-   "text": "Being confident of this very thing, that he who began a good work in you will complete it until the day of Jesus Christ."
+   "text": "Being confident of this, that he who began a good work in you will carry it on to completion until the day of Christ Jesus."
   },
   {
    "ref": "Psalm 46:1",
-   "text": "God is our refuge and strength, a very present help in trouble."
+   "text": "God is our refuge and strength, an ever-present help in trouble."
   },
   {
    "ref": "Proverbs 24:16",
-   "text": "For a righteous man falls seven times, and rises up again; but the wicked are overthrown by calamity."
+   "text": "For though the righteous fall seven times, they rise again, but the wicked stumble when calamity strikes."
   },
   {
    "ref": "Micah 7:8",
-   "text": "Don’t rejoice against me, my enemy. When I fall, I will arise. When I sit in darkness, Yahweh will be a light to me."
+   "text": "Do not gloat over me, my enemy! Though I have fallen, I will rise. Though I sit in darkness, the LORD will be my light."
   },
   {
    "ref": "Romans 6:14",
-   "text": "For sin will not have dominion over you. For you are not under law, but under grace."
+   "text": "For sin shall no longer be your master, because you are not under the law, but under grace."
   },
   {
    "ref": "Titus 2:11–12",
-   "text": "For the grace of God has appeared, bringing salvation to all men, instructing us to the intent that, denying ungodliness and worldly lusts, we would live soberly, righteously, and godly in this present age."
+   "text": "For the grace of God has appeared that offers salvation to all people. It teaches us to say “No” to ungodliness and worldly passions, and to live self-controlled, upright and godly lives in this present age."
   },
   {
    "ref": "Matthew 5:8",
-   "text": "Blessed are the pure in heart, for they shall see God."
+   "text": "Blessed are the pure in heart, for they will see God."
   },
   {
    "ref": "Psalm 34:18",
-   "text": "Yahweh is near to those who have a broken heart, and saves those who have a crushed spirit."
+   "text": "The LORD is close to the brokenhearted and saves those who are crushed in spirit."
   },
   {
    "ref": "Joshua 1:9",
-   "text": "Haven’t I commanded you? Be strong and courageous. Don’t be afraid. Don’t be dismayed, for Yahweh your God is with you wherever you go."
+   "text": "Have I not commanded you? Be strong and courageous. Do not be afraid; do not be discouraged, for the LORD your God will be with you wherever you go."
   },
   {
    "ref": "Psalm 103:12",
@@ -132,31 +132,47 @@
   },
   {
    "ref": "Isaiah 40:31",
-   "text": "But those who wait for Yahweh will renew their strength. They will mount up with wings like eagles. They will run, and not be weary. They will walk, and not faint."
+   "text": "But those who hope in the LORD will renew their strength. They will soar on wings like eagles; they will run and not grow weary, they will walk and not be faint."
   },
   {
    "ref": "1 Corinthians 6:18",
-   "text": "Flee sexual immorality! “Every sin that a man does is outside the body,” but he who commits sexual immorality sins against his own body."
+   "text": "Flee from sexual immorality. All other sins a person commits are outside the body, but whoever sins sexually, sins against their own body."
   },
   {
    "ref": "Hebrews 12:1",
-   "text": "Therefore let us also, seeing we are surrounded by so great a cloud of witnesses, lay aside every weight and the sin which so easily entangles us, and let us run with perseverance the race that is set before us."
+   "text": "Therefore, since we are surrounded by such a great cloud of witnesses, let us throw off everything that hinders and the sin that so easily entangles. And let us run with perseverance the race marked out for us."
   },
   {
    "ref": "Romans 8:37",
-   "text": "No, in all these things, we are more than conquerors through him who loved us."
+   "text": "No, in all these things we are more than conquerors through him who loved us."
   },
   {
    "ref": "1 John 4:4",
-   "text": "You are of God, little children, and have overcome them; because greater is he who is in you than he who is in the world."
+   "text": "You, dear children, are from God and have overcome them, because the one who is in you is greater than the one who is in the world."
   },
   {
    "ref": "Psalm 40:2",
-   "text": "He brought me up also out of a horrible pit, out of the miry clay. He set my feet on a rock, and gave me a firm place to stand."
+   "text": "He lifted me out of the slimy pit, out of the mud and mire; he set my feet on a rock and gave me a firm place to stand."
   },
   {
    "ref": "Psalm 101:3",
-   "text": "I will set no vile thing before my eyes. I hate the deeds of faithless men. They will not cling to me."
+   "text": "I will not look with approval on anything that is vile. I hate what faithless people do; I will have no part in it."
+  },
+  {
+   "ref": "Deuteronomy 31:6",
+   "text": "Be strong and courageous. Do not be afraid or terrified because of them, for the LORD your God goes with you; he will never leave you nor forsake you."
+  },
+  {
+   "ref": "Romans 8:28",
+   "text": "And we know that in all things God works for the good of those who love him, who have been called according to his purpose."
+  },
+  {
+   "ref": "Jeremiah 29:11",
+   "text": "“For I know the plans I have for you,” declares the LORD, “plans to prosper you and not to harm you, plans to give you hope and a future.”"
+  },
+  {
+   "ref": "Psalm 23:4",
+   "text": "Even though I walk through the darkest valley, I will fear no evil, for you are with me; your rod and your staff, they comfort me."
   }
  ]
 }

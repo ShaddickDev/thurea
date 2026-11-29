@@ -14,7 +14,7 @@
 //! * [`screen`]  — screen time: limits, bedtime, pause, lock, offline codes.
 //! * [`qr`]      — QR codes for one-scan phone setup.
 //! * [`bend`]    — bulk audits on the Bend/HVM parallel runtime, with an exact Rust re-check.
-//! * [`verses`]  — verse of the day (World English Bible), the same on every device.
+//! * [`verses`]  — verse of the day (NIV), the same on every device.
 
 pub mod bend;
 pub mod crypto;

@@ -64,7 +64,7 @@ Family (a parent's controls; as root / Administrator):
 {FAMILY}
 
 Tray apps (no admin needed):
-  thurea verse [--json]            Today's verse (World English Bible, public domain)
+  thurea verse [--json]            Today's verse (NIV)
   thurea prefs [--json]            The tray apps' settings for this user
   thurea prefs set KEY on|off      verses (verse of the day), animation (logo on open)
   thurea desktop-status            This computer's protection, as JSON (for the tray apps)

@@ -110,7 +110,7 @@ windows/     Thurea for Windows (thurea/Thurea.ps1, tray app) and the Windows 11
 android/     Thurea for Android
 crates/      Rust: thurea-core (shared by Android and desktop), thurea-agent (`thurea`: phone setup,
              verses, status, household mesh), thurea-tray (Linux tray outside Omarchy 4)
-policy/      verses.json (World English Bible), blocklist.txt, update-lists.sh
+policy/      verses.json (NIV verses), quotes.json (block-screen quotes), blocklist.txt, update-lists.sh
 bend/        audit.bend: bulk blocklist audits on the Bend/HVM parallel runtime (`thurea audit --engine bend`);
              tests/ and test.sh: Bend property tests for bedtime windows and the audit (`bend/test.sh`)
 release/     build.sh, publish.sh, release public key, VERSION

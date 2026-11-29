@@ -3,8 +3,8 @@
 // and Linux tray:
 //   * the tray icon shows whether this PC is protected (C:\ProgramData\Thurea\status.json,
 //     written every 5 minutes by the "Thurea" task);
-//   * the Thurea window: the logo draws itself, the verse of the day (World English Bible,
-//     public domain), protection status, settings and credits;
+//   * the Thurea window: the logo draws itself, the verse of the day (NIV,
+//     Biblica, used by permission), protection status, settings and credits;
 //   * "Set up a phone": the Android setup QR code. A new or factory-reset phone scans it on its
 //     Welcome screen, downloads Thurea from this PC (checked by SHA-256) and makes Thurea its
 //     device owner. The download exists only while the window is open, at a random address;
@@ -107,7 +107,7 @@ namespace Thurea
 
     static class Verses
     {
-        // policy/verses.json (World English Bible, public domain): one verse per day, in order, the
+        // policy/verses.json (NIV, used by permission of Biblica): one verse per day, in order, the
         // same verse as on Thurea for Android and Linux.
         public static string[] Today()
         {
@@ -117,7 +117,7 @@ namespace Thurea
                 var list = (object[])d["verses"];
                 long day = (long)(DateTime.Today - new DateTime(1970, 1, 1)).TotalDays;
                 var v = (Dictionary<string, object>)list[(int)(((day % list.Length) + list.Length) % list.Length)];
-                return new[] { (string)v["ref"], (string)v["text"], d.ContainsKey("abbreviation") ? (string)d["abbreviation"] : "WEB" };
+                return new[] { (string)v["ref"], (string)v["text"], d.ContainsKey("abbreviation") ? (string)d["abbreviation"] : "NIV" };
             }
             catch (Exception) { return null; }
         }
@@ -684,7 +684,7 @@ namespace Thurea
             settingsTitle.Bounds = new Rectangle(48, 0, W - 48, 36);
             settingsHeader.Controls.Add(settingsTitle);
             settings.Controls.Add(settingsHeader);
-            AddSetting("verses", "Verse of the day", "A Bible verse here each day (World English Bible)");
+            AddSetting("verses", "Verse of the day", "A Bible verse here each day (NIV)");
             AddSetting("animation", "Opening animation", "The Thurea logo draws itself when Thurea opens");
 
             // Protection: re-apply now instead of waiting for the 5-minute check.
@@ -723,9 +723,9 @@ namespace Thurea
 
             var credits = new LinkLabel
             {
-                Text = "Verses: World English Bible (public domain). Adult-site list: StevenBlack/hosts (MIT) and The Block List Project (Unlicense). "
+                Text = "Verses: New International Version® NIV®, copyright © 1973, 1978, 1984, 2011 by Biblica, Inc.™ Used by permission. All rights reserved worldwide. Adult-site list: StevenBlack/hosts (MIT) and The Block List Project (Unlicense). "
                      + "Filters: EasyList / EasyPrivacy (GPL-3.0 or CC BY-SA 3.0). All credits",
-                AutoSize = false, Width = W, Height = 64, ForeColor = Theme.Muted, LinkColor = Theme.Accent, ActiveLinkColor = Theme.Accent,
+                AutoSize = false, Width = W, Height = 84, ForeColor = Theme.Muted, LinkColor = Theme.Accent, ActiveLinkColor = Theme.Accent,
                 BackColor = Color.Transparent, Font = new Font("Segoe UI", 8.5f), Margin = new Padding(0, 12, 0, 0)
             };
             credits.LinkArea = new LinkArea(credits.Text.Length - "All credits".Length, "All credits".Length);

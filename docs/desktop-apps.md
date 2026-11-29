@@ -7,7 +7,7 @@ one launcher entry (**Thurea**, or **Omarea** on Omarchy), one Omarchy menu entr
 and **Settings**. The tray icon and the Omarchy bar widget only show status and open the window.
 
 * **Status:** a single protection summary on the home screen. Use the gear to open Settings.
-* **Verse of the day:** the World English Bible (public domain), the same verse on every device
+* **Verse of the day:** the New International Version (NIV, used by permission of Biblica), the same verse on every device
   (`policy/verses.json`). It can be switched off in Settings on every platform, Android included.
 * **Set up a phone:** a QR code for a new or factory-reset Android phone. Tap the Welcome screen
   6 times, then scan. The phone downloads Thurea from this computer, checks its SHA-256, and makes
