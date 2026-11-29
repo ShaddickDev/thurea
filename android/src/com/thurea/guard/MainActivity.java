@@ -111,6 +111,8 @@ public class MainActivity extends Activity {
     private void render() {
         if (col == null) return;
         col.removeAllViews();
+        // The hierarchy of Thurea's window: whether this phone is protected comes first and biggest.
+        col.addView(statusCard());
         if (Verses.on(this)) col.addView(verseCard());
         if (note != null) {
             LinearLayout n = Ui.card(this);
@@ -127,7 +129,6 @@ public class MainActivity extends Activity {
             f.setOnClickListener(v -> PageActivity.open(this, PageActivity.SETUP));
             col.addView(f);
         }
-        col.addView(statusCard());
         org.json.JSONObject fam = Native.family(this);
         boolean child = "child".equals(fam.optString("role"));
         if (child) col.addView(askCard(fam));
@@ -213,7 +214,11 @@ public class MainActivity extends Activity {
         LinearLayout tx = Ui.column(this);
         String summary = s.lines.isEmpty() ? "Checking protection…"
             : s.problems == 0 ? getString(R.string.protection_summary) : "Protection needs attention";
-        tx.addView(Ui.title(this, summary, 18));
+        TextView head = Ui.title(this, summary, 22);
+        head.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+        tx.addView(head);
+        if (s.when > 0) tx.addView(Ui.text(this, "Checked " + android.text.format.DateUtils.getRelativeTimeSpanString(s.when)
+            + (s.problems == 0 ? ". Tap for details." : ". Tap to see what's wrong."), 13, Ui.MUTED), Ui.gapTop(this, 2));
         c.addView(tx, new LinearLayout.LayoutParams(0, Ui.WRAP, 1));
         c.addView(Ui.text(this, "›", 24, Ui.MUTED));
         c.setOnClickListener(v -> PageActivity.open(this, PageActivity.STATUS));
