@@ -2,7 +2,7 @@
 
 Each release's section below is used as its GitHub release notes (`release/publish.sh`).
 
-## Unreleased
+## 1.1.1
 
 ### Linux and Omarea: one app
 - Everything Thurea does on a Linux computer is in one window: Home (protection, verse of the
@@ -24,6 +24,17 @@ Each release's section below is used as its GitHub release notes (`release/publi
   adding the key as a passkey.
 - Only emails are kept, never passwords or PINs: the passkeys live on the YubiKey.
 - *Keep my phone* now remembers each Google account it signs back in, for one-tap sign-in later.
+
+### Browser: porn blocker
+- Searches are read as a whole, not one word at a time. Porn-only words (porn, pornhub, hentai…)
+  still block on their own. Words that are also names or ordinary words (dick, cum, tits, escort,
+  naked…) count only next to another adult word or a hint word (big, pics, video…), so "Luke
+  Shaddick", "Moby Dick", "magna cum laude" and "Ford Escort" are no longer blocked.
+- Disguised spellings such as "d1ck", "fuuuck" and "p0rn" are caught with the obscenity word list
+  (MIT, credited in CREDITS.md). Swear words that aren't sexual are ignored.
+- A porn search locks the browser: 5 minutes for the first one of the day, and 5 more for each
+  further one (10, 15, 20…). The count starts again at midnight. Educational searches (sexual
+  health and similar) don't count, and restarting the browser doesn't end the lock.
 
 ### Android
 - VPNs are free on every phone but a child's (a Single adult install, a parent's phone): Thurea
