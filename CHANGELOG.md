@@ -35,6 +35,13 @@ Each release's section below is used as its GitHub release notes (`release/publi
   so a buddy whose phone was off still hears everything.
 - New `thurea buddy` commands: `add`, `invite`, `remove`, `accept`, `leave`.
 
+### Porn searches: JOI, CEI and countdown videos
+- Searches for JOI, CEI and gooning are blocked on every search engine and on Reddit, X, YouTube
+  and TikTok (searches made inside those pages too), and start the browser lockout.
+- Countdown-style videos are blocked by their combinations: "asmr countdown", "cum countdown",
+  "asmr edging", "jerk off instructions". ASMR, countdowns and edging on their own still search
+  normally ("asmr sleep", "countdown timer", "lawn edging").
+
 ### Every app has what the others have
 - Settings → Updates in the Thurea window (Windows and Linux) and in Omarea's bar panel, as on
   Android: the version, the last check's result and **Check now**. On Linux any signed-in user may
