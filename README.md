@@ -80,7 +80,7 @@ you touch the key.
 <td valign="top">
 
 ### 🎨 Yours to look at
-One app on every desktop (Omarea on Omarchy, in the theme's own colours). Themes: Auto, Light,
+One app on every desktop (Omarea on Omarchy). Themes: System (the default: your desktop's or phone's own), Light,
 Dark, true Black and Material You Expressive. A verse of the day (NIV) on the home screen.
 
 </td>

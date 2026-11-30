@@ -3,7 +3,7 @@
 //!
 //!   verses     show the verse of the day (default on)
 //!   animation  draw the Thurea logo when the app opens (default on)
-//!   theme      auto (the system's, or the Omarchy theme), light, dark, black, or expressive
+//!   theme      auto ("System" in every app, the default: the system's, or the Omarchy theme), light, dark, black, or expressive
 //!              (Material You Expressive: tonal colours from `accent`, rounder and bolder)
 //!   accent     the colour Material You Expressive grows its palette from
 

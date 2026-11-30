@@ -26,9 +26,39 @@ Panel {
   Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
 
   readonly property string thureaBin: "thurea"
-  readonly property color foreground: bar ? bar.foreground : Commons.Color.foreground
-  readonly property color urgent: bar ? bar.urgent : Commons.Color.urgent
-  readonly property color dim: Qt.darker(foreground, 1.55)
+  // Settings → Appearance (prefs "theme" and "accent", shared with the Thurea window, the Windows
+  // tray and Android). System ("auto", the default) wears the Omarchy theme, as Omarea always has;
+  // the others are Thurea's own palettes, the Thurea window's (control.html), for the panel only:
+  // the bar icon keeps the bar's colours.
+  readonly property var themes: ["auto", "light", "dark", "black", "expressive"]
+  readonly property var accents: ["blue", "green", "purple", "rose", "amber"]
+  readonly property string theme: themes.indexOf(prefs.theme) >= 0 ? prefs.theme : "auto"
+  readonly property string accentName: accents.indexOf(prefs.accent) >= 0 ? prefs.accent : "blue"
+  // [surface, text, muted, accent, bad, line]. Expressive's are control.html's tonal() OKLCH
+  // tones, worked out to sRGB: [light, dark] for each colour.
+  readonly property var looks: ({
+    light: ["#ffffff", "#161a22", "#5d6573", "#2563eb", "#b91c1c", "#e3e6ec"],
+    dark: ["#1b1e26", "#eceef3", "#9ba2ae", "#8ac8ff", "#f87171", "#2c303c"],
+    black: ["#0c0d10", "#f2f3f5", "#9aa0aa", "#8ac8ff", "#f87171", "#1f2228"],
+    blue: [["#fcfeff", "#10171f", "#424e5e", "#005aba", "#ba2b2e", "#cdd9e8"], ["#0e141c", "#e7ecf2", "#abb9cb", "#89c7ff", "#fb817a", "#26313f"]],
+    green: [["#fcfefc", "#101911", "#425244", "#00761e", "#ba2b2e", "#cddccf"], ["#0e1610", "#e7ede8", "#abbdad", "#83dc97", "#fb817a", "#253528"]],
+    purple: [["#fefdff", "#17141e", "#4f4a5b", "#6e3ead", "#ba2b2e", "#dad4e6"], ["#15121b", "#eceaf1", "#bab3c8", "#d1b0ff", "#fb817a", "#322d3d"]],
+    rose: [["#fffcfd", "#1e1215", "#5c464b", "#a52051", "#ba2b2e", "#e7d1d5"], ["#1b1013", "#f2e8ea", "#c9b0b5", "#ff9fb9", "#fb817a", "#3e2a2e"]],
+    amber: [["#fffdfb", "#1c140c", "#584a3b", "#974300", "#ba2b2e", "#e3d5c6"], ["#19120b", "#f0eae4", "#c4b4a3", "#fab45f", "#fb817a", "#3a2e20"]]
+  })
+  // Expressive is light or dark as the Omarchy theme is.
+  readonly property bool omarchyDark: {
+    var c = Commons.Color.popups.background
+    return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b < 0.45
+  }
+  readonly property var look: theme === "auto" ? null
+    : theme === "expressive" ? looks[accentName][omarchyDark ? 1 : 0] : looks[theme]
+  readonly property color foreground: look ? look[1] : (bar ? bar.foreground : Commons.Color.foreground)
+  readonly property color urgent: look ? look[4] : (bar ? bar.urgent : Commons.Color.urgent)
+  readonly property color dim: look ? look[2] : Qt.darker(foreground, 1.55)
+  readonly property color accent: look ? look[3] : Commons.Color.accent
+  readonly property color surface: look ? look[0] : Commons.Color.popups.background
+  readonly property color line: look ? look[5] : Commons.Color.popups.border
   readonly property string fontFamily: bar ? bar.fontFamily : Style.font.family
 
   // From `thurea desktop-status`, `thurea verse --json` and `thurea prefs --json`.
@@ -79,6 +109,12 @@ Panel {
   function checkUpdates() {
     updateChecking = true
     updateNowProc.running = true
+  }
+  // A setting with named values (theme, accent).
+  function setChoice(key, value) {
+    var p = Object.assign({}, prefs); p[key] = value; prefs = p   // changes at once; the file follows
+    setProc.command = [thureaBin, "prefs", "set", key, value]
+    setProc.running = true
   }
   function setPref(key, on) {
     var p = Object.assign({}, prefs); p[key] = on; prefs = p      // flips at once; the file follows
@@ -234,6 +270,7 @@ Panel {
     bar: root.bar
     open: root.opened
     focusTarget: panel.loadedContent
+    borderSpec: Border.surfaceSpec("popups", "border", root.line, Math.max(1, Style.space(2)))
     contentWidth: panel.fittedContentWidth(Style.space(380))
     contentHeight: panel.fittedContentHeight(panel.loadedContentHeight, Style.space(640))
 
@@ -250,6 +287,15 @@ Panel {
         else if (t === "s" || t === "S") root.settingsOpen = !root.settingsOpen
         else if (t === "f" || t === "F") root.openFamily("")
         else if (t === "d" || t === "D") root.openFamily("downloads")
+      }
+
+      // A theme of Thurea's own (not System): the card in its colour, over the shell's.
+      Rectangle {
+        visible: root.look !== null
+        anchors.fill: parent
+        anchors.margins: -panel.padding
+        radius: Math.max(0, Style.cornerRadius - Border.top(panel.borderSpec))
+        color: root.surface
       }
 
       Flickable {
@@ -329,14 +375,14 @@ Panel {
             width: parent.width
             implicitHeight: verseCol.implicitHeight + Style.space(24)
             radius: Style.cornerRadius
-            color: Style.hoverFillFor(root.foreground, Commons.Color.accent)
-            borderSpec: Border.controlSpec("normal", root.foreground, Commons.Color.accent)
+            color: Style.hoverFillFor(root.foreground, root.accent)
+            borderSpec: Border.controlSpec("normal", root.foreground, root.accent)
             Column {
               id: verseCol
               anchors.left: parent.left; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
               anchors.leftMargin: Style.space(14); anchors.rightMargin: Style.space(14)
               spacing: Style.space(8)
-              PlainText { text: strings.t("verse.heading"); color: Commons.Color.accent; font.pixelSize: Style.font.caption; font.bold: true; font.letterSpacing: 1.2 }
+              PlainText { text: strings.t("verse.heading"); color: root.accent; font.pixelSize: Style.font.caption; font.bold: true; font.letterSpacing: 1.2 }
               PlainText {
                 width: parent.width
                 text: "“" + root.verse.text + "”"
@@ -361,8 +407,8 @@ Panel {
             width: parent.width
             implicitHeight: installCol.implicitHeight + Style.space(24)
             radius: Style.cornerRadius
-            color: Style.hoverFillFor(root.foreground, Commons.Color.accent)
-            borderSpec: Border.controlSpec("normal", root.foreground, Commons.Color.accent)
+            color: Style.hoverFillFor(root.foreground, root.accent)
+            borderSpec: Border.controlSpec("normal", root.foreground, root.accent)
             Column {
               id: installCol
               anchors.left: parent.left; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
@@ -375,6 +421,7 @@ Panel {
                 iconText: "\u{f0337}"
                 bordered: true
                 foreground: root.foreground
+                accent: root.accent
                 fontFamily: root.fontFamily
                 onClicked: { openProc.command = ["xdg-open", "https://github.com/ShaddickDev/thurea#install"]; openProc.running = true }
               }
@@ -387,8 +434,8 @@ Panel {
             width: parent.width
             implicitHeight: familyCol.implicitHeight + Style.space(24)
             radius: Style.cornerRadius
-            color: familyMouse.containsMouse ? Style.hoverFillFor(root.foreground, Commons.Color.accent) : "transparent"
-            borderSpec: Border.controlSpec("normal", root.foreground, Commons.Color.accent)
+            color: familyMouse.containsMouse ? Style.hoverFillFor(root.foreground, root.accent) : "transparent"
+            borderSpec: Border.controlSpec("normal", root.foreground, root.accent)
             MouseArea {
               id: familyMouse
               anchors.fill: parent
@@ -401,7 +448,7 @@ Panel {
               anchors.left: parent.left; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
               anchors.leftMargin: Style.space(14); anchors.rightMargin: Style.space(14)
               spacing: Style.space(6)
-              PlainText { text: strings.t("family.heading"); color: Commons.Color.accent; font.pixelSize: Style.font.caption; font.bold: true; font.letterSpacing: 1.2 }
+              PlainText { text: strings.t("family.heading"); color: root.accent; font.pixelSize: Style.font.caption; font.bold: true; font.letterSpacing: 1.2 }
               PlainText {
                 width: parent.width
                 text: root.familyWaiting > 0 ? strings.t("family.waiting").arg(root.familyWaiting) : strings.t("family.nothing")
@@ -436,6 +483,7 @@ Panel {
               iconText: "\u{f011c}"
               bordered: true
               foreground: root.foreground
+              accent: root.accent
               fontFamily: root.fontFamily
               onClicked: { root.close(); phone.show() }
             }
@@ -444,6 +492,7 @@ Panel {
               iconText: "\u{f0c0}"
               bordered: true
               foreground: root.foreground
+              accent: root.accent
               fontFamily: root.fontFamily
               onClicked: root.openFamily("")
             }
@@ -452,6 +501,7 @@ Panel {
               iconText: "\u{f0450}"
               bordered: true
               foreground: root.foreground
+              accent: root.accent
               fontFamily: root.fontFamily
               onClicked: root.reapply()
             }
@@ -467,6 +517,7 @@ Panel {
             description: strings.t("settings.versesHelp")
             checked: root.prefs.verses !== false
             foreground: root.foreground
+            accent: root.accent
             fontFamily: root.fontFamily
             onClicked: root.setPref("verses", !checked)
           }
@@ -477,8 +528,69 @@ Panel {
             description: strings.t("settings.animationHelp")
             checked: root.prefs.animation !== false
             foreground: root.foreground
+            accent: root.accent
             fontFamily: root.fontFamily
             onClicked: root.setPref("animation", !checked)
+          }
+
+          // Appearance: the theme drop-down (and Expressive's colour), with a small preview, as in
+          // the Thurea window, the Windows tray and on Android.
+          RowLayout {
+            visible: root.settingsOpen
+            width: parent.width
+            spacing: Style.space(10)
+            Rectangle {
+              Layout.preferredWidth: Style.space(32)
+              Layout.preferredHeight: Style.space(32)
+              radius: Style.cornerRadius > 0 ? Style.space(8) : 0
+              color: root.surface
+              border.width: 1
+              border.color: root.line
+              Rectangle { x: parent.width * 0.18; y: parent.height * 0.5; width: parent.width * 0.38; height: parent.height * 0.32; radius: 2; color: root.dim; opacity: 0.45 }
+              Rectangle { x: parent.width * 0.6; y: parent.height * 0.5; width: parent.width * 0.22; height: parent.height * 0.32; radius: 2; color: root.accent; opacity: 0.45 }
+              Rectangle { x: parent.width * 0.6; y: parent.height * 0.16; width: parent.width * 0.22; height: width; radius: width / 2; color: root.accent }
+            }
+            ColumnLayout {
+              Layout.fillWidth: true
+              spacing: 2
+              PlainText { text: strings.t("theme.title"); font.bold: true }
+              PlainText { Layout.fillWidth: true; text: strings.t("theme.about." + root.theme); color: root.dim; font.pixelSize: Style.font.caption; wrapMode: Text.WordWrap }
+            }
+            Dropdown {
+              id: themeDropdown
+              Layout.preferredWidth: Style.space(150)
+              showLabel: false
+              options: root.themes.map(function(t) { return { value: t, label: strings.t("theme." + t) } })
+              foreground: root.foreground
+              background: root.surface
+              accent: root.accent
+              fontFamily: root.fontFamily
+              onChanged: function(v) { root.setChoice("theme", v) }
+              Binding { target: themeDropdown; property: "value"; value: root.theme }
+            }
+          }
+          RowLayout {
+            visible: root.settingsOpen && root.theme === "expressive"
+            width: parent.width
+            spacing: Style.space(10)
+            ColumnLayout {
+              Layout.fillWidth: true
+              spacing: 2
+              PlainText { text: strings.t("theme.colour"); font.bold: true }
+              PlainText { Layout.fillWidth: true; text: strings.t("theme.colourAbout"); color: root.dim; font.pixelSize: Style.font.caption; wrapMode: Text.WordWrap }
+            }
+            Dropdown {
+              id: accentDropdown
+              Layout.preferredWidth: Style.space(150)
+              showLabel: false
+              options: root.accents.map(function(a) { return { value: a, label: strings.t("accent." + a) } })
+              foreground: root.foreground
+              background: root.surface
+              accent: root.accent
+              fontFamily: root.fontFamily
+              onChanged: function(v) { root.setChoice("accent", v) }
+              Binding { target: accentDropdown; property: "value"; value: root.accentName }
+            }
           }
 
           // Updates: the same row as Android's and the Thurea window's Settings → Updates.
@@ -498,6 +610,7 @@ Panel {
               bordered: true
               enabled: !root.updateChecking
               foreground: root.foreground
+              accent: root.accent
               fontFamily: root.fontFamily
               onClicked: root.checkUpdates()
             }
@@ -545,8 +658,8 @@ Panel {
     property bool expectedStop: false
     property var pending: []
 
-    readonly property color text: Commons.Color.popups.text
-    readonly property color dim: Qt.darker(Commons.Color.popups.text, 1.5)
+    readonly property color text: root.foreground
+    readonly property color dim: Qt.darker(root.foreground, 1.5)
 
     function show(m) {
       if (m === "keep" || m === "reset") mode = m
@@ -633,8 +746,8 @@ Panel {
           width: Style.space(400)
           height: card.implicitHeight + pad * 2
           radius: Style.cornerRadius
-          color: Commons.Color.popups.background
-          borderSpec: Border.surfaceSpec("popups", "border", Commons.Color.popups.border, Math.max(1, Style.space(2)))
+          color: root.surface
+          borderSpec: Border.surfaceSpec("popups", "border", root.line, Math.max(1, Style.space(2)))
           scale: Math.min(1, (phoneKeys.width - Style.space(32)) / Math.max(1, width), (phoneKeys.height - Style.space(32)) / Math.max(1, height))
           MouseArea { anchors.fill: parent; onClicked: {} }
 
@@ -679,6 +792,7 @@ Panel {
                   selected: phone.mode === modelData.id
                   bordered: true
                   foreground: phone.text
+                  accent: root.accent
                   fontFamily: root.fontFamily
                   onClicked: if (phone.mode !== modelData.id) { phone.mode = modelData.id; phone.start() }
                 }
@@ -756,7 +870,7 @@ Panel {
             CardText {
               visible: phone.error !== ""
               text: phone.error
-              color: Commons.Color.urgent
+              color: root.urgent
               horizontalAlignment: Text.AlignHCenter
             }
 
@@ -768,7 +882,7 @@ Panel {
                 id: dot
                 Layout.preferredWidth: Style.space(8); Layout.preferredHeight: Style.space(8)
                 radius: width / 2
-                color: Commons.Color.accent
+                color: root.accent
                 SequentialAnimation on opacity {
                   running: phone.shown && phone.error === "" && !phone.done
                   loops: Animation.Infinite
@@ -800,12 +914,12 @@ Panel {
                     radius: width / 2
                     color: "transparent"
                     border.width: 1
-                    border.color: Commons.Color.accent
+                    border.color: root.accent
                     CardText {
                       anchors.centerIn: parent
                       width: implicitWidth
                       text: String(index + 1)
-                      color: Commons.Color.accent
+                      color: root.accent
                       font.pixelSize: Style.font.caption
                       font.bold: true
                     }
@@ -825,6 +939,7 @@ Panel {
                 : strings.t("phone.wifiOffShort")
               checked: phone.withWifi
               foreground: phone.text
+              accent: root.accent
               fontFamily: root.fontFamily
               onClicked: { phone.withWifi = !phone.withWifi; phone.start() }
             }
