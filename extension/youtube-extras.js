@@ -1,4 +1,4 @@
-// YouTube extras (Thurea popup → YouTube):
+// YouTube extras (Thurea Settings → YouTube & Twitch):
 //  - Hide Shorts (ytHideShorts): shelves, tiles, the sidebar entry and the
 //    channel tab disappear (youtube-extras.css); /shorts/ links open in the
 //    normal player.

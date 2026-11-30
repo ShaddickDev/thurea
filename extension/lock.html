@@ -2,28 +2,23 @@
 <html>
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="ui/theme.css">
+<script src="ui/theme.js"></script>
 <title>Locked</title>
-<style>
-  body { font: 15px system-ui, sans-serif; background: #16181d; color: #eee; display: grid; place-items: center; height: 100vh; margin: 0; }
-  .card { text-align: center; max-width: 420px; }
-  .icon { font-size: 48px; }
-  h1 { font-size: 20px; margin: 8px 0; }
-  p { color: #999; margin: 0 0 12px; }
-  #left { font-size: 36px; font-variant-numeric: tabular-nums; color: #eee; margin: 16px 0; }
-  #encourage { margin: 28px auto 0; padding-top: 20px; border-top: 1px solid #2b2f38; max-width: 400px; }
-  .encourage-text { font-family: Georgia, "Times New Roman", serif; font-style: italic; font-size: 16px; line-height: 1.45; color: #ddd; }
-  .encourage-by { margin-top: 8px; font-size: 13px; color: #888; }
-</style>
 </head>
 <body>
-  <div class="card">
-    <div class="icon"><img src="icons/thurea.svg" alt="" style="width:1em;height:1em"></div>
-    <h1>The browser is locked</h1>
-    <p>A blocked search was made, so the browser is locked for a while.</p>
-    <div id="left"></div>
-    <p id="more"></p>
-    <div id="encourage" hidden></div>
-  </div>
+  <main class="screen">
+    <div class="panel">
+      <img class="logo" src="icons/thurea.svg" alt="">
+      <h1>The browser is locked</h1>
+      <p>A blocked search was made, so the browser is locked for a while.</p>
+      <div class="big" id="left" role="timer" aria-live="off"></div>
+      <p id="more"></p>
+      <div id="encourage" hidden></div>
+    </div>
+  </main>
+  <script src="ui/page.js"></script>
   <script src="lock.js"></script>
   <script src="encouragement.js"></script>
   <script src="encourage.js"></script>

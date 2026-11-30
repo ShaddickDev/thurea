@@ -3,42 +3,40 @@
 <head>
 <meta charset="utf-8">
 <title>Thurea – Userscripts</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="ui/theme.css">
+<script src="ui/theme.js"></script>
 <style>
-  * { box-sizing: border-box; }
-  body { font: 14px system-ui, sans-serif; background: #16181d; color: #eee; margin: 0; padding: 24px; }
+  body { padding: 24px; font-size: 14px; }
   main { max-width: 960px; margin: 0 auto; }
-  h1 { font-size: 20px; margin: 0 0 16px; }
-  h2 { font-size: 16px; margin: 0 0 12px; }
-  a { color: #6ea8fe; }
-  button { padding: 8px 12px; border: 0; border-radius: 6px; background: #2b2f38; color: #eee; cursor: pointer; font: inherit; }
-  button:hover { background: #3a3f4b; }
-  button.primary { background: #c0392b; }
-  button.primary:hover { background: #e04a3a; }
-  button:disabled { opacity: .5; cursor: default; }
-  input[type=url] { flex: 1; padding: 8px; border-radius: 6px; border: 1px solid #333; background: #1f2229; color: #eee; font: inherit; }
-  textarea { width: 100%; min-height: 420px; padding: 10px; border-radius: 6px; border: 1px solid #333; background: #0f1115; color: #ddd; font: 13px/1.45 ui-monospace, monospace; tab-size: 2; }
+  h1 { font-size: var(--headline-size); line-height: var(--headline-line); font-weight: var(--headline-weight); margin: 0 0 16px; display: flex; align-items: center; gap: 10px; }
+  h1 img { width: 28px; height: 28px; }
+  h2 { font-size: var(--title-size); margin: 0 0 12px; }
+  .back { display: inline-block; margin-bottom: 14px; font-size: 13px; text-decoration: none; }
+  input[type=url] { flex: 1; min-width: 220px; }
+  textarea { width: 100%; min-height: 420px; tab-size: 2; background: var(--bg); }
   .bar { display: flex; gap: 8px; align-items: center; margin-bottom: 16px; flex-wrap: wrap; }
-  .card { background: #1f2229; border-radius: 8px; padding: 14px; margin-bottom: 10px; }
-  .banner { background: #4a3510; border: 1px solid #8a6417; }
+  .card { padding: 14px; margin-bottom: 10px; }
+  .banner { background: var(--warn-soft); border-color: var(--warn); }
   .banner ol { margin: 8px 0 12px; padding-left: 20px; }
   .script { display: flex; gap: 14px; align-items: flex-start; }
   .script .info { flex: 1; min-width: 0; }
   .script .name { font-weight: 600; }
-  .script .ver { color: #888; font-weight: 400; margin-left: 6px; }
-  .muted { color: #999; font-size: 12px; }
-  .sites { color: #888; font-size: 12px; margin-top: 4px; word-break: break-all; }
-  .err { color: #ff8a80; font-size: 12px; margin-top: 4px; }
-  .ok { color: #81c995; font-size: 12px; margin-top: 4px; }
+  .script .ver { color: var(--faint); font-weight: 400; margin-left: 6px; }
+  .muted { font-size: 12px; }
+  .sites { color: var(--faint); font-size: 12px; margin-top: 4px; word-break: break-all; }
+  .err { color: var(--bad); font-size: 12px; margin-top: 4px; }
+  .ok { color: var(--good); font-size: 12px; margin-top: 4px; }
   .actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
-  .toggles { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: #aaa; min-width: 120px; }
+  .toggles { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--muted); min-width: 120px; }
   .toggles label { display: flex; gap: 6px; align-items: center; cursor: pointer; }
-  .empty { color: #888; padding: 20px 0; }
-  [hidden] { display: none !important; }
+  .empty { color: var(--faint); padding: 20px 0; }
 </style>
 </head>
 <body>
 <main>
-  <h1>🛡️ Thurea – Userscripts</h1>
+  <a class="back" href="settings.html#userscripts">← Settings</a>
+  <h1><img src="icons/thurea.svg" alt=""> Userscripts</h1>
 
   <div class="card banner" id="banner" hidden>
     <b>Userscripts are switched off in Chromium.</b>

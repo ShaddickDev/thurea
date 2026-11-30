@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="ui/theme.css">
+<script src="ui/theme.js"></script>
+<title>Thurea Settings</title>
+<style>
+  body { font-size: 14px; line-height: 20px; }
+  .app { display: grid; grid-template-columns: 240px minmax(0, 1fr); min-height: 100vh; }
+  nav.side { position: sticky; top: 0; height: 100vh; overflow: auto; padding: 24px 14px; border-right: 1px solid var(--line); background: var(--card); }
+  .brand { display: flex; align-items: center; gap: 10px; padding: 0 10px 20px; font-size: var(--title-size); font-weight: var(--title-weight); }
+  .brand img { width: 30px; height: 30px; }
+  nav.side a { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: var(--control); color: var(--muted); text-decoration: none; font-weight: 500; }
+  nav.side a:hover { background: var(--raised); color: var(--text); }
+  nav.side a[aria-current="page"] { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--text); }
+  nav.side .ico { width: 18px; text-align: center; }
+  main { padding: 32px 40px 80px; max-width: 820px; }
+  main > section { display: none; }
+  main > section.on { display: block; }
+  section > h1 { font-size: var(--headline-size); line-height: var(--headline-line); font-weight: var(--headline-weight); letter-spacing: var(--headline-tracking); margin-bottom: 6px; }
+  section > .lead { color: var(--muted); margin: 0 0 22px; }
+  section h2 { font-size: 12px; text-transform: uppercase; letter-spacing: var(--caption-tracking); font-weight: var(--caption-weight); color: var(--faint); margin: 26px 0 8px; }
+  .card { padding: 4px 18px; }
+  .card + .card { margin-top: 10px; }
+  .row { padding: 14px 0; min-height: 56px; }
+  .row .help { font-size: 13px; line-height: 18px; }
+  .hero { display: flex; gap: 18px; align-items: center; padding: 22px; }
+  .hero img { width: 56px; height: 56px; }
+  .hero h2 { margin: 0 0 4px; font-size: var(--title-size); text-transform: none; letter-spacing: var(--title-tracking); color: var(--text); font-weight: var(--title-weight); }
+  .hero p { margin: 0; color: var(--muted); }
+  .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 10px; }
+  .tile { background: var(--card); border: 1px solid var(--line); border-radius: var(--tile); padding: 16px; }
+  .tile b { display: block; font-size: 26px; line-height: 32px; font-variant-numeric: tabular-nums; }
+  .tile span { color: var(--muted); font-size: 13px; }
+  .list-item { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
+  .list-item:first-child { border-top: 0; }
+  .list-item .what { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .list-item code { color: var(--muted); }
+  .themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+  .theme { position: relative; display: block; cursor: pointer; border: 2px solid var(--line); border-radius: var(--tile); padding: 10px; background: var(--card); }
+  .theme:has(input:checked) { border-color: var(--accent); }
+  .theme input { position: absolute; opacity: 0; }
+  .theme:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .theme .swatch { height: 56px; border-radius: calc(var(--tile) - 4px); margin-bottom: 8px; display: grid; grid-template-columns: 1fr 1fr; overflow: hidden; border: 1px solid var(--line); }
+  .theme .name { font-weight: 600; font-size: 13px; }
+  .accents { display: flex; gap: 10px; flex-wrap: wrap; padding: 12px 0; }
+  .accent { position: relative; width: 36px; height: 36px; border-radius: 50%; cursor: pointer; border: 3px solid transparent; }
+  .accent:has(input:checked) { border-color: var(--text); }
+  .accent input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
+  .sbcats { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 0 0 14px; font-size: 13px; }
+  .sbcats label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+  .sbcats .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  .acct { display: flex; align-items: center; gap: 8px; padding: 10px 0; border-top: 1px solid var(--line); }
+  .acct:first-child { border-top: 0; }
+  .acct .who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .addform { display: grid; gap: 8px; padding: 14px 0; }
+  details.drop summary { cursor: pointer; padding: 12px 0; font-weight: 600; color: var(--accent); list-style: none; }
+  details.drop summary::-webkit-details-marker { display: none; }
+  .err { color: var(--bad); }
+  .ok { color: var(--good); }
+  .btns { display: flex; gap: 8px; flex-wrap: wrap; padding: 14px 0; }
+  pre.diag { white-space: pre-wrap; word-break: break-word; font: 12px/1.5 var(--mono); color: var(--muted); background: var(--raised); padding: 10px; border-radius: var(--control); margin: 0 0 14px; }
+  @media (max-width: 760px) {
+    .app { grid-template-columns: 1fr; }
+    nav.side { position: static; height: auto; display: flex; flex-wrap: wrap; gap: 4px; border-right: 0; border-bottom: 1px solid var(--line); padding: 12px; }
+    .brand { width: 100%; padding-bottom: 8px; }
+    main { padding: 20px; }
+    .tiles { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body data-page="settings">
+<div class="app">
+  <nav class="side" id="nav" aria-label="Settings">
+    <div class="brand"><img src="icons/thurea.svg" alt="">Thurea</div>
+    <a href="#overview"><span class="ico">◎</span>Overview</a>
+    <a href="#protection"><span class="ico">⛨</span>Protection</a>
+    <a href="#sites"><span class="ico">◫</span>Sites</a>
+    <a href="#privacy"><span class="ico">⊘</span>Privacy</a>
+    <a href="#video"><span class="ico">▶</span>YouTube &amp; Twitch</a>
+    <a href="#accounts"><span class="ico">⚿</span>Accounts</a>
+    <a href="#userscripts"><span class="ico">{ }</span>Userscripts</a>
+    <a href="#family"><span class="ico">⌂</span>Family</a>
+    <a href="#appearance"><span class="ico">✦</span>Appearance</a>
+    <a href="#shortcuts"><span class="ico">⌘</span>Shortcuts</a>
+    <a href="#about"><span class="ico">ⓘ</span>About</a>
+  </nav>
+
+  <main>
+    <!-- Overview -->
+    <section id="s-overview">
+      <div class="card hero">
+        <img src="icons/thurea.svg" alt="">
+        <div><h2 id="ovTitle">Thurea is protecting this browser</h2><p id="ovLine">Ads, trackers and harmful sites are blocked.</p></div>
+      </div>
+      <div class="tiles">
+        <div class="tile"><b id="ovToday">0</b><span>blocked today</span></div>
+        <div class="tile"><b id="ovTotal">0</b><span>blocked in total</span></div>
+        <div class="tile"><b id="ovHarmful">64,000+</b><span>harmful sites blocked</span></div>
+      </div>
+      <h2>At a glance</h2>
+      <div class="card">
+        <div class="row"><span class="label"><span>Ad blocking</span><span class="help" id="ovAds"></span></span><a class="button" href="#protection">Change</a></div>
+        <div class="row"><span class="label"><span>Family</span><span class="help" id="ovFamily"></span></span><a class="button" href="#family">Open</a></div>
+        <div class="row"><span class="label"><span>Appearance</span><span class="help" id="ovLook"></span></span><a class="button" href="#appearance">Change</a></div>
+      </div>
+    </section>
+
+    <!-- Protection -->
+    <section id="s-protection">
+      <h1>Protection</h1>
+      <p class="lead">What Thurea blocks in this browser, on every site.</p>
+      <div class="card">
+        <div class="row"><span class="label"><span>Block ads</span><span class="help">Ads, pop-unders, ad redirects and click-hijacks, including YouTube and Twitch ads.</span></span>
+          <label class="switch"><input type="checkbox" id="enabled" aria-label="Block ads"><span class="slider"></span></label></div>
+        <div class="row"><span class="label"><span>Block trackers</span><span class="help">EasyPrivacy's list of trackers that follow you between sites.</span></span>
+          <label class="switch"><input type="checkbox" data-key="privacyFilters" data-default="true" aria-label="Block trackers"><span class="slider"></span></label></div>
+        <div class="row"><span class="label"><span>Reject cookie banners</span><span class="help">Answers "reject all" for you and hides the banner.</span></span>
+          <label class="switch"><input type="checkbox" data-key="cookieReject" data-default="true" aria-label="Reject cookie banners"><span class="slider"></span></label></div>
+      </div>
+      <h2>Always on</h2>
+      <div class="card">
+        <div class="row"><span class="label"><span>Harmful-site blocker</span><span class="help" id="pbStats">64,000+ harmful sites blocked.</span></span><span class="pill good" id="pbState">On</span></div>
+        <div class="row"><span class="label"><span>Images from harmful sites</span><span class="help">Blurred wherever they appear.</span></span><span class="pill good">Blurred</span></div>
+      </div>
+      <h2>Filter lists</h2>
+      <div class="card">
+        <div class="row"><span class="label"><span>Extra site filters</span><span class="help" id="filtersStatus">Loading…</span></span>
+          <button id="filtersUpdate">Update now</button></div>
+      </div>
+    </section>
+
+    <!-- Sites -->
+    <section id="s-sites">
+      <h1>Sites</h1>
+      <p class="lead">Exceptions you've made. Change them for one site from the toolbar button on that site.</p>
+      <h2>Ad blocking paused</h2>
+      <div class="card" id="pausedList"></div>
+      <h2>Pop-ups and redirects allowed</h2>
+      <div class="card" id="navList"></div>
+      <h2>Elements you've hidden</h2>
+      <div class="card" id="hiddenList"></div>
+    </section>
+
+    <!-- Privacy -->
+    <section id="s-privacy">
+      <h1>Privacy</h1>
+      <p class="lead">What Thurea clears for you.</p>
+      <div class="card">
+        <div class="row"><span class="label"><span>Clear adult sites when I leave them</span><span class="help">Their cookies, storage and cache go once no tab is on them. Logins are kept.</span></span>
+          <label class="switch"><input type="checkbox" data-key="adultCookieClean" data-default="true" aria-label="Clear adult sites when I leave them"><span class="slider"></span></label></div>
+        <div class="row"><span class="label"><span>Panic button</span><span class="help">Closes adult tabs and deletes their traces at once. Also <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>X</kbd>, or the toolbar button.</span></span>
+          <button class="danger" id="panic">Panic now</button></div>
+      </div>
+    </section>
+
+    <!-- YouTube & Twitch -->
+    <section id="s-video">
+      <h1>YouTube &amp; Twitch</h1>
+      <p class="lead">Ads are blocked on both. These change how they look and play.</p>
+      <h2>YouTube</h2>
+      <div class="card">
+        <div class="row"><span class="label"><span>Classic layout</span><span class="help">YouTube's older watch page: related videos beside the player, comments below, theatre mode back.</span></span>
+          <label class="switch"><input type="checkbox" data-key="ytClassicLayout" data-default="true" aria-label="Classic layout"><span class="slider"></span></label></div>
+        <div class="row"><span class="label"><span>Hide Shorts</span><span class="help">Shelves, tiles, the sidebar entry and the channel tab. Shorts links open in the normal player.</span></span>
+          <label class="switch"><input type="checkbox" data-key="ytHideShorts" data-default="true" aria-label="Hide Shorts"><span class="slider"></span></label></div>
+        <div class="row"><span class="label"><span>Autoplay off</span><span class="help">The next video doesn't start by itself.</span></span>
+          <label class="switch"><input type="checkbox" data-key="ytNoAutoplay" data-default="true" aria-label="Autoplay off"><span class="slider"></span></label></div>
+        <div class="row"><span class="label"><span>Remember speed per channel</span><span class="help">A channel you watch at 1.5× stays at 1.5×.</span></span>
+          <label class="switch"><input type="checkbox" data-key="ytChannelSpeed" data-default="true" aria-label="Remember speed per channel"><span class="slider"></span></label></div>
+        <div class="row"><span class="label"><span>Skip sponsors</span><span class="help">SponsorBlock's community list. Choose what to skip:</span></span>
+          <label class="switch"><input type="checkbox" id="sbOn" aria-label="Skip sponsors"><span class="slider"></span></label></div>
+        <div id="sbCats" class="sbcats"></div>
+      </div>
+      <h2>Twitch</h2>
+      <div class="card" id="twList"></div>
+    </section>
+
+    <!-- Accounts -->
+    <section id="s-accounts">
+      <h1>Accounts</h1>
+      <p class="lead">Sign in with your YubiKey: Thurea fills in the email and picks the passkey option, you touch the key. Only emails are saved, never passwords.</p>
+      <div class="card">
+        <div id="acctList"><div class="empty">No accounts yet.</div></div>
+        <details class="drop" id="acctAddBox">
+          <summary>＋ Add an account</summary>
+          <div class="addform">
+            <select id="acctService" aria-label="Service"></select>
+            <input id="acctUrl" type="url" placeholder="https://site.example/login" aria-label="Sign-in page" hidden>
+            <input id="acctEmail" type="email" placeholder="you@example.com" aria-label="Email">
+            <div><button id="acctAdd" class="primary">Save</button></div>
+          </div>
+        </details>
+        <div class="note err" id="acctNote" style="padding-bottom:10px"></div>
+      </div>
+    </section>
+
+    <!-- Userscripts -->
+    <section id="s-userscripts">
+      <h1>Userscripts</h1>
+      <p class="lead">Small scripts that change how a site works. Twitch's ad blocker and channel-point collector are built in.</p>
+      <div class="card">
+        <div class="row"><span class="label"><span id="usCount">Userscripts</span><span class="help" id="usState"></span></span>
+          <a class="button primary" href="scripts.html">Manage userscripts</a></div>
+      </div>
+    </section>
+
+    <!-- Family -->
+    <section id="s-family">
+      <h1>Family</h1>
+      <p class="lead" id="famLead">Thurea's family rules, as set by a parent in Thurea.</p>
+      <div class="card" id="famCard"></div>
+      <div class="btns" id="famBtns" hidden>
+        <button id="famOpen" class="primary">Open the family center</button>
+        <button id="famRefresh">Check for changes</button>
+      </div>
+      <div class="note" id="famNote"></div>
+    </section>
+
+    <!-- Appearance -->
+    <section id="s-appearance">
+      <h1>Appearance</h1>
+      <p class="lead" id="lookLead">How Thurea looks in this browser.</p>
+      <div class="themes" id="themes" role="radiogroup" aria-label="Theme"></div>
+      <div id="accentBox" hidden>
+        <h2>Colour</h2>
+        <div class="accents" id="accents" role="radiogroup" aria-label="Colour"></div>
+      </div>
+      <div class="note" id="lookNote" style="margin-top:12px"></div>
+      <div id="appPrefs" hidden>
+        <h2>Thurea on this computer</h2>
+        <div class="card">
+          <div class="row"><span class="label"><span>Verse of the day <span class="muted">(NIV)</span></span><span class="help">In the toolbar button and Thurea's window.</span></span>
+            <label class="switch"><input type="checkbox" id="p-verses" aria-label="Verse of the day"><span class="slider"></span></label></div>
+          <div class="row"><span class="label"><span>Opening animation</span><span class="help">The Thurea logo draws itself when it opens.</span></span>
+            <label class="switch"><input type="checkbox" id="p-animation" aria-label="Opening animation"><span class="slider"></span></label></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Shortcuts -->
+    <section id="s-shortcuts">
+      <h1>Shortcuts</h1>
+      <p class="lead">Keys that work on any page.</p>
+      <div class="card" id="keys"></div>
+      <div class="btns"><button id="keysChange">Change shortcuts</button></div>
+      <div class="note" id="keysNote"></div>
+    </section>
+
+    <!-- About -->
+    <section id="s-about">
+      <h1>About</h1>
+      <p class="lead">Thurea for your browser. Nothing you do here leaves this computer.</p>
+      <div class="card">
+        <div class="row"><span class="label"><span>Version</span></span><span id="ver" class="muted"></span></div>
+        <div class="row"><span class="label"><span>Thurea on this computer</span></span><span id="helperState" class="muted"></span></div>
+        <div class="row"><span class="label"><span>Background</span><span class="help" id="bgState"></span></span></div>
+      </div>
+      <div id="errBox" hidden>
+        <h2>Last problem</h2>
+        <pre class="diag" id="bgError"></pre>
+        <button id="errClear">Clear</button>
+      </div>
+    </section>
+  </main>
+</div>
+<script src="userscripts-lib.js"></script>
+<script src="accounts-catalog.js"></script>
+<script src="settings.js"></script>
+<script src="accounts-popup.js"></script>
+</body>
+</html>

@@ -29,9 +29,11 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
 });
 
 // ── Panic key (Alt+Shift+X, or the popup button) ──
-// Same clean-up as the VPN dropping, but adult tabs go to a new tab page.
+// Same clean-up as the VPN dropping, but adult tabs go to a new tab page (a blank page in
+// Firefox, which doesn't let an extension open its new tab page).
+const PANIC_DEST = chrome.runtime.getURL("").startsWith("moz-extension:") ? "about:blank" : "chrome://newtab/";
 async function panicNow() {
-  await purgeAdultTraces("chrome://newtab/");
+  await purgeAdultTraces(PANIC_DEST);
 }
 chrome.commands.onCommand.addListener(c => { if (c === "panic") panicNow().catch(e => thureaError("panic", e)); });
 chrome.runtime.onMessage.addListener((msg, _s, reply) => {
