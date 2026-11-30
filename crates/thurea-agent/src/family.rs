@@ -532,10 +532,10 @@ fn current_user() -> String {
 
 pub fn host_reply(user: &str) -> Value {
     let state: Value = std::fs::read_to_string(config::state_path()).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
-    let Some(device) = state["id"].as_str() else { return json!({ "child": null }) };
+    let Some(device) = state["id"].as_str() else { return json!({ "child": null, "single": current_policy().single_adult() }) };
     let plan = thurea_core::desktop::desktop_plan(&current_policy(), device, user, &[], &thurea_core::screen::Used::new(), None, 0);
     match plan.child {
-        None => json!({ "child": null }),
+        None => json!({ "child": null, "single": current_policy().single_adult() }),
         Some(c) => json!({ "child": c, "blocked_sites": plan.blocked_sites, "youtube_restrict": plan.youtube_restrict }),
     }
 }

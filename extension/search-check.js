@@ -22,5 +22,6 @@
     }
     location.replace(thureaAdultPass(target));
   };
-  decide(false); // escort and hook-up words always count: there is no opt-in
+  chrome.storage.local.get({ familyAdult: false, vpnState: {} })
+    .then(r => decide(r.familyAdult === true && !!r.vpnState && r.vpnState.allowed === true), () => decide(false));
 })();

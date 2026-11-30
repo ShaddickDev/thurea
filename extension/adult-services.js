@@ -1,5 +1,5 @@
 // Adult-service advertising sites (escorts, massage, paid hook-ups placed by individuals) that
-// are always blocked, on every account, with no setting to open them. Same list as
+// are blocked unless pornblock-bg.js's familyAdult + vpnState check passes. Same list as
 // policy/adult-services.txt (a test checks). Only ever matched by name: Thurea never visits or
 // reads these sites.
 globalThis.thureaServices ||= (() => {

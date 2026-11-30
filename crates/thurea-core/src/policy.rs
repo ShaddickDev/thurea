@@ -11,9 +11,8 @@ use std::path::Path;
 const DEFAULT_BLOCKLIST: &str = include_str!("../../../policy/blocklist.txt");
 const ADULT_SERVICES: &str = include_str!("../../../policy/adult-services.txt");
 
-/// Escort, massage and paid hook-up advert sites (policy/adult-services.txt). Always blocked,
-/// on every device and account, with no setting to open them (on a phone they join Chrome's
-/// URLBlocklist; the browser extension blocks them in the browser). Matched by name only: Thurea never
+/// Escort, massage and paid hook-up advert sites (policy/adult-services.txt). On a phone they
+/// join Chrome's URLBlocklist; in the browser extension see pornblock-bg.js. Matched by name only: Thurea never
 /// visits them.
 pub fn adult_services() -> Vec<String> {
     ADULT_SERVICES.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')).map(String::from).collect()
@@ -130,6 +129,11 @@ impl Default for Policy {
 }
 
 impl Policy {
+    /// A single adult's setup: no family (no parents, no children) and no buddy.
+    pub fn single_adult(&self) -> bool {
+        self.family.parents.is_empty() && self.family.children.is_empty() && self.family.devices.is_empty() && self.buddies.is_empty()
+    }
+
     pub fn from_json(s: &str) -> Result<Self, String> {
         let p: Policy = serde_json::from_str(s).map_err(|e| format!("policy: {e}"))?;
         p.validate()?;
@@ -373,6 +377,18 @@ mod tests {
         assert_eq!(p.blocklist.len(), 1000);
         assert!(p.domains().is_blocked("www.pornhub.com"));
         assert_eq!(p.ipv4_servers(), ["1.1.1.3", "1.0.0.3"]);
+    }
+
+    #[test]
+    fn single_adult_means_no_family_and_no_buddy() {
+        let p = Policy::default();
+        assert!(p.single_adult());
+        let mut b = p.clone();
+        b.buddies.push(crate::buddy::Buddy { id: "0123456789abcdef".into(), name: "Sam".into(), person: "Luke".into(), added: 0 });
+        assert!(!b.single_adult());
+        let mut f = p.clone();
+        f.family.children.insert("Amy".into(), Default::default());
+        assert!(!f.single_adult());
     }
 
     #[test]

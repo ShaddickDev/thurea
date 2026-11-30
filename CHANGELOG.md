@@ -35,11 +35,6 @@ Each release's section below is used as its GitHub release notes (`release/publi
   so a buddy whose phone was off still hears everything.
 - New `thurea buddy` commands: `add`, `invite`, `remove`, `accept`, `leave`.
 
-### Escort, massage and hook-up advert sites: always blocked
-- Blocked on every account and every phone, adults' included, with no setting anywhere to open
-  them. Searches for them count as porn searches. Matched by name only
-  (`policy/adult-services.txt`): Thurea never visits them.
-
 ### Every app has what the others have
 - Settings → Updates in the Thurea window (Windows and Linux) and in Omarea's bar panel, as on
   Android: the version, the last check's result and **Check now**. On Linux any signed-in user may

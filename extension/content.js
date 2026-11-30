@@ -94,9 +94,18 @@
   // sites you marked adult. (Adult ad networks alone only get their ads removed.)
   const NOT_PORN = /(^|[.-])(nhs|gov|edu|ac|health|clinic|wessex|essex|sussex|middlesex|sextant|sexton)([.-]|$)|sexual-?health|sex-?ed/i;
   let pornBlocked = false;
-  // Escort, massage and hook-up advert sites (adult-services.js) are always blocked.
-  function blockHere(why) {
+  // adult-services.js sites: same check as pornblock-bg.js (familyAdult and vpnState). Your own
+  // marks and links still count.
+  const SELF_MARKED = new Set(["marked", "your links"]);
+  function blockHere(why, checked) {
     if (pornBlocked || NEVER_ADULT.test(location.hostname) || NOT_PORN.test(location.hostname) || !/^https?:$/.test(location.protocol)) return;
+    if (!checked && !SELF_MARKED.has(why) && globalThis.thureaServices && thureaServices.isService(location.hostname)) {
+      try {
+        chrome.storage.local.get({ familyAdult: false, vpnState: {} })
+          .then(r => { if (!(r.familyAdult === true && r.vpnState && r.vpnState.allowed === true)) blockHere(why, true); }, () => blockHere(why, true));
+      } catch { blockHere(why, true); }
+      return;
+    }
     pornBlocked = true;
     try { const hide = document.createElement("style"); hide.textContent = "html{display:none!important}"; (document.head || document.documentElement).appendChild(hide); } catch {}
     safeSend({ type: "porn:detected", host: location.hostname, why }).catch(() => {});
