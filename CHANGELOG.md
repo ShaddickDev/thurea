@@ -2,6 +2,29 @@
 
 Each release's section below is used as its GitHub release notes (`release/publish.sh`).
 
+## Unreleased
+
+### The browser extension, overhauled
+- **A short toolbar button** about the page you're on: block ads here or pause them, what was
+  blocked, hide an element, copy the address, its video and the sound of every tab. Settings that
+  apply everywhere moved to Settings.
+- **A full Settings page** (the extension's options): Protection, Sites (every paused site, every
+  site allowed pop-ups, everything you've hidden, each with a way to undo it), Privacy and Panic,
+  YouTube and Twitch, Accounts, Userscripts, Family, Appearance, Shortcuts, and About (version and
+  the last problem, if any).
+- **One look on every page**: the block, lock, VPN, redirect, downloader and userscripts pages now
+  follow Appearance like the popup, with System as the default. With Thurea on the computer the
+  extension's Appearance is Thurea's own setting: change it in either place.
+- **Ask a parent from the browser**: on a child's account, a blocked site shows a page that names it
+  with **Ask a parent**, the same request a child's phone sends. Once a parent allows it, the page
+  opens the site. The browser checks the family's rules every minute instead of every two.
+- **Fixed**: pausing Thurea on a site could let that site past the harmful-site blocker and a
+  child's family rules. Pausing now pauses ad blocking only.
+- **Fixed in Firefox**: the lock screen, block page and Panic left tabs on a page Firefox can't
+  open; they now open a fresh tab (Panic: a blank page).
+- The "Auto-confirm age prompts" switch is gone: Thurea never clicks through age prompts, so it did
+  nothing.
+
 ## 1.1.5
 
 ### Updates: every device, minutes after a release

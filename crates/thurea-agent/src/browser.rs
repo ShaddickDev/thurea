@@ -6,6 +6,7 @@
 //! or the Windows tray.
 //!
 //! Requests (JSON): {"type":"home"} · {"type":"prefs","key":"verses"|"animation","on":bool} ·
+//! {"type":"prefs","key":"theme"|"accent","value":…} ·
 //! {"type":"open","what":"main"|"phone"|"reset"|"family"|"reapply"|"downloads"}.
 use serde_json::{json, Value};
 use std::path::PathBuf;
@@ -16,6 +17,13 @@ pub fn reply(msg: &Value) -> Value {
         Some("home") => home(),
         Some("prefs") => {
             let key = msg["key"].as_str().unwrap_or("");
+            // Theme and accent: the extension's Appearance setting is the tray's and the window's.
+            if crate::prefs::is_choice(key) {
+                return match crate::prefs::choose(key, msg["value"].as_str().unwrap_or("")) {
+                    Ok(()) => json!({ "ok": true }),
+                    Err(e) => json!({ "ok": false, "error": e }),
+                };
+            }
             if !matches!(key, "verses" | "animation") {
                 return json!({ "ok": false, "error": "unknown setting" });
             }
@@ -161,6 +169,7 @@ mod tests {
     fn refuses_unknown_requests_and_settings() {
         assert_eq!(reply(&json!({ "type": "nope" }))["ok"], false);
         assert_eq!(reply(&json!({ "type": "prefs", "key": "anything", "on": true }))["ok"], false);
+        assert_eq!(reply(&json!({ "type": "prefs", "key": "theme", "value": "neon" }))["ok"], false);
     }
 
     #[test]

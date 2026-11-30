@@ -1,39 +1,47 @@
 // Thurea family: on a child's account of a shared computer, Thurea's family helper (a native
 // messaging host, `thurea family-host`, running as the signed-in user) says whose account this
-// is and what the family's rules are. For a child's account the extension then blocks the
-// child's blocked sites and forces YouTube Restricted Mode, in this browser profile only.
+// is and what the family's rules are. For a child's account the extension then sends the
+// child's blocked sites to the family block page (where the child can ask a parent) and forces
+// YouTube Restricted Mode, in this browser profile only (family-rules.js has the rules).
 // Anywhere else (no helper, or an adult's account) nothing changes.
 const FAMILY_HOST = "com.thurea.family";
-const FAMILY_BASE = 880000;              // session rules 880000–880999
-const FAMILY_TYPES = ["main_frame", "sub_frame", "xmlhttprequest", "media", "websocket", "image", "script", "other"];
-const YOUTUBE = ["youtube.com", "m.youtube.com", "youtubei.googleapis.com", "youtube.googleapis.com", "youtube-nocookie.com"];
 
 async function familyRefresh() {
   let r = null;
   try { r = await chrome.runtime.sendNativeMessage(FAMILY_HOST, { type: "rules" }); }
   catch { r = null; }                     // no helper installed: not a Thurea family computer
-  const old = (await chrome.declarativeNetRequest.getSessionRules())
-    .filter(x => x.id >= FAMILY_BASE && x.id < FAMILY_BASE + 1000).map(x => x.id);
-  const add = [];
-  if (r && r.child) {
-    let id = FAMILY_BASE;
-    for (const d of (r.blocked_sites || []).slice(0, 900)) {
-      add.push({ id: id++, priority: 90, action: { type: "block" }, condition: { requestDomains: [d], resourceTypes: FAMILY_TYPES } });
-    }
-    if (r.youtube_restrict) {
-      add.push({
-        id: FAMILY_BASE + 999, priority: 90,
-        action: { type: "modifyHeaders", requestHeaders: [{ header: "YouTube-Restrict", operation: "set", value: r.youtube_restrict >= 2 ? "Strict" : "Moderate" }] },
-        condition: { requestDomains: YOUTUBE, resourceTypes: FAMILY_TYPES },
-      });
-    }
-  }
-  await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: old, addRules: add });
+  const old = (await chrome.declarativeNetRequest.getSessionRules()).filter(x => thureaFamilyRules.ours(x.id)).map(x => x.id);
+  const { rules, sites } = thureaFamilyRules.build(r);
+  await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: old, addRules: rules });
   // familyAdult: the helper answered, this is an adult's account, and the computer is a single
   // adult's (no family, no buddy). Anything else, or no answer: false.
   const adult = !!(r && typeof r === "object" && "child" in r && !r.child && r.single === true);
-  await chrome.storage.local.set({ familyChild: r && r.child ? r.child : null, familyAdult: adult });
+  // Sites asked for stay "asked" while they're still blocked (a week at most).
+  const { familyAsked = {} } = await chrome.storage.local.get("familyAsked");
+  const week = Date.now() - 7 * 864e5;
+  const asked = Object.fromEntries(Object.entries(familyAsked).filter(([d, t]) => t > week && sites.includes(d)));
+  await chrome.storage.local.set({
+    familyChild: r && r.child ? r.child : null, familyAdult: adult, familyBlocked: sites,
+    familyRestrict: r && r.child ? (r.youtube_restrict | 0) : 0, familyHelper: !!r, familyAsked: asked,
+  });
 }
+
+// The family block page's "Ask a parent": Thurea's helper sends the request (the child comes from
+// the account, never from here).
+chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  if (!msg || msg.type !== "family:ask" || sender.id !== chrome.runtime.id) return;
+  const site = thureaFamilyRules.host(msg.site);
+  if (!site) { reply({ ok: false, error: "That isn't a website address." }); return; }
+  chrome.runtime.sendNativeMessage(FAMILY_HOST, { type: "ask", site }, async r => {
+    if (chrome.runtime.lastError || !r) { reply({ ok: false, error: "Thurea isn't installed on this computer." }); return; }
+    if (r.ok) {
+      const { familyAsked = {} } = await chrome.storage.local.get("familyAsked");
+      await chrome.storage.local.set({ familyAsked: { ...familyAsked, [site]: Date.now() } });
+    }
+    reply(r.ok ? r : { ok: false, error: r.error || "Thurea couldn't send it. Update Thurea and try again." });
+  });
+  return true;
+});
 
 // The popup's tray actions (set up a phone, family, re-apply): handed to Thurea's helper, which
 // opens them in the Thurea window on Linux (the tray on Windows). A helper that answers with an
@@ -49,8 +57,15 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   return true;   // replies later
 });
 
+// Settings and the popup ask for the rules again (after a parent answers, say).
+chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  if (!msg || msg.type !== "family:refresh" || sender.id !== chrome.runtime.id) return;
+  familyRefresh().then(() => reply({ ok: true }), e => reply({ ok: false, error: String(e && e.message || e) }));
+  return true;
+});
+
 chrome.runtime.onStartup.addListener(familyRefresh);
 chrome.runtime.onInstalled.addListener(familyRefresh);
-chrome.alarms.create("thurea-family", { periodInMinutes: 2 });
+chrome.alarms.create("thurea-family", { periodInMinutes: 1 });
 chrome.alarms.onAlarm.addListener(a => { if (a.name === "thurea-family") familyRefresh(); });
 familyRefresh();

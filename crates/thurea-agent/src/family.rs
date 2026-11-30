@@ -487,7 +487,8 @@ pub fn run(args: &[String]) -> Result<String, String> {
 }
 
 /// The browser extension's helper (native messaging, runs as the signed-in user): answers one
-/// message with this account's rules — {"child": name or null, "blocked_sites", "youtube_restrict"}.
+/// message with this account's rules — {"child": name or null, "blocked_sites", "youtube_restrict"} —
+/// or, for a child's account, asks its parents for a site ({"type":"ask","site":…}).
 pub fn host() -> Result<String, String> {
     use std::io::{Read, Write};
     let mut len = [0u8; 4];
@@ -512,6 +513,8 @@ pub fn host() -> Result<String, String> {
                 Err(e) => json!({ "ok": false, "error": e }),
             }
         }
+        // A child's account asks for a blocked site (the browser's family block page).
+        Some("ask") => ask_site(&current_user(), msg["site"].as_str().unwrap_or("")),
         Some(_) => crate::browser::reply(&msg),
     }
     .to_string();
@@ -537,6 +540,31 @@ pub fn host_reply(user: &str) -> Value {
     match plan.child {
         None => json!({ "child": null, "single": current_policy().single_adult() }),
         Some(c) => json!({ "child": c, "blocked_sites": plan.blocked_sites, "youtube_restrict": plan.youtube_restrict }),
+    }
+}
+
+/// The request a child's account sends when it asks for a blocked site: the same one a child's
+/// phone sends (Thurea → Ask a parent), so it reaches the parents the same way.
+pub fn site_request(device: &str, child: &str, site: &str, now: u64) -> Result<Request, String> {
+    let host = thurea_core::matcher::normalize_host(site).ok_or("That isn't a website address.")?;
+    Ok(Request::new(device, child, ItemKind::Site, &host, &host, now))
+}
+
+/// {"type":"ask","site":…} from the browser: asks this account's parents for a site. Only a
+/// child's account can ask, and only for itself (the child comes from the account, never from
+/// the message).
+fn ask_site(user: &str, site: &str) -> Value {
+    let state: Value = std::fs::read_to_string(config::state_path()).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
+    let Some(device) = state["id"].as_str() else { return json!({ "ok": false, "error": "Thurea's service isn't running on this computer." }) };
+    let plan = thurea_core::desktop::desktop_plan(&current_policy(), device, user, &[], &thurea_core::screen::Used::new(), None, 0);
+    let Some(child) = plan.child else { return json!({ "ok": false, "error": "Only a child's account asks for sites." }) };
+    let r = match site_request(device, &child, site, thurea_core::now()) {
+        Ok(r) => r,
+        Err(e) => return json!({ "ok": false, "error": e }),
+    };
+    match write_submission(&format!("{}.ask.json", r.id), &serde_json::to_string(&r).unwrap()) {
+        Ok(()) => json!({ "ok": true, "site": r.item, "message": "Asked. A parent will see it on their phone or computer." }),
+        Err(e) => json!({ "ok": false, "error": e }),
     }
 }
 
@@ -617,4 +645,18 @@ fn status() -> String {
         out += "Answer with: thurea family approve ID [MINUTES] | thurea family decline ID\n";
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_site_request_is_the_phones() {
+        let r = site_request("laptop", "Sam", "https://www.Example.com/some/page", 100).unwrap();
+        assert_eq!((r.device.as_str(), r.child.as_str(), r.kind, r.at), ("laptop", "Sam", ItemKind::Site, 100));
+        assert_eq!(r.item, "www.example.com");
+        assert_eq!(r.label, r.item);
+        assert!(site_request("laptop", "Sam", "not a site", 100).is_err());
+    }
 }

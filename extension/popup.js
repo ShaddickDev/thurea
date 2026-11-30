@@ -1,65 +1,93 @@
-// Reopen the last selected tab.
-let currentTab = "thurea";
+// The popup: the page you're on (this site, its videos, its sound). Settings that apply
+// everywhere are in Settings (settings.html). The header and Thurea's card are home.js.
+"use strict";
+const $ = id => document.getElementById(id);
+const openSettings = section => {
+  chrome.tabs.create({ url: chrome.runtime.getURL("settings.html" + (section ? "#" + section : "")) });
+  window.close();
+};
+$("openSettings").onclick = () => openSettings();
+$("settingsBtn").onclick = () => openSettings();
+$("videoSettings").onclick = () => openSettings("video");
+$("panic").onclick = async () => { await chrome.runtime.sendMessage({ type: "thurea:panic" }).catch(() => {}); window.close(); };
+
+// Tabs: reopen the last one.
+let currentTab = "site";
 function showTab(name) {
-  if (!document.querySelector(`#tabs button[data-tab="${CSS.escape(name)}"]`)) name = "thurea";
+  if (!document.querySelector(`#tabs button[data-tab="${CSS.escape(name)}"]`)) name = "site";
   currentTab = name;
-  for (const b of document.querySelectorAll("#tabs button")) b.classList.toggle("active", b.dataset.tab === name);
+  for (const b of document.querySelectorAll("#tabs button")) b.setAttribute("aria-selected", String(b.dataset.tab === name));
   for (const p of document.querySelectorAll(".panel")) p.hidden = p.dataset.panel !== name;
   chrome.storage.local.set({ popupTab: name });
 }
 for (const b of document.querySelectorAll("#tabs button")) b.onclick = () => showTab(b.dataset.tab);
-chrome.storage.local.get({ popupTab: "thurea" }).then(r => showTab(r.popupTab));
+chrome.storage.local.get({ popupTab: "site" }).then(r => showTab(r.popupTab));
+
+const fmtCount = n => (n || 0).toLocaleString();
+const hostOf = url => { try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return ""; } };
+
+// A child's account, or ad blocking switched off everywhere: said at the top.
+chrome.storage.local.get({ familyChild: null, familyBlocked: [], familyRestrict: 0, enabled: true }).then(s => {
+  if (s.familyChild) {
+    $("familyBanner").hidden = false;
+    $("familyTitle").textContent = `${s.familyChild}'s account`;
+    const bits = [];
+    if (s.familyBlocked.length) bits.push(`${s.familyBlocked.length} site${s.familyBlocked.length === 1 ? " needs" : "s need"} a parent's OK`);
+    if (s.familyRestrict) bits.push(`YouTube ${s.familyRestrict >= 2 ? "strict" : "restricted"} mode`);
+    $("familyLine").textContent = bits.length ? bits.join(" · ") : "Your family's rules are on.";
+  }
+  $("offBanner").hidden = s.enabled !== false;
+});
+
 (async () => {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  let host = "";
-  try { host = new URL(tab.url).hostname.replace(/^www\./, ""); } catch {}
-  document.getElementById("host").textContent = host || "(no site)";
-  if (host === "youtube.com") {
-    document.getElementById("ytGroup").hidden = false;
-    const yc = document.getElementById("ytClassic");
-    chrome.storage.local.get({ ytClassicLayout: true }).then(st => { yc.checked = st.ytClassicLayout; });
-    yc.onchange = () => chrome.storage.local.set({ ytClassicLayout: yc.checked });
-  }
-  document.getElementById("copyUrl").onclick = () => { navigator.clipboard.writeText(tab.url || "").catch(() => {}).finally(() => window.close()); };
-  setupExtras(tab);
+  let web = false;
+  try { web = /^https?:$/.test(new URL(tab.url).protocol); } catch {}
+  const host = web ? hostOf(tab.url) : "";
+  $("host").textContent = host || "This page";
+  if (web && tab.favIconUrl && /^(https?|data):/.test(tab.favIconUrl)) { $("favicon").src = tab.favIconUrl; $("favicon").hidden = false; }
+  $("copyUrl").onclick = () => { navigator.clipboard.writeText(tab.url || "").catch(() => {}).finally(() => window.close()); };
 
-  // ── Ad-block controls ──
+  // ── Counts ──
+  const { blockStats } = await chrome.storage.local.get("blockStats");
+  const today = blockStats && blockStats.day === new Date().toDateString() ? blockStats.today : 0;
+  $("statToday").textContent = fmtCount(today);
+  $("statTotal").textContent = fmtCount(blockStats && blockStats.total);
+
+  // ── Ad blocking on this site (the pause list) ──
   const { enabled = true, allowlist = [] } = await chrome.storage.local.get(["enabled", "allowlist"]);
-  const toggle = document.getElementById("enabled");
-  const btn = document.getElementById("allow");
-  toggle.checked = enabled;
-  const render = () => { btn.textContent = allowlist.includes(host) ? "Resume on this site" : "Pause on this site"; };
-  render();
-
-  toggle.onchange = async () => {
-    await chrome.storage.local.set({ enabled: toggle.checked });
-    chrome.tabs.reload(tab.id);
+  const siteOn = $("siteOn"), pill = $("sitePill");
+  const renderSite = () => {
+    const paused = allowlist.includes(host);
+    siteOn.checked = enabled && !paused;
+    pill.textContent = !web ? "Not a website" : !enabled ? "Off everywhere" : paused ? "Paused here" : "Protected";
+    pill.className = "pill " + (!web ? "" : !enabled || paused ? "warn" : "good");
   };
-  btn.onclick = async () => {
-    if (!host) return;
+  renderSite();
+  if (!web || !host || !enabled) siteOn.disabled = true;
+  siteOn.onchange = async () => {
     const i = allowlist.indexOf(host);
-    i >= 0 ? allowlist.splice(i, 1) : allowlist.push(host);
+    if (siteOn.checked && i >= 0) allowlist.splice(i, 1);
+    if (!siteOn.checked && i < 0) allowlist.push(host);
     await chrome.storage.local.set({ allowlist });
-    render();
+    renderSite();
     chrome.tabs.reload(tab.id);
   };
 
-  // ── Adult-site protection (automatic per site, or forced on/off here) ──
-  const adult = document.getElementById("adult");
-  const adultMode = document.getElementById("adultMode");
-  const state = await chrome.tabs.sendMessage(tab.id, { type: "thureaState" }).catch(() => null);
-  // Always on for adult sites; on other sites it can be switched on (never off).
+  // ── Site protection (automatic per site, or switched on here; never off) ──
+  const adult = $("adult"), adultMode = $("adultMode");
+  const state = web ? await chrome.tabs.sendMessage(tab.id, { type: "thureaState" }).catch(() => null) : null;
   if (!state || !enabled || allowlist.includes(host)) {
     adult.disabled = true;
     adult.checked = true;
-    adultMode.textContent = state ? "(Thurea paused here)" : "(always on)";
+    adultMode.textContent = state ? "(paused here)" : "(always on)";
   } else if (state.adult) {
     adult.checked = true;
     adult.disabled = true;
     adultMode.textContent = "(always on)";
   } else {
     adult.checked = false;
-    adultMode.textContent = "(turn on for this site)";
+    adultMode.textContent = "";
   }
   adult.onchange = async () => {
     if (!adult.checked) return;
@@ -69,59 +97,158 @@ chrome.storage.local.get({ popupTab: "thurea" }).then(r => showTab(r.popupTab));
     chrome.tabs.reload(tab.id);
   };
 
+  // ── Pop-ups and redirects allowed here ──
+  const nav = $("allowNavHere");
+  if (!host || !web) nav.disabled = true;
+  else {
+    const { allowNav = [] } = await chrome.storage.local.get("allowNav");
+    nav.checked = allowNav.includes(host);
+    nav.onchange = async () => {
+      const { allowNav: cur = [] } = await chrome.storage.local.get("allowNav");
+      const next = nav.checked ? [...new Set([...cur, host])] : cur.filter(d => d !== host);
+      await chrome.storage.local.set({ allowNav: next });
+      chrome.tabs.reload(tab.id);
+    };
+  }
+
+  // ── What was blocked here ──
+  const ago = t => { const s = Math.round((Date.now() - t) / 1000); return s < 60 ? s + "s ago" : s < 3600 ? Math.round(s / 60) + " min ago" : Math.round(s / 3600) + " h ago"; };
+  const { blockLog = [] } = await chrome.storage.session.get("blockLog");
+  const mine = host ? blockLog.filter(e => e.site === host || (e.site || "").endsWith("." + host)).slice(0, 8) : [];
+  if (mine.length) {
+    const box = $("blockLog");
+    box.replaceChildren();
+    $("blockedBox").querySelector("summary").textContent = `What Thurea blocked here (${mine.length})`;
+    for (const e of mine) {
+      const row = document.createElement("div");
+      row.className = "blk";
+      const what = document.createElement("span");
+      what.append(Object.assign(document.createElement("b"), { textContent: e.kind }), " → " + (e.target || "?"));
+      row.append(what, Object.assign(document.createElement("span"), { textContent: ago(e.at) }));
+      box.append(row);
+    }
+  }
+
+  // ── Hide an element, and what you've hidden here ──
+  if (!web) $("pickEl").disabled = true;
+  else {
+    const url = new URL(tab.url);
+    $("pickEl").onclick = () => {
+      chrome.tabs.sendMessage(tab.id, { type: "picker:start" }, { frameId: 0 }).catch(() => {});
+      window.close();
+    };
+    const KEY = "userHide:" + url.hostname;
+    const box = $("userHides");
+    const renderHides = list => {
+      box.replaceChildren();
+      if (!list.length) return;
+      box.append(Object.assign(document.createElement("div"), { className: "note", textContent: `Hidden by you on ${url.hostname}:`, style: "margin-top:8px" }));
+      for (const sel of list) {
+        const row = document.createElement("div");
+        row.className = "hide-item";
+        const code = Object.assign(document.createElement("code"), { textContent: sel, title: sel });
+        const del = Object.assign(document.createElement("button"), { className: "small", textContent: "Show", title: "Show it again" });
+        del.onclick = async () => {
+          const { [KEY]: cur = [] } = await chrome.storage.local.get(KEY);
+          const next = cur.filter(s => s !== sel);
+          await chrome.storage.local.set({ [KEY]: next });
+          renderHides(next);
+        };
+        row.append(code, del);
+        box.append(row);
+      }
+    };
+    chrome.storage.local.get(KEY).then(r => renderHides(r[KEY] || []));
+  }
+
   // ── Userscripts that run on this page ──
-  document.getElementById("usManage").onclick = () => chrome.runtime.openOptionsPage();
   const { userscripts = [] } = await chrome.storage.local.get("userscripts");
   const { userScriptsAvailable = true } = await chrome.storage.session.get("userScriptsAvailable");
-  document.getElementById("usWarn").hidden = userScriptsAvailable !== false;
   const onTwitch = /(^|\.)twitch\.tv$/.test(host);
+  const isTwitchScript = s => /twitch/i.test(`${s.meta && s.meta.name} ${s.installedFrom || ""}`);
   const here = userscripts.filter(s => tab.url && userScriptMatchesUrl(s.meta, tab.url) && !(onTwitch && isTwitchScript(s)));
-  setupTwitch(tab, userscripts.filter(isTwitchScript), onTwitch);
-  const usList = document.getElementById("usList");
-  if (here.length) usList.replaceChildren();
-  for (const s of here) {
-    const name = document.createElement("span");
-    name.textContent = s.meta.name;
-    const sw = document.createElement("label");
-    sw.className = "switch";
-    sw.innerHTML = '<input type="checkbox"><span class="slider"></span>';
-    const cb = sw.querySelector("input");
-    cb.checked = s.enabled;
-    cb.onchange = async () => {
-      const { userscripts: all = [] } = await chrome.storage.local.get("userscripts");
-      const t = all.find(x => x.id === s.id);
-      if (t) { t.enabled = cb.checked; await chrome.storage.local.set({ userscripts: all }); }
-      setTimeout(() => chrome.tabs.reload(tab.id), 300);   // let the background re-register first
-    };
-    const row = document.createElement("div");
-    row.className = "us";
-    row.append(name, sw);
-    usList.append(row);
+  if (here.length) {
+    $("usBox").hidden = false;
+    $("usWarn").hidden = userScriptsAvailable !== false;
+    for (const s of here) {
+      const name = Object.assign(document.createElement("span"), { textContent: s.meta.name });
+      const sw = document.createElement("label");
+      sw.className = "switch";
+      sw.innerHTML = '<input type="checkbox"><span class="slider"></span>';
+      const cb = sw.querySelector("input");
+      cb.checked = s.enabled;
+      cb.setAttribute("aria-label", s.meta.name);
+      cb.onchange = async () => {
+        const { userscripts: all = [] } = await chrome.storage.local.get("userscripts");
+        const t = all.find(x => x.id === s.id);
+        if (t) { t.enabled = cb.checked; await chrome.storage.local.set({ userscripts: all }); }
+        setTimeout(() => chrome.tabs.reload(tab.id), 300);   // let the background re-register first
+      };
+      const row = document.createElement("div");
+      row.className = "us";
+      row.append(name, sw);
+      $("usList").append(row);
+    }
   }
 
-  // ── YouTube downloads (via Thurea's yt-dlp helper) ──
+  setupDownloads(tab, web);
+})();
+
+// ── Video: downloads through Thurea's downloader (yt-dlp), or the files found on the page ──
+async function setupDownloads(tab, web) {
+  if (!web) { $("dlNone").hidden = false; return; }
+  const url = new URL(tab.url);
+  $("dlGroup").hidden = false;
+  const isPlaylist = /(^|\.)youtube\.com$/.test(url.hostname) &&
+    (url.searchParams.has("list") || /^\/(playlist|@[^/]+(\/(videos|streams|shorts))?\/?$|channel\/|c\/|user\/)/.test(url.pathname));
+  $("dlPlaylist").hidden = !isPlaylist;
+  const send = (quality, playlist) => async e => {
+    e.target.disabled = true;
+    const r = await askHost({ type: "download", url: tab.url, quality, title: tab.title || "", playlist, from: "browser" });
+    e.target.disabled = false;
+    if (r && r.error) alertJob(r.missing ? HOST_MISSING : r.error);
+    refreshJobs();
+  };
+  // Twitch: only past broadcasts (VODs), never live streams.
+  const onTwitch = /(^|\.)twitch\.tv$/.test(url.hostname);
+  const twitchVod = /^\/(videos\/\d+|[\w-]+\/v(ideo)?\/\d+)\/?$/.test(url.pathname);
+  if (onTwitch && !twitchVod) {
+    $("dlNote").textContent = "Live streams can't be downloaded. Open a past broadcast (twitch.tv/videos/…).";
+    for (const id of ["dlVideo", "dlAudio", "dlPlaylist", "dlPick"]) $(id).disabled = true;
+  }
+  $("dlVideo").onclick = send("best", false);
+  $("dlAudio").onclick = send("audio", false);
+  $("dlPlaylist").onclick = send("best", true);
+  $("dlPick").onclick = () => showQualities($("dlQualities"), tab.url, tab.title || "");
+  $("dlOpenThurea").onclick = e => {
+    e.preventDefault();
+    chrome.runtime.sendNativeMessage("com.thurea.family", { type: "open", what: "downloads" }, () => void chrome.runtime.lastError);
+  };
+  refreshJobs();
+  setInterval(refreshJobs, 1000);
+
+  // A YouTube video: its resolutions straight away.
   const ytUrl = youTubeVideoUrl(tab.url);
   if (ytUrl) {
-    document.getElementById("yt").hidden = false;
-    document.getElementById("ytGroup").hidden = false;
-    document.getElementById("generic").hidden = true;
-    setupYouTube(ytUrl, tab.title || "");
+    $("yt").hidden = false;
+    $("generic").hidden = true;
+    const title = (tab.title || "").replace(/ - YouTube$/, "");
+    $("ytTitle").textContent = title;
+    showQualities($("ytQualities"), ytUrl, title);
     return;
   }
+  // Not on Twitch: VODs go through the downloader, live streams aren't allowed.
+  if (onTwitch) { $("generic").hidden = true; return; }
 
-  // ── Video downloader ── (not on Twitch: VODs go through ⬇ Downloads, live streams aren't allowed)
-  if (/(^|\.)twitch\.tv$/.test(host)) { document.getElementById("generic").hidden = true; return; }
-  const list = document.getElementById("list");
-  const title = safeName(tab.title || host || "video");
-
-  const media = await chrome.runtime.sendMessage({ type: "getMedia", tabId: tab.id });
+  const list = $("list");
+  const title = safeName(tab.title || url.hostname || "video");
+  const media = await chrome.runtime.sendMessage({ type: "getMedia", tabId: tab.id }).catch(() => []) || [];
   // Streams first, then biggest files.
   media.sort((a, b) => (a.kind === "hls" ? -1 : 0) - (b.kind === "hls" ? -1 : 0) || (b.size || 0) - (a.size || 0) || (+b.quality || 0) - (+a.quality || 0));
-
-  list.innerHTML = "";
+  list.replaceChildren();
   const files = media.filter(m => m.kind !== "hls");
   if (files.length > 1) {
-    const all = Object.assign(document.createElement("button"), { className: "full primary", textContent: `⬇ Download all ${files.length} videos` });
+    const all = Object.assign(document.createElement("button"), { className: "full primary", textContent: `Download all ${files.length} videos` });
     all.style.marginBottom = "6px";
     all.onclick = () => {
       files.forEach((m, i) => chrome.downloads.download({ url: m.url, filename: `${title} ${i + 1}${m.quality ? " " + m.quality + "p" : ""}.${m.ext}`, saveAs: false }));
@@ -131,45 +258,34 @@ chrome.storage.local.get({ popupTab: "thurea" }).then(r => showTab(r.popupTab));
     list.before(all);
   }
   if (!media.length) {
-    list.innerHTML = '<div class="empty">No videos detected yet.</div>';
+    list.append(Object.assign(document.createElement("div"), { className: "empty", textContent: "No videos found yet. Play the video, then open this again." }));
     return;
   }
-
+  const fmtSize = b => b > 1e9 ? (b / 1e9).toFixed(2) + " GB" : b > 1e6 ? (b / 1e6).toFixed(1) + " MB" : Math.round(b / 1e3) + " KB";
   for (const m of media) {
     const row = document.createElement("div");
     row.className = "media";
     const info = document.createElement("div");
     info.className = "info";
-    const tags = [
-      `<span class="tag ${m.kind === "hls" ? "hls" : ""}">${m.kind === "hls" ? "STREAM" : m.ext.toUpperCase()}</span>`,
-      m.quality ? `<span class="tag q">${m.quality}p</span>` : "",
-      m.size ? `<span class="tag">${fmtSize(m.size)}</span>` : ""
-    ].join("");
-    info.innerHTML = `<div>${tags}</div><div class="url"></div>`;
-    info.querySelector(".url").textContent = m.url;
-
-    const dl = document.createElement("button");
-    dl.className = "primary";
-    dl.textContent = m.kind === "hls" ? "Choose quality" : "Download";
+    const tags = document.createElement("div");
+    const tag = (text, cls = "") => tags.append(Object.assign(document.createElement("span"), { className: "tag " + cls, textContent: text }));
+    tag(m.kind === "hls" ? "STREAM" : String(m.ext || "").toUpperCase(), m.kind === "hls" ? "hls" : "");
+    if (m.quality) tag(m.quality + "p", "q");
+    if (m.size) tag(fmtSize(m.size));
+    info.append(tags, Object.assign(document.createElement("div"), { className: "url", textContent: m.url }));
+    const dl = Object.assign(document.createElement("button"), { className: "primary small", textContent: m.kind === "hls" ? "Choose quality" : "Download" });
     dl.onclick = () => {
       if (m.kind === "hls") {
-        const page = chrome.runtime.getURL(`downloader.html?url=${encodeURIComponent(m.url)}&title=${encodeURIComponent(title)}&ref=${encodeURIComponent(tab.url)}`);
-        chrome.tabs.create({ url: page });
+        chrome.tabs.create({ url: chrome.runtime.getURL(`downloader.html?url=${encodeURIComponent(m.url)}&title=${encodeURIComponent(title)}&ref=${encodeURIComponent(tab.url)}`) });
       } else {
-        const q = m.quality ? ` ${m.quality}p` : "";
-        chrome.downloads.download({ url: m.url, filename: `${title}${q}.${m.ext}`, saveAs: false });
+        chrome.downloads.download({ url: m.url, filename: `${title}${m.quality ? ` ${m.quality}p` : ""}.${m.ext}`, saveAs: false });
         dl.textContent = "Started ✓";
       }
     };
-
     row.append(info, dl);
     list.append(row);
   }
-
-  function fmtSize(b) {
-    return b > 1e9 ? (b / 1e9).toFixed(2) + " GB" : b > 1e6 ? (b / 1e6).toFixed(1) + " MB" : Math.round(b / 1e3) + " KB";
-  }
-})();
+}
 
 function safeName(s) {
   return s.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 120) || "video";
@@ -222,22 +338,14 @@ async function showQualities(box, url, title) {
       const r = await askHost({ type: "download", url, quality, title: info.title || title, from: "browser" });
       b.disabled = false;
       if (r.error) alertJob(r.missing ? HOST_MISSING : r.error);
-      document.getElementById("dlGroup").open = true;
       refreshJobs();
     };
     box.append(b);
   }
 }
 
-async function setupYouTube(url, tabTitle) {
-  const title = tabTitle.replace(/ - YouTube$/, "");
-  document.getElementById("ytTitle").textContent = title;
-  await showQualities(document.getElementById("ytQualities"), url, title);
-}
-
 function alertJob(text) {
   const box = document.getElementById("dlJobs");
-  document.getElementById("dlGroup").open = true;
   box.prepend(Object.assign(document.createElement("div"), { className: "job", innerHTML: '<div class="s err"></div>' }));
   box.firstChild.firstChild.textContent = text;
 }
@@ -245,7 +353,8 @@ function alertJob(text) {
 const baseName = p => String(p || "").split(/[\\/]/).pop();
 const smallButton = (text, on) => {
   const b = Object.assign(document.createElement("button"), { textContent: text });
-  b.style.cssText = "padding:2px 8px;font-size:11px;margin-left:6px";
+  b.className = "small";
+  b.style.marginLeft = "6px";
   b.onclick = e => { e.preventDefault(); b.disabled = true; on(); };
   return b;
 };
@@ -258,7 +367,6 @@ async function refreshJobs() {
   box.replaceChildren();
   if (!r.jobs.length) box.innerHTML = '<div class="empty">No downloads yet.</div>';
   const running = j => !["done", "failed", "cancelled"].includes(j.state);
-  if (r.jobs.some(running)) document.getElementById("dlGroup").open = true;
   for (const j of r.jobs.slice(0, 4)) {
     const row = document.createElement("div");
     row.className = "job";
@@ -283,230 +391,7 @@ async function refreshJobs() {
   }
 }
 
-// SponsorBlock settings (used by sponsorblock.js on YouTube).
-const SB_CATS = [["sponsor", "Sponsor", "#00d400"], ["selfpromo", "Self-promo", "#ffff00"],
-  ["interaction", "Subscribe reminders", "#cc00ff"], ["intro", "Intros", "#00ffff"], ["outro", "End cards", "#0202ed"],
-  ["preview", "Previews/recaps", "#008fd6"], ["filler", "Filler", "#7300ff"], ["music_offtopic", "Non-music in music videos", "#ff9900"]];
-chrome.storage.local.get({ sponsorSkip: true, sponsorCategories: ["sponsor", "selfpromo", "interaction"] }).then(st => {
-  const on = document.getElementById("sbOn"), box = document.getElementById("sbCats");
-  on.checked = st.sponsorSkip;
-  on.onchange = () => { chrome.storage.local.set({ sponsorSkip: on.checked }); box.hidden = !on.checked; };
-  box.hidden = !st.sponsorSkip;
-  const chosen = new Set(st.sponsorCategories);
-  for (const [id, label, color] of SB_CATS) {
-    const l = document.createElement("label");
-    const c = Object.assign(document.createElement("input"), { type: "checkbox", checked: chosen.has(id) });
-    c.onchange = () => { c.checked ? chosen.add(id) : chosen.delete(id); chrome.storage.local.set({ sponsorCategories: [...chosen] }); };
-    const dot = Object.assign(document.createElement("span"), { className: "dot" });
-    dot.style.background = color;
-    l.append(c, dot, label);
-    box.append(l);
-  }
-});
-
-
-// EasyList Adult filter status + manual update.
-const filtersStatus = document.getElementById("filtersStatus");
-const showFilters = st => {
-  if (!st) {
-    chrome.storage.local.get(["bgLastError", "bgStarted"]).then(({ bgLastError, bgStarted }) => {
-      filtersStatus.textContent = bgLastError ? "Not installed: " + bgLastError.msg
-        : bgStarted ? "Not installed yet (background started " + new Date(bgStarted).toLocaleTimeString() + ")."
-        : "Not installed: Thurea's background hasn't started.";
-    });
-    return;
-  }
-  if (st.error) { filtersStatus.textContent = "Update failed: " + st.error; return; }
-  const ago = Math.round((Date.now() - st.updated) / 60000);
-  const when = ago < 1 ? "just now" : ago < 60 ? ago + " min ago" : ago < 1440 ? Math.round(ago / 60) + " h ago" : Math.round(ago / 1440) + " days ago";
-  filtersStatus.textContent = `${st.rules} blocking rules, hiding rules for ${st.sites} sites · updated ${when}` + (st.source === "bundled" ? " (built-in copy)" : "");
-};
-chrome.storage.local.get("filterStatus").then(r => showFilters(r.filterStatus));
-document.getElementById("filtersUpdate").onclick = async e => {
-  e.target.disabled = true;
-  filtersStatus.textContent = "Updating from EasyList…";
-  showFilters(await chrome.runtime.sendMessage({ type: "filters:update" }));
-  e.target.disabled = false;
-};
-
-// 🔞 switches: auto-confirm age prompts, delete porn cookies on leaving.
-chrome.storage.local.get({ ageGateAuto: true, adultCookieClean: true, adultDomains: {} }).then(st => {
-  const age = document.getElementById("ageGateAuto"), clean = document.getElementById("adultCookieClean");
-  age.checked = st.ageGateAuto;
-  clean.checked = st.adultCookieClean;
-  age.onchange = () => chrome.storage.local.set({ ageGateAuto: age.checked });
-  clean.onchange = () => chrome.storage.local.set({ adultCookieClean: clean.checked });
-  const sites = Object.values(st.adultDomains).filter(d => d.cleaned).length;
-
-});
-
-// ── Extras: stats, element picker, cookie/tracker switches, panic, YouTube
-//    switches, downloads drop-down ──
-function bindToggle(id, key, def) {
-  const el = document.getElementById(id);
-  chrome.storage.local.get({ [key]: def }).then(r => { el.checked = r[key]; });
-  el.onchange = () => chrome.storage.local.set({ [key]: el.checked });
-}
-
-async function setupExtras(tab) {
-  // Blocked-ads counter.
-  const { blockStats } = await chrome.storage.local.get("blockStats");
-  const today = blockStats && blockStats.day === new Date().toDateString() ? blockStats.today : 0;
-  document.getElementById("stats").textContent =
-    `${today.toLocaleString()} blocked today · ${((blockStats && blockStats.total) || 0).toLocaleString()} in total`;
-
-  bindToggle("cookieReject", "cookieReject", true);
-  bindToggle("privacyFilters", "privacyFilters", true);
-  bindToggle("ytHideShorts", "ytHideShorts", true);
-  bindToggle("ytNoAutoplay", "ytNoAutoplay", true);
-  bindToggle("ytChannelSpeed", "ytChannelSpeed", true);
-
-  document.getElementById("panic").onclick = async () => {
-    await chrome.runtime.sendMessage({ type: "thurea:panic" });
-    window.close();
-  };
-
-  let url;
-  try { url = new URL(tab.url); } catch { return; }
-  if (!/^https?:$/.test(url.protocol)) { document.getElementById("pickEl").disabled = true; return; }
-
-  // Element picker + this site's hidden elements.
-  document.getElementById("pickEl").onclick = () => {
-    chrome.tabs.sendMessage(tab.id, { type: "picker:start" }, { frameId: 0 }).catch(() => {});
-    window.close();
-  };
-  const KEY = "userHide:" + url.hostname;
-  const box = document.getElementById("userHides");
-  const renderHides = list => {
-    box.replaceChildren();
-    if (!list.length) return;
-    box.append(Object.assign(document.createElement("div"), { className: "note", textContent: `Hidden by you on ${url.hostname}:`, style: "margin-top:6px" }));
-    for (const sel of list) {
-      const row = document.createElement("div");
-      row.className = "hide-item";
-      const code = Object.assign(document.createElement("code"), { textContent: sel, title: sel });
-      const del = Object.assign(document.createElement("button"), { textContent: "✕", title: "Show it again" });
-      del.onclick = async () => {
-        const { [KEY]: cur = [] } = await chrome.storage.local.get(KEY);
-        const next = cur.filter(s => s !== sel);
-        await chrome.storage.local.set({ [KEY]: next });
-        renderHides(next);
-      };
-      row.append(code, del);
-      box.append(row);
-    }
-  };
-  chrome.storage.local.get(KEY).then(r => renderHides(r[KEY] || []));
-
-  // Downloads drop-down (yt-dlp on any site).
-  const dl = document.getElementById("dlGroup");
-  dl.hidden = false;
-  const isPlaylist = /(^|\.)youtube\.com$/.test(url.hostname) &&
-    (url.searchParams.has("list") || /^\/(playlist|@[^/]+(\/(videos|streams|shorts))?\/?$|channel\/|c\/|user\/)/.test(url.pathname));
-  document.getElementById("dlPlaylist").hidden = !isPlaylist;
-  const send = (quality, playlist) => async e => {
-    e.target.disabled = true;
-    const r = await askHost({ type: "download", url: tab.url, quality, title: tab.title || "", playlist, from: "browser" });
-    e.target.disabled = false;
-    if (r && r.error) alertJob(r.missing ? HOST_MISSING : r.error);
-    refreshJobs();
-  };
-  // Twitch: only past broadcasts (VODs), never live streams.
-  const onTwitch = /(^|\.)twitch\.tv$/.test(url.hostname);
-  const twitchVod = /^\/(videos\/\d+|[\w-]+\/v(ideo)?\/\d+)\/?$/.test(url.pathname);
-  if (onTwitch) {
-    document.getElementById("generic").hidden = true;
-    if (!twitchVod) document.getElementById("dlNote").textContent = "Live streams can't be downloaded. Open a past broadcast (twitch.tv/videos/…).";
-    if (!twitchVod) for (const id of ["dlVideo", "dlAudio", "dlPlaylist"]) document.getElementById(id).disabled = true;
-  }
-  document.getElementById("dlVideo").onclick = send("best", false);
-  document.getElementById("dlAudio").onclick = send("audio", false);
-  document.getElementById("dlPlaylist").onclick = send("best", true);
-  document.getElementById("dlPick").onclick = () => showQualities(document.getElementById("dlQualities"), tab.url, tab.title || "");
-  if (onTwitch && !twitchVod) document.getElementById("dlPick").disabled = true;
-  document.getElementById("dlOpenThurea").onclick = e => {
-    e.preventDefault();
-    chrome.runtime.sendNativeMessage("com.thurea.family", { type: "open", what: "downloads" }, () => void chrome.runtime.lastError);
-  };
-  refreshJobs();
-  setInterval(refreshJobs, 1000);
-}
-
-// ── Twitch drop-down: Thurea's Twitch userscripts as plain switches ──
-function isTwitchScript(s) {
-  return /twitch/i.test(`${s.meta && s.meta.name} ${s.installedFrom || ""}`);
-}
-function twitchLabel(s) {
-  const n = `${s.meta && s.meta.name} ${s.installedFrom || ""}`;
-  if (/vaft|ad ?solution|adblock/i.test(n)) return "Block Twitch ads";
-  if (/point|claim/i.test(n)) return "Auto-claim channel points";
-  return s.meta.name;
-}
-function setupTwitch(tab, scripts, onTwitch) {
-  document.getElementById("twGroup").hidden = false;
-  const list = document.getElementById("twList");
-  list.replaceChildren();
-  // Built into Thurea (the manifest runs them on twitch.tv): always on, nothing to switch on.
-  for (const label of ["Block Twitch ads", "Auto-claim channel points"]) {
-    const row = document.createElement("div");
-    row.className = "row";
-    row.style.margin = "8px 0 0";
-    row.append(Object.assign(document.createElement("span"), { textContent: label }),
-      Object.assign(document.createElement("span"), { className: "note", textContent: "Built in, on" }));
-    list.append(row);
-  }
-  for (const s of scripts.filter(x => !isBuiltIn(x))) {
-    const row = document.createElement("div");
-    row.className = "row";
-    row.style.margin = "8px 0 0";
-    const name = Object.assign(document.createElement("span"), { textContent: twitchLabel(s), title: s.meta.name });
-    const sw = document.createElement("label");
-    sw.className = "switch";
-    sw.innerHTML = '<input type="checkbox"><span class="slider"></span>';
-    const cb = sw.querySelector("input");
-    cb.checked = s.enabled;
-    cb.onchange = async () => {
-      const { userscripts: all = [] } = await chrome.storage.local.get("userscripts");
-      const t = all.find(x => x.id === s.id);
-      if (t) { t.enabled = cb.checked; await chrome.storage.local.set({ userscripts: all }); }
-      if (onTwitch) setTimeout(() => chrome.tabs.reload(tab.id), 300);
-    };
-    row.append(name, sw);
-    list.append(row);
-  }
-}
-
-// ── Site tab: what Thurea blocked here, and a per-site exception ──
-(async () => {
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  let host = ""; try { host = new URL(tab.url).hostname.replace(/^www\./, ""); } catch {}
-  const sw = document.getElementById("allowNavHere");
-  if (!host) { sw.disabled = true; return; }
-  const { allowNav = [] } = await chrome.storage.local.get("allowNav");
-  sw.checked = allowNav.includes(host);
-  sw.onchange = async () => {
-    const { allowNav: cur = [] } = await chrome.storage.local.get("allowNav");
-    const next = sw.checked ? [...new Set([...cur, host])] : cur.filter(d => d !== host);
-    await chrome.storage.local.set({ allowNav: next });
-    chrome.tabs.reload(tab.id);
-  };
-  const ago = t => { const s = Math.round((Date.now() - t) / 1000); return s < 60 ? s + "s ago" : s < 3600 ? Math.round(s / 60) + " min ago" : Math.round(s / 3600) + " h ago"; };
-  const { blockLog = [] } = await chrome.storage.session.get("blockLog");
-  const mine = blockLog.filter(e => e.site === host || (e.site || "").endsWith("." + host)).slice(0, 8);
-  if (!mine.length) return;
-  const box = document.getElementById("blockLog");
-  box.replaceChildren();
-  for (const e of mine) {
-    const row = document.createElement("div");
-    row.className = "blk";
-    const what = document.createElement("span");
-    what.append(Object.assign(document.createElement("b"), { textContent: e.kind }), " → " + (e.target || "?"));
-    row.append(what, Object.assign(document.createElement("span"), { textContent: ago(e.at) }));
-    box.append(row);
-  }
-})();
-
-// ── 🔊 Mix: a volume slider (0–400%) and mute button for this tab and every tab playing sound ──
+// ── Sound: a volume slider (0–400%) and mute button for this tab and every tab playing sound ──
 (() => {
   const list = document.getElementById("mixList");
   const rows = new Map();                   // tabId → { el, input, val, mute, warn }
@@ -553,7 +438,7 @@ function setupTwitch(tab, scripts, onTwitch) {
     if (!tabs) return;
     const ids = new Set(tabs.map(t => t.id));
     for (const [id, r] of rows) if (!ids.has(id)) { r.el.remove(); rows.delete(id); }
-    if (!tabs.length) { list.innerHTML = '<div class="note">No tabs playing sound.</div>'; return; }
+    if (!tabs.length) { list.innerHTML = '<div class="note" style="padding:10px 0">No tabs are playing sound.</div>'; return; }
     list.querySelector(".note")?.remove();
     tabs.forEach((t, i) => {
       let r = rows.get(t.id);
@@ -578,11 +463,3 @@ function setupTwitch(tab, scripts, onTwitch) {
   setInterval(refresh, 1000);
 })();
 
-// ── 🚫 Porn blocker card + image blur ──
-(async () => {
-  const { pornLearned = {} } = await chrome.storage.local.get(["pornLearned"]);
-  const managed = await chrome.storage.managed.get("pornBlock").catch(() => ({}));
-  document.getElementById("pbState").textContent = managed.pornBlock ? "On · managed by system" : "On";
-  const n = Object.keys(pornLearned).length;
-  document.getElementById("pbStats").textContent = "64,000+ harmful sites blocked" + (n ? ` · ${n} found by Thurea` : "");
-})();

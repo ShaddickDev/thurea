@@ -10,13 +10,14 @@ self.addEventListener("unhandledrejection", e => thureaError("promise", e.reason
 chrome.storage.local.set({ bgStarted: Date.now() });
 
 // Userscript loader (scripts manager) lives in its own file.
-importScripts("userscripts-lib.js", "lib/obscenity.min.js", "adult-words.js", "adult-services.js", "userscripts-bg.js", "filterlists.js", "vault.js", "randomgroup.js", "omarchy.js", "vpnguard.js", "extras-bg.js", "mixer-bg.js", "pornblock-bg.js", "lockout-bg.js", "family.js", "accounts-catalog.js", "accounts-bg.js", "self-update.js");
+importScripts("userscripts-lib.js", "lib/obscenity.min.js", "adult-words.js", "adult-services.js", "userscripts-bg.js", "filterlists.js", "vault.js", "randomgroup.js", "omarchy.js", "vpnguard.js", "extras-bg.js", "mixer-bg.js", "pornblock-bg.js", "lockout-bg.js", "family-rules.js", "family.js", "accounts-catalog.js", "accounts-bg.js", "self-update.js");
 
 // No number on the toolbar icon (the blocked count is shown in the popup).
 // (Firefox has no setExtensionActionOptions and shows no count unless asked.)
 chrome.declarativeNetRequest.setExtensionActionOptions?.({ displayActionCountAsBadgeText: false })?.catch(() => {});
 
 const ALLOW_BASE = 10000; // dynamic allow-rule ids start here
+const ALLOW_PRIORITY = 10;
 
 async function syncAllowlist() {
   const { allowlist = [] } = await chrome.storage.local.get("allowlist");
@@ -24,9 +25,12 @@ async function syncAllowlist() {
   await chrome.declarativeNetRequest.updateDynamicRules({
     // Only this function's own rules (10000-99999); filter-list rules live from 100000.
     removeRuleIds: existing.filter(r => r.id >= ALLOW_BASE && r.id < FILTER_RULE_BASE).map(r => r.id),
+    // Priority 10: beats ad and tracker blocking (1–4), never the harmful-site blocker (19–30),
+    // a child's family rules (90), the VPN guard (1000) or the lockout (5000). Pausing Thurea on a
+    // site pauses ad blocking there, not protection.
     addRules: allowlist.map((host, i) => ({
       id: ALLOW_BASE + i,
-      priority: 100,
+      priority: ALLOW_PRIORITY,
       action: { type: "allowAllRequests" },
       condition: { requestDomains: [host], resourceTypes: ["main_frame", "sub_frame"] }
     }))

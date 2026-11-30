@@ -5,8 +5,8 @@
   design/generate.py --offline  rewrite the targets from design/tokens.json (no Bend needed)
   design/generate.py --check    fail if a target or tokens.json is out of date (no Bend needed)
 
-Targets: the Thurea window (crates/thurea-agent/src/control.html), the extension popup
-(extension/popup.html) and Android (android/src/com/thurea/guard/Tokens.java). The CSS goes
+Targets: the Thurea window (crates/thurea-agent/src/control.html), every page of the extension
+(extension/ui/theme.css) and Android (android/src/com/thurea/guard/Tokens.java). The CSS goes
 between /* tokens:begin */ and /* tokens:end */; Tokens.java is written whole.
 """
 import json
@@ -22,7 +22,7 @@ FAMILIES = ["standard", "expressive"]
 ROLES = ["display", "headline", "title", "body", "label", "caption"]
 ROLE_FIELDS = ["size", "line", "weight", "tracking"]
 SHAPES = ["radius", "control", "tile", "button", "row", "pad", "gap"]
-CSS_TARGETS = ["crates/thurea-agent/src/control.html", "extension/popup.html"]
+CSS_TARGETS = ["crates/thurea-agent/src/control.html", "extension/ui/theme.css"]
 JAVA = "android/src/com/thurea/guard/Tokens.java"
 
 

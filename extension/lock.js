@@ -5,7 +5,7 @@ const tick = () => {
   const ms = until - Date.now();
   if (ms <= 0) {
     left.textContent = "0:00";
-    chrome.tabs.getCurrent(tab => tab && chrome.tabs.update(tab.id, { url: "chrome://newtab/" }));
+    thureaPage.newTab();
     return;
   }
   const s = Math.ceil(ms / 1000);

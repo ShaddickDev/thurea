@@ -1,13 +1,18 @@
-// Popup: Thurea panel → 🔑 Accounts (see accounts-catalog.js and accounts-bg.js).
+// Accounts (see accounts-catalog.js and accounts-bg.js). The popup lists them with Sign in;
+// Settings → Accounts also adds, forgets and links to adding a key.
 (() => {
   const $ = id => document.getElementById(id);
   const list = $("acctList"), svc = $("acctService"), url = $("acctUrl"), email = $("acctEmail"), note = $("acctNote");
   if (!list) return;
   const A = globalThis.thureaAccounts;
+  const manage = !!svc;                      // Settings (the popup only signs in)
+  const inPopup = document.body.dataset.page === "popup";
 
-  for (const s of A.SERVICES) svc.add(new Option(s.name, s.id));
-  svc.add(new Option("Another site…", "other"));
-  svc.onchange = () => { url.hidden = svc.value !== "other"; };
+  if (manage) {
+    for (const s of A.SERVICES) svc.add(new Option(s.name, s.id));
+    svc.add(new Option("Another site…", "other"));
+    svc.onchange = () => { url.hidden = svc.value !== "other"; };
+  }
 
   function button(label, primary, onclick) {
     const b = document.createElement("button");
@@ -19,6 +24,7 @@
 
   function draw(accounts) {
     list.replaceChildren();
+    if ($("acctBox")) $("acctBox").hidden = !accounts.length;
     if (!accounts.length) {
       const e = document.createElement("div");
       e.className = "empty"; e.textContent = "No accounts yet.";
@@ -35,8 +41,11 @@
       row.append(who);
       row.append(button("Sign in", true, async () => {
         const r = await chrome.runtime.sendMessage({ type: "accounts:signin", index: i }).catch(() => null);
-        if (r && r.ok) window.close(); else { note.textContent = (r && r.error) || "Couldn't open the sign-in page."; $("acctAddBox").open = true; }
+        if (r && r.ok) { if (inPopup) window.close(); return; }
+        note.textContent = (r && r.error) || "Couldn't open the sign-in page.";
+        if ($("acctAddBox")) $("acctAddBox").open = true;
       }));
+      if (!manage) { list.append(row); return; }
       const s = A.byId(a.service);
       if (s && s.addKey) {
         const k = button("Add key", false, () => chrome.tabs.create({ url: s.addKey }));
@@ -55,7 +64,7 @@
     });
   }
 
-  $("acctAdd").onclick = async () => {
+  if (manage) $("acctAdd").onclick = async () => {
     const account = A.clean({ service: svc.value, email: email.value, url: url.value });
     if (!account) {
       note.textContent = svc.value === "other" && !A.httpsUrl(url.value)

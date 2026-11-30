@@ -1,4 +1,4 @@
-// Classic watch layout (optional, Thurea popup → YouTube → "Classic layout").
+// Classic watch layout (optional, Thurea Settings → YouTube & Twitch → "Classic layout").
 // YouTube's 2026 layout pins comments/description/Ask in a side panel, moves
 // related videos into a grid under the player and disables theatre mode. All
 // of that is driven by experiment flags, so we switch those flags back off

@@ -23,7 +23,7 @@
     "<all_urls>"
   ],
   "background": {
-    "service_worker": "background-65.js"
+    "service_worker": "background-66.js"
   },
   "declarative_net_request": {
     "rule_resources": [
@@ -398,14 +398,14 @@
         "vpn-blocked.html",
         "porn-block.html",
         "search-check.html",
-        "lock.html"
+        "lock.html",
+        "family-block.html"
       ],
       "matches": [
         "<all_urls>"
       ]
     }
   ],
-  "options_page": "scripts.html",
   "commands": {
     "copy-url": {
       "suggested_key": {
@@ -436,5 +436,9 @@
     "32": "icons/icon32.png",
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
+  },
+  "options_ui": {
+    "page": "settings.html",
+    "open_in_tab": true
   }
 }
