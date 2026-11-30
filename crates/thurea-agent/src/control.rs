@@ -307,6 +307,7 @@ fn handle(c: TcpStream, port: u16, token: &str, changes: &Mutex<()>, phones: &cr
         ("GET", "/api/state") => {
             let mut v = family::json();
             v["now"] = json!(thurea_core::now());
+            v["buddy"] = crate::buddies::state_json();
             respond(c, "200 OK", "application/json", v.to_string().as_bytes())
         }
         // The home screen: protection, the verse of the day, the app's own settings.
@@ -588,8 +589,39 @@ fn act(v: &Value) -> Result<String, String> {
             let minutes = v["minutes"].as_u64().unwrap_or(0).to_string();
             elevated(&["family", "code", child, &minutes])
         }
+        // Buddies (opt-in). Changing who your buddies are is a policy change: a parent signs it,
+        // or, without a family, it asks for admin once. Showing an invite needs admin (the key).
+        "buddy-add" => {
+            let name = name_ok(s(v, "name"))?.to_string();
+            let me = name_ok(s(v, "me"))?.to_string();
+            let out = if family_signs() { crate::buddies::add(&name, Some(&me), true)? } else { elevated(&["buddy", "add", &name, "--me", &me, "--json"])? };
+            let j: Value = serde_json::from_str(out.trim()).map_err(|_| out.clone())?;
+            match j["added"].as_str() {
+                Some(id) if j["needs_admin"] == true => elevated(&["buddy", "invite", id, "--json"]),
+                _ => Ok(out),
+            }
+        }
+        "buddy-invite" => {
+            let id = id_ok(s(v, "id"))?;
+            if crate::platform::is_admin() { crate::buddies::show_invite(id, true) } else { elevated(&["buddy", "invite", id, "--json"]) }
+        }
+        "buddy-remove" => {
+            let id = id_ok(s(v, "id"))?;
+            if family_signs() { crate::buddies::remove(id) } else { elevated(&["buddy", "remove", id]) }
+        }
+        "buddy-accept" => crate::buddies::accept(s(v, "code")),
+        "buddy-leave" => crate::buddies::leave(id_ok(s(v, "id"))?),
         _ => Err("unknown action".into()),
     }
+}
+
+/// A family's changes are signed by this parent (no admin); without a family they need admin.
+fn family_signs() -> bool {
+    !family::current_policy().family.parents.is_empty()
+}
+
+fn id_ok(id: &str) -> Result<&str, String> {
+    if id.len() == 16 && id.bytes().all(|b| b.is_ascii_hexdigit()) { Ok(id) } else { Err("unknown buddy".into()) }
 }
 
 /// Runs `thurea ARGS…` as admin, once, asking for it the platform's way (UAC on Windows,

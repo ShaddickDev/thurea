@@ -31,6 +31,12 @@ async function lockStrike() {
   const strikes = (s.lockStrikeDay === day ? s.lockStrikes : 0) + 1;
   await chrome.storage.local.set({ lockStrikes: strikes, lockStrikeDay: day, lockUntil: now + strikes * LOCK_STEP });
   await lockApply();
+  // A buddy (opt-in, chosen in Thurea) hears that the browser locked and for how long: never the
+  // search. Thurea's helper drops it for the service, which sends nothing without a buddy.
+  try {
+    chrome.runtime.sendNativeMessage("com.thurea.family", { type: "lockout", minutes: strikes * LOCK_STEP / 60000 },
+      () => void chrome.runtime.lastError);
+  } catch {}
 }
 
 chrome.alarms.onAlarm.addListener(a => { if (a.name === "thurea-lock") lockApply().catch(e => thureaError("lockout", e)); });

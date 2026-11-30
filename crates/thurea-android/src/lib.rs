@@ -22,6 +22,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
+pub mod buddy;
 pub mod chrome;
 pub mod morphe;
 pub mod releases;
@@ -77,7 +78,30 @@ pub fn init(dir: PathBuf) -> String {
     if s.household.is_empty() {
         s.household = "Not joined to a household".into();
     }
-    s.policy.to_json()
+    let out = s.policy.to_json();
+    drop(s);
+    buddy_start();
+    out
+}
+
+/// Starts (or updates) the buddy side with this phone's household key and policy.
+fn buddy_start() {
+    let (dir, policy) = {
+        let s = lock();
+        (s.dir.clone(), s.policy.clone())
+    };
+    let f = mesh_file(&dir);
+    let name = f.as_ref().map(|f| f.name.clone()).unwrap_or_else(|| "Phone".into());
+    let me = f.as_ref().map(|f| f.id.clone()).unwrap_or_default();
+    let key = f.and_then(|f| crypto::parse_key(&f.key));
+    buddy::start(&dir, &name, &me, key, &policy, |e| lock().events.push(e));
+}
+
+/// Tells buddies what a new policy loosened, and follows it.
+fn buddy_policy(old: &Policy, new: &Policy, dir: &std::path::Path) {
+    let f = mesh_file(dir);
+    let me = f.as_ref().map(|f| f.id.clone()).unwrap_or_default();
+    buddy::policy_changed(old, new, &me, f.and_then(|f| crypto::parse_key(&f.key)));
 }
 
 pub fn policy_json() -> String {
@@ -129,7 +153,9 @@ pub fn set_status(lines: &str) -> String {
         r.push(Check::new(&id, state, text));
     }
     let overall = r.overall();
+    let first = r.problems().map(|c| c.detail.clone()).next();
     lock().report = r;
+    buddy::report(overall, first);
     serde_json::to_string(&overall).unwrap()
 }
 
@@ -182,6 +208,7 @@ pub fn mesh_add_peers(list: &str) -> bool {
     }
     let ok = std::fs::write(dir.join("mesh.json"), serde_json::to_string_pretty(&f).unwrap()).is_ok();
     restart_mesh();
+    buddy_start(); // the household key: this phone's buddies can hear from it now
     ok
 }
 
@@ -197,6 +224,7 @@ pub fn mesh_join(key: &str, name: &str) -> bool {
     };
     let ok = std::fs::write(dir.join("mesh.json"), serde_json::to_string_pretty(&f).unwrap()).is_ok();
     restart_mesh();
+    buddy_start(); // the household key: this phone's buddies can hear from it now
     ok
 }
 
@@ -221,8 +249,11 @@ impl Host for AndroidHost {
             return;
         }
         let _ = p.save(&s.dir.join("policy.json"));
-        s.policy = p;
+        let old = std::mem::replace(&mut s.policy, p);
         s.events.push(json!({ "policy_updated": true }));
+        let (dir, new) = (s.dir.clone(), s.policy.clone());
+        drop(s);
+        buddy_policy(&old, &new, &dir);
     }
     fn on_event(&mut self, e: &Event) {
         if let Event::Usage { report } = e {
@@ -617,10 +648,84 @@ fn parent_change(edit: impl FnOnce(&mut Policy)) -> String {
     if let Err(e) = p.save(&s.dir.join("policy.json")) {
         return format!("! Couldn't save: {e}");
     }
-    s.policy = p;
+    let old = std::mem::replace(&mut s.policy, p);
     s.announce = true;
     s.events.push(json!({ "policy_updated": true }));
+    let (dir, new) = (s.dir.clone(), s.policy.clone());
+    drop(s);
+    buddy_policy(&old, &new, &dir);
     "✓ Done — your family's devices follow within seconds".into()
+}
+
+/// A change this phone's owner may make: a parent signs it once there's a family; a phone
+/// with no family is its adult's own (Thurea is the device owner: opening it is the admin step).
+fn owner_change(edit: impl FnOnce(&mut Policy)) -> String {
+    if !lock().policy.family.parents.is_empty() {
+        return parent_change(edit);
+    }
+    let mut s = lock();
+    let mut p = s.policy.clone();
+    edit(&mut p);
+    p.version = (p.version + 1).max(thurea_core::now());
+    if let Err(e) = p.validate() {
+        return format!("! {e}");
+    }
+    if let Err(e) = p.save(&s.dir.join("policy.json")) {
+        return format!("! Couldn't save: {e}");
+    }
+    let old = std::mem::replace(&mut s.policy, p);
+    s.announce = true;
+    s.events.push(json!({ "policy_updated": true }));
+    let (dir, new) = (s.dir.clone(), s.policy.clone());
+    drop(s);
+    buddy_policy(&old, &new, &dir);
+    "✓ Done".into()
+}
+
+// ── Buddies (opt-in) ──
+
+pub fn buddy_view() -> String {
+    let p = lock().policy.clone();
+    buddy::view(&p)
+}
+
+/// Adds a buddy; returns the invite (JSON) or "! why".
+pub fn buddy_add(name: &str, me: &str) -> String {
+    let (dir, policy) = {
+        let s = lock();
+        (s.dir.clone(), s.policy.clone())
+    };
+    let Some(key) = mesh_file(&dir).and_then(|f| crypto::parse_key(&f.key)) else {
+        return "! Set up this phone's household first (Thurea on a computer → Phones)".into();
+    };
+    let b = match buddy::new_buddy(&policy, name, me) {
+        Ok(b) => b,
+        Err(e) => return format!("! {e}"),
+    };
+    let bb = b.clone();
+    let r = owner_change(move |p| p.buddies.push(bb));
+    if r.starts_with('!') {
+        return r;
+    }
+    let p = lock().policy.clone();
+    buddy::invite_json(&b, &p, &key)
+}
+
+pub fn buddy_invite(id: &str) -> String {
+    let (dir, p) = {
+        let s = lock();
+        (s.dir.clone(), s.policy.clone())
+    };
+    let Some(key) = mesh_file(&dir).and_then(|f| crypto::parse_key(&f.key)) else { return "! No household".into() };
+    match p.buddies.iter().find(|b| b.id == id) {
+        Some(b) => buddy::invite_json(b, &p, &key),
+        None => "! Not found".into(),
+    }
+}
+
+pub fn buddy_remove(id: &str) -> String {
+    let id = id.to_string();
+    owner_change(move |p| p.buddies.retain(|b| b.id != id))
 }
 
 /// Starts a family with this phone as a parent's (needs the household mesh).
@@ -909,6 +1014,57 @@ pub fn verse_today(utc_offset_secs: i64) -> String {
     let v = thurea_core::verses::today(utc_offset_secs);
     let (translation, notice) = thurea_core::verses::translation();
     json!({"ref": v.reference, "text": v.text, "translation": translation, "notice": notice}).to_string()
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_thurea_guard_Native_buddyView<'l>(mut env: JNIEnv<'l>, _: JClass<'l>) -> jstring {
+    out(&mut env, buddy_view())
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_thurea_guard_Native_buddyAdd<'l>(mut env: JNIEnv<'l>, _: JClass<'l>, name: JString<'l>, me: JString<'l>) -> jstring {
+    let (n, m) = (jstr(&mut env, &name), jstr(&mut env, &me));
+    out(&mut env, buddy_add(&n, &m))
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_thurea_guard_Native_buddyInvite<'l>(mut env: JNIEnv<'l>, _: JClass<'l>, id: JString<'l>) -> jstring {
+    let id = jstr(&mut env, &id);
+    out(&mut env, buddy_invite(&id))
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_thurea_guard_Native_buddyRemove<'l>(mut env: JNIEnv<'l>, _: JClass<'l>, id: JString<'l>) -> jstring {
+    let id = jstr(&mut env, &id);
+    out(&mut env, buddy_remove(&id))
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_thurea_guard_Native_buddyAccept<'l>(mut env: JNIEnv<'l>, _: JClass<'l>, code: JString<'l>) -> jstring {
+    let c = jstr(&mut env, &code);
+    out(&mut env, buddy::accept(&c))
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_thurea_guard_Native_buddyLeave<'l>(mut env: JNIEnv<'l>, _: JClass<'l>, id: JString<'l>) -> jstring {
+    let id = jstr(&mut env, &id);
+    out(&mut env, buddy::leave(&id))
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_thurea_guard_Native_buddyMailboxOut<'l>(mut env: JNIEnv<'l>, _: JClass<'l>) -> jstring {
+    out(&mut env, buddy::mailbox_out())
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_thurea_guard_Native_buddyMailboxes<'l>(mut env: JNIEnv<'l>, _: JClass<'l>) -> jstring {
+    out(&mut env, buddy::mailboxes())
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_thurea_guard_Native_buddyMailboxIn<'l>(mut env: JNIEnv<'l>, _: JClass<'l>, topic: JString<'l>, text: JString<'l>) -> jstring {
+    let (t, x) = (jstr(&mut env, &topic), jstr(&mut env, &text));
+    out(&mut env, buddy::mailbox_in(&t, &x))
 }
 
 #[no_mangle]

@@ -42,15 +42,15 @@ chrome.storage.onChanged.addListener((c, area) => {
 });
 
 // ── Adult services ──
-// familyAdult (family.js): Thurea's helper says this profile is an adult's account. Then one allow
+// familyAdult (family.js) and the VPN guard's vpnState (vpnguard.js) both allow. Then one allow
 // rule, above the porn lists (20) and below the lockout (5000), lets the adult-service sites
 // through; sites you marked adult yourself, or keep in your links, stay blocked. Anything else: no rule, blocked as before.
 const PB_SERVICES_ALLOW = 9971;
 let pbServices = false;
 const pbServiceOk = host => pbServices && thureaServices.isService(host);
 async function syncServices() {
-  const { familyAdult = false, adultSites = {} } = await chrome.storage.local.get(["familyAdult", "adultSites"]);
-  pbServices = familyAdult === true;
+  const { familyAdult = false, vpnState = {}, adultSites = {} } = await chrome.storage.local.get(["familyAdult", "vpnState", "adultSites"]);
+  pbServices = familyAdult === true && vpnAllowed === true && !!vpnState && vpnState.allowed === true;
   const mine = typeof vaultHosts === "function" ? await vaultHosts().catch(() => []) : [];
   const marked = [...new Set([...Object.keys(adultSites).filter(h => adultSites[h] === true), ...mine]
     .map(h => h.replace(/^www\./, "").toLowerCase()))].filter(h => /^[a-z0-9.-]+\.[a-z]{2,}$/.test(h));
@@ -62,7 +62,7 @@ async function syncServices() {
   });
 }
 chrome.storage.onChanged.addListener((c, area) => {
-  if (area === "local" && (c.familyAdult || c.adultSites || c.randomVault)) syncServices().catch(e => thureaError("adult services", e));
+  if (area === "local" && (c.familyAdult || c.vpnState || c.adultSites || c.randomVault)) syncServices().catch(e => thureaError("adult services", e));
 });
 syncServices().catch(e => thureaError("adult services", e));
 

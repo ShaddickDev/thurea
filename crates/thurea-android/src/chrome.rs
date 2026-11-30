@@ -34,10 +34,8 @@ pub fn restrictions(policy: &Policy, plan: &Value, doh_reachable: bool) -> Value
     let child = is_child(plan);
     let mut blocklist = policy.blocklist.clone();
     blocklist.extend(plan["blocked_sites"].as_array().into_iter().flatten().filter_map(Value::as_str).map(String::from));
-    // Escort, massage and hook-up advert sites: open on an adult's phone, blocked on a child's.
-    if child {
-        blocklist.extend(thurea_core::policy::adult_services());
-    }
+    // Escort, massage and hook-up advert sites: always blocked, on every phone.
+    blocklist.extend(thurea_core::policy::adult_services());
     json!({
         "DnsOverHttpsMode": if doh_reachable { "secure" } else { "automatic" },
         "DnsOverHttpsTemplates": doh_template(&dns_host(policy, plan)),
@@ -66,8 +64,9 @@ mod tests {
         assert_eq!(r["ForceYouTubeRestrict"], 1);
         assert_eq!(r["ForceGoogleSafeSearch"], true);
         assert_eq!(r["IncognitoModeAvailability"], 1);
-        assert_eq!(r["URLBlocklist"].as_array().unwrap().len(), p.blocklist.len());
-        assert!(!r["URLBlocklist"].as_array().unwrap().iter().any(|d| d == "vivastreet.co.uk"), "adults may open adult-service sites");
+        let services = thurea_core::policy::adult_services();
+        assert_eq!(r["URLBlocklist"].as_array().unwrap().len(), p.blocklist.len() + services.len());
+        assert!(r["URLBlocklist"].as_array().unwrap().iter().any(|d| d == "vivastreet.co.uk"), "adult-service sites are always blocked");
         assert_eq!(restrictions(&p, &json!({}), true)["DnsOverHttpsMode"], "secure");
     }
 

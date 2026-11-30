@@ -23,12 +23,14 @@ import org.json.JSONObject;
 public class MeshService extends Service {
     private final Handler h = new Handler(Looper.getMainLooper());
     private int nextId = 100;
+    private int polls;
     private android.net.wifi.WifiManager.MulticastLock lock;
 
     static void start(Context c) {
         try {
             Native.policy(c);
-            if (!new JSONObject(Native.household()).optBoolean("joined")) return;
+            // In a household, or someone's buddy (that needs no household of its own).
+            if (!new JSONObject(Native.household()).optBoolean("joined") && !Buddy.active()) return;
             c.startForegroundService(new Intent(c, MeshService.class));
         } catch (Exception ignored) {}
     }
@@ -77,6 +79,7 @@ public class MeshService extends Service {
                 }
                 String text = e.optString("text");
                 if (text.isEmpty()) continue;
+                if (e.optBoolean("buddy")) { Buddy.show(this, new JSONArray().put(e)); continue; }
                 if (e.optBoolean("request")) {       // a child asks: tap opens the Family page
                     PendingIntent fam = PendingIntent.getActivity(this, 51, new Intent(this, PageActivity.class).putExtra("page", PageActivity.FAMILY)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
@@ -91,6 +94,9 @@ public class MeshService extends Service {
             String line = new JSONObject(Native.household()).optString("line");
             if (!line.isEmpty()) nm.notify(50, ongoing(line));
         } catch (Exception ignored) {}
+        // Buddy alerts through the free mailbox: about once a minute (the Rust core keeps the
+        // number of messages small; ntfy.sh allows 250 a day).
+        if (++polls % 12 == 1) Buddy.round(getApplicationContext());
         h.postDelayed(this::poll, 5000);
     }
 

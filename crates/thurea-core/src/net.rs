@@ -116,7 +116,7 @@ pub fn heartbeat(cfg: &NodeConfig, report: &Report, policy: &Policy) -> Body {
     })
 }
 
-fn resolve(peers: &[String], port: u16) -> Vec<SocketAddr> {
+pub(crate) fn resolve(peers: &[String], port: u16) -> Vec<SocketAddr> {
     peers
         .iter()
         .flat_map(|p| {

@@ -15,16 +15,25 @@ Each release's section below is used as its GitHub release notes (`release/publi
   straight away, instead of waiting for Chromium's check every few hours.
 - Omarea updates with Thurea as before, now every 15 minutes, and `omarea update` checks at once.
 
-### Adult accounts: escort, massage and hook-up advert sites open
-- On an adult's account, sites where individuals advertise escort, massage and paid hook-up
-  services (Vivastreet, AdultWork, Massage Republic, Tryst, Slixa, Eros: `policy/adult-services.txt`)
-  are no longer blocked. Thurea matches them by name only and never visits them.
-- Searches for them ("escorts in Leeds", "vivastreet massage", "hookup tonight") search normally
-  and don't start the browser lockout. A search with porn in it ("escort porn") is still blocked
-  and still locks the browser.
-- Children's accounts and children's phones keep blocking them, as with VPNs. A browser that
-  can't ask Thurea whose account it is keeps blocking them too, and so does a site you marked
-  adult yourself.
+### Buddy: someone you trust, never surveillance (opt-in)
+- An adult can choose a buddy: a friend, a spouse, a pastor. Thurea never adds one by itself.
+  Thurea window → **Buddy** → *Add a buddy* (or Thurea → Buddy on Android, or
+  `thurea buddy add NAME`) makes an invite to send them, as a code or a QR code.
+- The buddy hears only *that* something happened: the browser locked after a porn search (and
+  for how long), protection stopped on one of the adult's devices for 5 minutes (and when it came
+  back), a rule was loosened (a buddy removed, a site unblocked, SafeSearch off), or the
+  adult's devices went quiet for a day. Never a site, a search, a page title, a screenshot or an
+  app list. The adult sees everything their buddy was told, on the same page.
+- Removing a buddy tells them, so it's never a surprise. With a family, only a parent can add or
+  remove one; without a family it asks for admin, like any other rule.
+- Anyone can be a buddy: paste the invite under Buddy → *I'm someone's buddy* on any Thurea
+  (computer or phone). It needs no household of its own.
+- Free forever, nothing to host: alerts are end-to-end encrypted (XChaCha20-Poly1305, a key per
+  buddy) and travel through ntfy.sh, a free, open-source public message service, under a random
+  topic it can't link to anyone. It only ever holds scrambled data, for a few hours. A household
+  with its own relay uses that instead. Each device resends until the buddy's device confirms,
+  so a buddy whose phone was off still hears everything.
+- New `thurea buddy` commands: `add`, `invite`, `remove`, `accept`, `leave`.
 
 ### Every app has what the others have
 - Settings → Updates in the Thurea window (Windows and Linux) and in Omarea's bar panel, as on

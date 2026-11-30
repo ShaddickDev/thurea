@@ -379,7 +379,7 @@ async function act(body, btn) {
   } catch (e) { v = { ok: false, msg: "Couldn't reach Thurea on this computer. Open Thurea again." }; }
   busy--;
   els.forEach(b => { b.disabled = false; b.classList.remove("busy"); });
-  if (!["code", "household-code"].includes(body.action) || !v.ok) toast(friendly(v), !v.ok);
+  if (!["code", "household-code", "buddy-add", "buddy-invite"].includes(body.action) || !v.ok) toast(friendly(v), !v.ok);
   await load(true);
   return v;
 }
@@ -460,7 +460,7 @@ function render() {
   if (["devices"].includes(r) && setup) r = "overview";
   if (["phone", "newphone"].includes(r) && !hm.phones) r = "home";
   const badge = n && s.parent ? h("span.badge", { "aria-label": `${n} waiting` }, n) : null;
-  const tabs = [["home", "Home"], ["overview", "Family", badge], ...kids.map(k => ["child/" + k, k]),
+  const tabs = [["home", "Home"], ["overview", "Family", badge], ...kids.map(k => ["child/" + k, k]), ["buddy", "Buddy"],
     ...(setup ? [] : [["devices", "Devices"]]), ...(hm.phones ? [["phone", "Phones"]] : []), ["downloads", "Downloads"], ["settings", "Settings"]];
   const here = r === "newphone" ? "phone" : r.startsWith("preview/") ? "settings" : r;
   nav.replaceChildren(...tabs.map(([id, label, extra]) => h("a", { href: "#/" + id, "aria-current": here === id ? "page" : null }, label, extra)));
@@ -471,6 +471,7 @@ function render() {
   if (r === "downloads") { app.replaceChildren(head("Downloads", "Save a video or its sound, from YouTube and most sites."), ...downloadsPage()); return; }
   if (r === "phone" || r === "newphone") { app.replaceChildren(head("Set up a phone", "Put Thurea on an Android phone with one QR scan."), ...phonePage(r === "newphone" ? "reset" : "keep")); return; }
   if (r === "settings") { app.replaceChildren(head("Settings"), ...settingsPage(s, hm, setup)); return; }
+  if (r === "buddy") { app.replaceChildren(head("Buddy", "Someone you trust hears when something happens. Never what you looked at."), ...buddyPage(s)); return; }
   if (r.startsWith("preview/")) { app.replaceChildren(head("Preview", "What the Family page shows a computer that isn't set up yet. Nothing here is saved."), ...previewPage(r.slice(8))); return; }
   if (setup) { app.replaceChildren(setupPage(s, hm)); return; }
   const famSub = () => { const k = Object.keys(s.children || {}).length; return `${k} ${k === 1 ? "child" : "children"} · parents: ${(s.parents || []).join(", ")}`; };
@@ -515,9 +516,86 @@ function homePage(s, hm) {
   const link = (to, ic, title, sub, tone) => { const a = h("a.row", { href: "#/" + to }, ico(ic, tone), h("div.main", h("div.title", title), h("div.sub", sub)), h("div.actions", icon("arrow"))); return a; };
   const list = h("div.card.list", link("overview", "users", fam[0], fam[1], n && s.parent ? "warn" : "accent"));
   if (hm.phones) list.append(link("phone", "phone", "Set up a phone", "Put Thurea on an Android phone with one QR scan, new or already in use."));
+  const bd = s.buddy || {}, nb = (bd.buddies || []).length, nw = (bd.watches || []).length;
+  list.append(link("buddy", "hand", nb ? `Your buddy: ${bd.buddies.map(b => b.name).join(", ")}` : "Add a buddy",
+    nb ? "They hear when something happens, never what you looked at." : nw ? `You look out for ${bd.watches.map(w => w.person).join(", ")}.` : "Optional: someone you trust hears when your browser locks or protection stops. Never what you looked at."));
   list.append(link("downloads", "download", "Video downloads", "Save a video or its sound, from YouTube and most sites."));
   out.push(h("h2", "Everything in Thurea"), list);
   return out;
+}
+
+// ── Buddy: an adult's opt-in accountability partner. Alerts that something happened, never what ──
+const agoText = (t, now) => { const m = Math.round(((now || Date.now() / 1000) - t) / 60); return t ? (m < 2 ? "just now" : m < 90 ? `${m} min ago` : m < 2880 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`) : ""; };
+async function showInvite(v) {
+  let j = null; try { j = JSON.parse(v.msg); } catch { }
+  if (!j || !j.code) { toast(friendly(v), !v.ok); return; }
+  const qr = h("div", { style: "width:220px;margin:14px auto 0" }); qr.innerHTML = qrStyled(j.qr, false); // our own drawing
+  const code = h("div.code.small", { style: "user-select:all;overflow-wrap:anywhere;font-size:12px;letter-spacing:0;margin-top:12px" }, j.code);
+  const copy = async () => { try { await navigator.clipboard.writeText(j.code); toast("Copied. Paste it in a message to " + j.buddy); } catch { toast("Select the code and copy it", true); } return false; };
+  await dialog(`Invite for ${j.buddy}`, `Send this to ${j.buddy}, or let them scan it. In their Thurea: Buddy → I'm someone's buddy → paste it. On a phone: Thurea → Buddy.`,
+    h("div", qr, code), [["Copy the invite", "", copy], ["Done", "primary", true]]);
+}
+function buddyPage(s) {
+  const b = s.buddy || {}, buddies = b.buddies || [], watches = b.watches || [], now = s.now;
+  const out = [];
+  const hearList = h("div.card.list",
+    row("lock", "Your browser locks", "After a search Thurea blocks, and for how long", null, { tone: "accent" }),
+    row("shield", "Protection stops on one of your devices", "For more than 5 minutes, and when it comes back", null, { tone: "accent" }),
+    row("key", "You loosen a rule", "Removing a buddy, unblocking a site, switching SafeSearch off", null, { tone: "accent" }),
+    row("clock", "Your devices go quiet for a day", "Thurea off or removed, or simply switched off: they're asked to check in", null, { tone: "accent" }),
+    row("check", "Never what you looked at", "No sites, searches, page titles, screenshots or app lists ever leave your device. You see everything they're told.", null, { tone: "good" }));
+  if (!buddies.length) {
+    out.push(h("div.card.pad", h("div", { style: "font-weight:600;font-size:17px" }, "It's your choice"),
+      h("p.muted", { style: "margin:6px 0 14px" }, "Thurea never adds a buddy by itself. Pick someone you trust (a friend, your spouse, a pastor) and they'll hear only that something happened, so you can talk."),
+      btn("Add a buddy", { cls: "primary", icon: "plus" }, () => addBuddy(b))));
+    out.push(h("h2", "What a buddy hears"), hearList);
+  } else {
+    out.push(h("h2", buddies.length === 1 ? "Your buddy" : "Your buddies"));
+    const list = h("div.card.list");
+    for (const x of buddies) {
+      const live = x.last_heard ? (now - x.last_heard < 4 * 3600 ? h("span.chip.good", "Connected") : h("span.chip", `Last heard ${agoText(x.last_heard, now)}`)) : h("span.chip.warn", "Hasn't accepted the invite yet");
+      list.append(row("user", x.name, h("span", live, x.waiting ? h("span.muted", ` · ${x.waiting} waiting to reach them`) : null),
+        [btn("Invite", b2 => act({ action: "buddy-invite", id: x.id }, b2).then(showInvite)),
+         btn("Remove", { cls: "danger" }, async b2 => { if (await confirmDo(`Remove ${x.name}?`, `${x.name} is told you removed them, so it's never a surprise. Your other buddies hear about it too.`, "Remove", "danger")) act({ action: "buddy-remove", id: x.id }, b2); })]));
+      const told = (x.told || []);
+      list.append(h("div.row.indent", h("div.main", h("div.sub", { style: "font-weight:600;margin-bottom:4px" }, `What ${x.name} has been told`),
+        told.length ? h("div", told.slice(0, 8).map(t => h("div.sub", `${t.line} · ${agoText(t.at, now)}`))) : h("div.sub", "Nothing yet."))));
+    }
+    if (buddies.length < 8) list.append(row("plus", "Add another buddy", null, btn("Add", () => addBuddy(b))));
+    out.push(list, h("h2", "What they hear"), hearList);
+  }
+
+  out.push(h("h2", "I'm someone's buddy"));
+  if (watches.length) {
+    const wl = h("div.card.list");
+    for (const w of watches) {
+      const devices = Object.keys(w.devices || {});
+      const st = w.ended ? h("span.chip", "They ended it") : w.last_heard ? h("span.chip.good", `Heard ${agoText(w.last_heard, now)}`) : h("span.chip.warn", "Waiting for their devices");
+      wl.append(row("hand", w.person, h("span", st, devices.length ? h("span.muted", ` · ${devices.join(", ")}`) : null),
+        btn("Stop", async b2 => { if (await confirmDo(`Stop being ${w.person}'s buddy?`, `You won't hear from ${w.person}'s devices any more. Tell them, so they can choose someone else.`, "Stop")) act({ action: "buddy-leave", id: w.id }, b2); })));
+      const notes = w.notes || [];
+      wl.append(h("div.row.indent", h("div.main", notes.length ? h("div", notes.slice(0, 12).map(n => h("div.sub", `${n.line} · ${agoText(n.at, now)}`)))
+        : h("div.sub", "Nothing has happened. That's good news."))));
+    }
+    out.push(wl);
+  }
+  const code = h("input", { type: "text", placeholder: "THUREA-BUDDY-…", "aria-label": "Invite code" });
+  out.push(h("div.card.pad", { style: watches.length ? "margin-top:12px" : "" }, h("div", { style: "font-weight:600" }, watches.length ? "Add someone else" : "Someone asked you to be their buddy?"),
+    h("p.muted", { style: "margin:6px 0 0" }, "Paste the invite they sent you. You'll hear when something happens on their devices, never what they looked at."),
+    h("div.field", code, btn("Accept", { cls: "primary" }, async b2 => { const v = await act({ action: "buddy-accept", code: code.value.trim() }, b2); if (v.ok) code.value = ""; }))));
+
+  out.push(h("p.muted", { style: "margin:18px 6px 0;font-size:12px" },
+    (b.via || "").startsWith("http") ? `Alerts travel encrypted through ${b.via.replace(/^https?:\/\//, "")}, a free public message service that only ever sees scrambled data and keeps it a few hours. Nothing to pay, nothing to host.`
+      : `Alerts travel encrypted through your own relay (${b.via}).`));
+  return out;
+}
+async function addBuddy(b) {
+  const name = await askText("Who will be your buddy?", "Their first name is enough. Next you'll get an invite to send them.", "Sam", "", "Next");
+  if (!name) return;
+  const me = await askText("What should they call you?", "Shown on their devices, like “Luke's browser locked”.", "Your name", b.me || "", "Make the invite");
+  if (!me) return;
+  const v = await act({ action: "buddy-add", name, me });
+  if (v.ok) showInvite(v);
 }
 
 // POST to one of the app's own endpoints; shows the answer.

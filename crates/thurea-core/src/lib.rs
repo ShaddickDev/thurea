@@ -13,10 +13,14 @@
 //! * [`relay`]   — the self-hosted relay: devices reach each other from anywhere (ciphertext only).
 //! * [`screen`]  — screen time: limits, bedtime, pause, lock, offline codes.
 //! * [`qr`]      — QR codes for one-scan phone setup.
+//! * [`buddy`]   — an adult's opt-in buddy: alerts that something happened, never what.
+//! * [`buddynet`] — carries buddy alerts over the relay (one small UDP socket).
 //! * [`bend`]    — bulk audits on the Bend/HVM parallel runtime, with an exact Rust re-check.
 //! * [`verses`]  — verse of the day (NIV), the same on every device.
 
 pub mod bend;
+pub mod buddy;
+pub mod buddynet;
 pub mod crypto;
 pub mod desktop;
 pub mod family;

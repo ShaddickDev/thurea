@@ -60,6 +60,8 @@ struct Desktop {
     accounts_at: Option<Instant>,
     usage_out: Vec<thurea_core::screen::UsageReport>,
     account_problems: Vec<String>,
+    /// The buddy side (opt-in): alerts to the adults' buddies, and people this computer looks out for.
+    buddies: Option<crate::buddies::Buddies>,
 }
 
 impl Desktop {
@@ -83,6 +85,18 @@ impl Desktop {
                         changed = true;
                     } else {
                         eprintln!("thurea: ignored {name}: not newer, or not signed by a parent");
+                    }
+                }
+            } else if name.ends_with(".lockout.json") || name.ends_with(".watch.json") || name.ends_with(".unwatch.json") {
+                let v: serde_json::Value = serde_json::from_str(&text).unwrap_or_default();
+                if let Some(b) = &self.buddies {
+                    if name.ends_with(".lockout.json") {
+                        let minutes = v["minutes"].as_u64().unwrap_or(5) as u32;
+                        b.lockout(&self.cfg, &self.policy, v["user"].as_str().unwrap_or(""), minutes);
+                    } else if name.ends_with(".unwatch.json") {
+                        b.unwatch(v["id"].as_str().unwrap_or(""));
+                    } else if let Err(e) = b.watch(v["code"].as_str().unwrap_or("")) {
+                        eprintln!("thurea: buddy invite: {e}");
                     }
                 }
             } else if name.ends_with(".ask.json") {
@@ -117,7 +131,10 @@ impl Desktop {
         let m = std::fs::metadata(config::policy_path()).and_then(|m| m.modified()).ok();
         if m != self.policy_mtime {
             self.policy_mtime = m;
-            self.policy = config::load_policy();
+            let old = std::mem::replace(&mut self.policy, config::load_policy());
+            if let Some(b) = &self.buddies {
+                b.policy_changed(&self.cfg, &old, &self.policy);
+            }
             self.applied_at = None;
         }
     }
@@ -157,6 +174,9 @@ impl Host for Desktop {
                 self.report.push(thurea_core::Check::degraded(&format!("child-account{i}"), p));
             }
             self.applied_at = Some(Instant::now());
+            if let Some(b) = &mut self.buddies {
+                b.report(&self.report);
+            }
             let now = self.report.overall();
             if now != State::Ok && before == State::Ok {
                 let what: Vec<String> = self.report.problems().map(|c| c.detail.clone()).collect();
@@ -179,6 +199,9 @@ impl Host for Desktop {
             eprintln!("thurea: can't save the new policy: {e}");
         }
         self.policy_mtime = std::fs::metadata(config::policy_path()).and_then(|m| m.modified()).ok();
+        if let Some(b) = &self.buddies {
+            b.policy_changed(&self.cfg, &self.policy, &p);
+        }
         self.policy = p;
         self.applied_at = None; // enforce right away
     }
@@ -293,8 +316,10 @@ pub fn run(mesh_only: bool) -> Result<(), String> {
         accounts_at: None,
         usage_out: Vec::new(),
         account_problems: Vec::new(),
+        buddies: None,
     };
     host.reload_policy_if_changed();
+    host.buddies = Some(crate::buddies::Buddies::start(&host.cfg, &host.policy));
     eprintln!("thurea: running as {} (policy v{}), mesh on UDP {}", host.cfg.name, host.policy.version, node.port);
     let stop = AtomicBool::new(false);
     // Keep trying if the port is briefly taken (e.g. an old copy still shutting down).
