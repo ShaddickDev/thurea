@@ -23,7 +23,7 @@
     "<all_urls>"
   ],
   "background": {
-    "service_worker": "background-64.js"
+    "service_worker": "background-65.js"
   },
   "declarative_net_request": {
     "rule_resources": [
@@ -177,6 +177,7 @@
         "<all_urls>"
       ],
       "js": [
+        "adult-services.js",
         "content.js"
       ],
       "run_at": "document_start",
