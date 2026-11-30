@@ -40,6 +40,27 @@ pub struct Heartbeat {
     /// A computer's user accounts, so parents can mark a child's.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub accounts: Vec<String>,
+    /// The Thurea version this device runs ("1.1.5"). A device that sees a newer one checks for
+    /// an update at once, so a release spreads through the household as soon as one device has
+    /// it. Empty from devices older than 1.1.5.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub app_version: String,
+}
+
+/// Is version `a` newer than `b`? Plain dotted numbers ("1.1.5"); an empty `b` is older than
+/// any version, and an `a` that isn't a plain version is never newer.
+pub fn version_newer(a: &str, b: &str) -> bool {
+    let parse = |s: &str| -> Option<Vec<u64>> { s.trim().split('.').map(|x| x.parse().ok()).collect() };
+    let b = if b.trim().is_empty() { "0" } else { b };
+    match (parse(a), parse(b)) {
+        (Some(mut x), Some(mut y)) => {
+            let n = x.len().max(y.len());
+            x.resize(n, 0);
+            y.resize(n, 0);
+            x > y
+        }
+        _ => false,
+    }
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -144,6 +165,8 @@ pub enum Event {
     Request { request: Request },
     /// A child's device reported its screen time today.
     Usage { report: crate::screen::UsageReport },
+    /// A device runs a newer Thurea than this one: check for an update now (once per version).
+    NewerThurea { name: String, version: String },
 }
 
 impl Event {
@@ -167,7 +190,7 @@ impl Event {
                 format!("{} wants to be a parent on this family (code {})", request.label, crate::family::match_code(&request.item))
             }
             Event::Request { request } => format!("{} asks for {}", request.child, request.label),
-            Event::SendPolicy { .. } | Event::RequestPolicy { .. } | Event::Usage { .. } => return None,
+            Event::SendPolicy { .. } | Event::RequestPolicy { .. } | Event::Usage { .. } | Event::NewerThurea { .. } => return None,
         })
     }
 
@@ -206,6 +229,10 @@ impl Peer {
 
 pub struct Mesh {
     pub me: String,
+    /// The Thurea version this device runs (the build's own, unless a test sets it).
+    pub version: String,
+    /// The newest version a peer has announced, so each is acted on once.
+    newest_seen: String,
     pub silent_after: u64,
     pub max_skew: u64,
     peers: BTreeMap<String, Peer>,
@@ -216,7 +243,7 @@ pub struct Mesh {
 
 impl Mesh {
     pub fn new(me: impl Into<String>) -> Self {
-        Mesh { me: me.into(), silent_after: SILENT_AFTER, max_skew: MAX_SKEW, peers: BTreeMap::new(), next_seq: 0, parts: BTreeMap::new() }
+        Mesh { me: me.into(), version: env!("CARGO_PKG_VERSION").into(), newest_seen: String::new(), silent_after: SILENT_AFTER, max_skew: MAX_SKEW, peers: BTreeMap::new(), next_seq: 0, parts: BTreeMap::new() }
     }
 
     pub fn peers(&self) -> impl Iterator<Item = &Peer> {
@@ -291,6 +318,10 @@ impl Mesh {
                     } else {
                         Event::RequestPolicy { from: id.clone() }
                     });
+                }
+                if version_newer(&hb.app_version, &self.version) && version_newer(&hb.app_version, &self.newest_seen) {
+                    self.newest_seen = hb.app_version.clone();
+                    ev.push(Event::NewerThurea { name: name.clone(), version: hb.app_version.clone() });
                 }
                 peer.heartbeat = Some(hb);
             }
@@ -388,11 +419,45 @@ mod tests {
             overall,
             problems: if overall == State::Ok { vec![] } else { vec![Check::degraded("dns", "DNS is 8.8.8.8")] },
             accounts: Vec::new(),
+            app_version: String::new(),
         })
     }
 
     fn msg(from: &str, seq: u64, at: u64, body: Body) -> Message {
         Message { from: from.into(), seq, sent_at: at, body }
+    }
+
+    #[test]
+    fn versions_compare_as_numbers() {
+        assert!(version_newer("1.1.10", "1.1.9"));
+        assert!(version_newer("1.2.0", "1.1.9"));
+        assert!(version_newer("1.1.5", ""));
+        assert!(!version_newer("1.1.5", "1.1.5"));
+        assert!(!version_newer("1.1.4", "1.1.5"));
+        assert!(!version_newer("", "1.1.5"));
+        assert!(!version_newer("1.1.x", "1.0.0"));
+    }
+
+    #[test]
+    fn a_newer_thurea_on_a_peer_asks_for_an_update_once() {
+        let p = Policy::default();
+        let mut mesh = Mesh::new("me");
+        mesh.version = "1.1.5".into();
+        let with = |name: &str, v: &str| match hb(name, State::Ok, 1) {
+            Body::Heartbeat(mut h) => { h.app_version = v.into(); Body::Heartbeat(h) }
+            _ => unreachable!(),
+        };
+        let newer = |e: &[Event]| e.iter().filter_map(|e| match e { Event::NewerThurea { version, .. } => Some(version.clone()), _ => None }).collect::<Vec<_>>();
+        // Older, the same, or an old device that doesn't say: nothing to do.
+        assert!(newer(&mesh.receive(msg("old", 1, 100, with("Old", "1.1.4")), 100, &p).unwrap()).is_empty());
+        assert!(newer(&mesh.receive(msg("same", 1, 100, with("Same", "1.1.5")), 100, &p).unwrap()).is_empty());
+        assert!(newer(&mesh.receive(msg("quiet", 1, 100, with("Quiet", "")), 100, &p).unwrap()).is_empty());
+        // Newer: once, not on every heartbeat, and not again from another device on that version.
+        assert_eq!(newer(&mesh.receive(msg("new", 1, 100, with("New", "1.1.6")), 100, &p).unwrap()), vec!["1.1.6"]);
+        assert!(newer(&mesh.receive(msg("new", 2, 101, with("New", "1.1.6")), 101, &p).unwrap()).is_empty());
+        assert!(newer(&mesh.receive(msg("pc", 1, 101, with("PC", "1.1.6")), 101, &p).unwrap()).is_empty());
+        // A later release is acted on again.
+        assert_eq!(newer(&mesh.receive(msg("new", 3, 102, with("New", "1.2.0")), 102, &p).unwrap()), vec!["1.2.0"]);
     }
 
     #[test]

@@ -231,16 +231,8 @@
   .choice .card { padding: 18px; display: flex; flex-direction: column; gap: 10px; }
   .choice h3 { margin: 0; font-size: var(--title-size); font-weight: var(--title-weight); letter-spacing: var(--title-tracking); }
   /* Settings → Appearance */
-  .themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr)); gap: 10px; padding: 14px var(--pad) var(--pad); }
-  button.theme-opt { flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 2px; padding: 10px 10px 12px; min-height: 0; border-radius: var(--control); white-space: normal; text-align: left; background: var(--surface-2); border: 2px solid transparent; line-height: 1.35; }
-  :root button.theme-opt[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
-  .theme-opt .pv { height: 54px; border-radius: calc(var(--control) - 4px); display: flex; gap: 5px; padding: 8px; align-items: flex-end; }
-  .theme-opt .pv i { flex: 1; border-radius: 4px; height: 60%; } .theme-opt .pv i:first-child { height: 100%; } .theme-opt .pv i:last-child { border-radius: 999px; flex: none; width: 18px; height: 18px; }
-  .theme-opt .pv { margin-bottom: 8px; box-shadow: inset 0 0 0 1px var(--line); }
-  .theme-opt b { font-size: 14px; } .theme-opt small { display: block; color: var(--muted); font-weight: 400; font-size: 12px; }
-  .swatches { display: flex; gap: 10px; padding: 0 var(--pad) var(--pad); flex-wrap: wrap; align-items: center; }
-  button.swatch { width: 40px; height: 40px; min-height: 0; padding: 0; border-radius: 50%; border: 3px solid var(--surface); box-shadow: 0 0 0 2px transparent; }
-  button.swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--accent); border-radius: 14px; }
+  .theme-pv { width: 38px; height: 38px; flex: none; border-radius: var(--tile); box-shadow: inset 0 0 0 1px var(--line); display: flex; gap: 3px; padding: 6px; align-items: flex-end; }
+  .theme-pv i { flex: 1; height: 55%; border-radius: 3px; } .theme-pv i:last-child { flex: none; width: 10px; height: 10px; border-radius: 999px; }
   footer { color: var(--muted); font-size: 12.5px; text-align: center; margin-top: 34px; }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
@@ -294,6 +286,8 @@ const ICONS = {
   shield: '<path d="M12,2.5 L20.05,5.475 V11.25 C20.05,16.325 16.725,19.825 12,21.75 C7.275,19.825 3.95,16.325 3.95,11.25 V5.475 Z"/><path d="M8.3,12.1 L10.95,14.75 L15.85,9.5"/>',
   alert: '<path d="M12 3l10 18H2L12 3z"/><path d="M12 10v5M12 18h.01"/>',
   x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  palette: '<path d="M12 3a9 9 0 1 0 0 18c1.2 0 2-.8 2-1.8 0-.5-.2-.9-.5-1.2-.3-.3-.5-.8-.5-1.2 0-1 .8-1.8 1.8-1.8H17a4 4 0 0 0 4-4c0-4.4-4-8-9-8z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10.5" cy="7.5" r="1"/><circle cx="15" cy="7.5" r="1"/>',
+  refresh: '<path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 3v5h5"/><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 21v-5h-5"/>',
   arrow: '<path d="M9 6l6 6-6 6"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/>',
   download: '<path d="M12 4v11M7 10l5 5 5-5"/><path d="M5 20h14"/>',
@@ -636,34 +630,33 @@ const THEMES = [
   ["black", "Black", "True black for OLED", ["#000000", "#16181d", "#8ac8ff"]],
   ["expressive", "Material You Expressive", "Bold colour, rounder shapes", null],
 ];
+// Appearance: one setting, so one drop-down (and the colour, for Material You Expressive, in a
+// second one beside it), with a small preview of the chosen look.
 function appearance(hm) {
   const p = hm.prefs || {}, cur = p.theme || "auto", accent = p.accent || "blue";
-  const choose = (key, value) => {
+  const set = (key, value) => {
     home.prefs = { ...(home.prefs || {}), [key]: value };
     paint(); lastLook = JSON.stringify([home.prefs.theme, home.prefs.accent]);
     render();
     apiPost("prefs", { key, value });
   };
-  const opts = THEMES.map(([id, label, sub, sw]) => {
-    const cols = sw || [tonal(accent, darkScheme.matches)["--bg"], tonal(accent, darkScheme.matches)["--accent-soft"], tonal(accent, darkScheme.matches)["--accent"]];
-    const b = btn("", () => choose("theme", id));
-    b.className = "theme-opt";
-    b.setAttribute("aria-pressed", String(id === cur));
-    b.replaceChildren(h("span.pv", { style: `background:${cols[0]}` }, h("i", { style: `background:${cols[1]}` }), h("i", { style: `background:${cols[1]}` }), h("i", { style: `background:${cols[2]}` })),
-      h("b", label), h("small", sub));
-    return b;
-  });
-  const card = h("div.card", h("div.themes", ...opts));
-  if (cur === "expressive") card.append(h("div.swatches", h("span.muted", { style: "margin-right:4px" }, "Colour"),
-    ...Object.keys(HUES).map(a => {
-      const b = btn("", () => choose("accent", a));
-      b.className = "swatch";
-      b.style.background = tonal(a, false)["--accent"];
-      b.setAttribute("aria-label", a[0].toUpperCase() + a.slice(1));
-      b.setAttribute("aria-pressed", String(a === accent));
-      return b;
-    })));
-  return card;
+  const t = THEMES.find(x => x[0] === cur) || THEMES[0];
+  const tone = tonal(accent, darkScheme.matches);
+  const cols = t[3] || [tone["--bg"], tone["--accent-soft"], tone["--accent"]];
+  const preview = h("span.theme-pv", { style: `background:${cols[0]}`, "aria-hidden": "true" }, h("i", { style: `background:${cols[1]}` }), h("i", { style: `background:${cols[2]}` }));
+  const rows = [row(preview, "Theme", t[2], choose("Theme", THEMES.map(x => [x[0], x[1]]), cur, v => set("theme", v)))];
+  if (cur === "expressive") rows.push(row("palette", "Colour", "The accent Expressive's colours grow from",
+    choose("Colour", Object.keys(HUES).map(a => [a, a[0].toUpperCase() + a.slice(1)]), accent, v => set("accent", v))));
+  return h("div.card.list", ...rows);
+}
+
+// Updates: the same as Android's Settings → Updates. Thurea checks GitHub every 15 minutes (and at
+// once when another device in the household has a newer one); this shows the last check.
+function updates(hm) {
+  const u = hm.update || {};
+  const sub = u.checked ? `${u.note || ""} · ${ago(u.checked)}` : "Checks GitHub every 15 minutes, and at once when another of your devices has a newer Thurea";
+  return h("div.card.list", row("refresh", `Thurea ${hm.version || ""}`, sub,
+    btn("Check now", async b => { await act({ action: "update-check" }, b); setTimeout(() => load(true), 8000); })));
 }
 
 // ── Preview: the setup screens, with sample data, for checking them on a computer that's set up ──
@@ -956,6 +949,7 @@ function settingsPage(s, hm, setup) {
     row("users", "Preview the Family setup", "See the setup screens a new computer shows, without changing anything",
       btn("Preview", () => go("preview/household"))))];
   out.push(h("h2", "Appearance"), appearance(hm));
+  out.push(h("h2", "Updates"), updates(hm));
   if (s.service) out.push(h("h2", "Household"), h("div.card.list",
     row("key", "Pairing code", "Lets another computer join this household (Family on that computer → Join an existing household). Keep it secret.",
       btn("Show the code", async b => {

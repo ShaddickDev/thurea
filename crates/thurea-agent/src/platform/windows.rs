@@ -115,6 +115,13 @@ pub fn notify(text: &str, _urgent: bool) {
     let _ = std::process::Command::new("msg").args(["*", "/TIME:120", &format!("Thurea: {text}")]).status();
 }
 
+/// Checks GitHub for a newer signed Thurea now (the "Thurea Update" task; as Administrator).
+pub fn update_now() -> Result<String, String> {
+    powershell("Start-ScheduledTask -TaskPath '\\Thurea\\' -TaskName 'Thurea Update' -ErrorAction Stop")
+        .map(|_| "Checking for updates…".into())
+        .map_err(|e| format!("couldn't start the update check: {e}"))
+}
+
 /// The submit folder: every user may add files (the service checks parents' signatures).
 pub fn open_submit_dir(dir: &Path) -> Result<(), String> {
     std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;

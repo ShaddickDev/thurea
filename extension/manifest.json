@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "Thurea – Ad Blocker & Video Downloader",
+  "name": "Thurea \u2013 Ad Blocker & Video Downloader",
   "version": "2.4.7",
   "description": "Blocks ads and trackers (including YouTube and Twitch), pop-unders, redirects, click-hijacks and cookie banners; downloads videos; skips YouTube sponsors; collects Twitch channel points; runs userscripts. Includes Copy URL, Download Video and WhatsApp Slim.",
   "permissions": [
@@ -23,7 +23,7 @@
     "<all_urls>"
   ],
   "background": {
-    "service_worker": "background-63.js"
+    "service_worker": "background-64.js"
   },
   "declarative_net_request": {
     "rule_resources": [

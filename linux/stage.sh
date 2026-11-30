@@ -26,6 +26,8 @@ ln -sf /usr/lib/thurea/omarea         "$D/usr/bin/omarea"
 for u in thurea.service thurea.timer thurea.path thurea-extensions.service thurea-update.service thurea-update.timer thurea-mesh.service; do
   inst 644 "$F/$u" "usr/lib/systemd/system/$u"
 done
+# Lets a signed-in user start an update check (Settings → Updates → Check now).
+inst 644 "$F/thurea-update.rules" usr/share/polkit-1/rules.d/50-thurea-update.rules
 for f in resolved.conf networkmanager-dns.conf apt-deny-browsers dnf-deny-browsers.conf thurea.nft README; do
   inst 644 "$F/$f" "usr/share/thurea/$f"
 done

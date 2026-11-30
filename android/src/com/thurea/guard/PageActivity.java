@@ -458,21 +458,20 @@ public class PageActivity extends Activity {
             prefs.getBoolean("animation", true), on -> prefs.edit().putBoolean("animation", on).apply()));
         col.addView(d);
 
-        // Appearance: the same choices as the Thurea window on a computer. Applies at once.
+        // Appearance: the same choices as the Thurea window on a computer, in one drop-down (they're
+        // all one setting). Applies at once.
         col.addView(Ui.section(this, "Appearance"));
         LinearLayout th = Ui.list(this);
         String cur = Ui.theme(this);
-        for (int i = 0; i < Ui.THEMES.length; i++) {
-            String id = Ui.THEMES[i];
-            if (i > 0) th.addView(Ui.divider(this));
-            th.addView(Ui.row(this, id.equals(cur) ? "◉" : "○", Ui.THEME_NAMES[i],
-                Ui.THEME_SUBS[i] + ("expressive".equals(id) && android.os.Build.VERSION.SDK_INT < 31 ? " (Android 12+ for wallpaper colours)" : ""),
-                id.equals(cur) ? null : () -> {
-                    prefs.edit().putString("theme", id).apply();
-                    toast("Theme applied");
-                    recreate();
-                }));
-        }
+        int ci = Math.max(0, java.util.Arrays.asList(Ui.THEMES).indexOf(cur));
+        th.addView(Ui.dropdown(this, "◐", "Theme", "expressive".equals(Ui.THEMES[ci]) ? "Expressive" : Ui.THEME_NAMES[ci],
+            Ui.THEME_SUBS[ci] + ("expressive".equals(cur) && android.os.Build.VERSION.SDK_INT < 31 ? " (Android 12+ for wallpaper colours)" : ""),
+            Ui.THEME_NAMES, ci, i -> {
+                if (Ui.THEMES[i].equals(cur)) return;
+                prefs.edit().putString("theme", Ui.THEMES[i]).apply();
+                toast("Theme applied");
+                recreate();
+            }));
         col.addView(th);
 
         col.addView(Ui.section(this, "About"));

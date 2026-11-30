@@ -284,6 +284,18 @@ pub fn notify(text: &str, urgent: bool) {
     }
 }
 
+/// Checks GitHub for a newer signed Thurea now, in the background (thurea-update.service; as
+/// root, or as any user through Thurea's polkit rule). Where there's no systemd (the lab's
+/// VMs), it only says so.
+pub fn update_now() -> Result<String, String> {
+    let out = std::process::Command::new("systemctl").args(["start", "--no-block", "thurea-update.service"]).output().map_err(|e| e.to_string())?;
+    if out.status.success() {
+        Ok("Checking for updates…".into())
+    } else {
+        Err(String::from_utf8_lossy(&out.stderr).trim().to_string())
+    }
+}
+
 /// The submit folder: anyone may drop files (sticky, world-writable), nobody can list them.
 pub fn open_submit_dir(dir: &Path) -> Result<(), String> {
     use std::os::unix::fs::PermissionsExt;

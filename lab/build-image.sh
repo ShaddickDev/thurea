@@ -2,6 +2,10 @@
 # Builds the lab VM image from files already on this computer — no downloads:
 # the running Omarchy kernel, its virtio network driver, bash/coreutils/iproute2 from the
 # host, and the freshly built `thurea` binary. Output: lab/out/initramfs.img + vmlinuz.
+#
+# The binary is always rebuilt from this checkout first (cargo only redoes what changed), and it
+# must report the version in release/VERSION, so the lab never tests a stale Thurea. The image is
+# repacked only when the binary or init is newer than it (--force: always).
 set -euo pipefail
 L=$(cd "$(dirname "$0")" && pwd); ROOT=$(cd "$L/.." && pwd)
 K=/usr/lib/modules/$(uname -r)
@@ -10,7 +14,13 @@ rm -rf "$R"; mkdir -p "$R"/{bin,lib64,usr/lib,etc,proc,sys,dev,tmp,run,var/lib,r
 ln -s ../lib64 "$R/usr/lib64"; ln -s bin "$R/sbin"; ln -s ../bin "$R/usr/bin"; ln -s usr/lib "$R/lib"
 
 THUREA=$ROOT/target/release/thurea
-[ -x "$THUREA" ] || (cd "$ROOT" && PATH=$HOME/.cargo/bin:$PATH cargo build --release -p thurea-agent)
+cargo_() { if cargo --version >/dev/null 2>&1; then cargo "$@"; else "$HOME/.cargo/bin/cargo" "$@"; fi; }
+(cd "$ROOT" && cargo_ build -q --release -p thurea-agent)
+WANT=$(cat "$ROOT/release/VERSION"); HAVE=$("$THUREA" version | awk '{print $2}')
+[ "$WANT" = "$HAVE" ] || { echo "lab: the thurea binary is $HAVE but release/VERSION is $WANT (Cargo.toml's version is behind?)"; exit 1; }
+if [ "${1:-}" != --force ] && [ -f "$O/initramfs.img" ] && [ "$O/initramfs.img" -nt "$THUREA" ] && [ "$O/initramfs.img" -nt "$L/init" ]; then
+  echo "Image: $O/initramfs.img is up to date (Thurea $HAVE)"; exit 0
+fi
 TOOLS="bash cat ls sleep mkdir cp rm mv grep sed head tail date cut tr wc sort uniq env id ip kmod uname seq tee mount"
 for t in $TOOLS; do cp -L "$(command -v "$t")" "$R/bin/"; done
 cp "$THUREA" "$R/bin/thurea"
@@ -30,4 +40,4 @@ printf 'root:x:0:0:root:/root:/bin/bash\n' > "$R/etc/passwd"
 cp "$L/init" "$R/init"; chmod +x "$R/init"
 (cd "$R" && find . | cpio -o -H newc --quiet | zstd -q -19 -T0 > "$O/initramfs.img")
 cp "$K/vmlinuz" "$O/vmlinuz"
-echo "Image: $O/initramfs.img ($(du -h "$O/initramfs.img" | cut -f1)), kernel $(uname -r)"
+echo "Image: $O/initramfs.img ($(du -h "$O/initramfs.img" | cut -f1)), Thurea $HAVE, kernel $(uname -r)"

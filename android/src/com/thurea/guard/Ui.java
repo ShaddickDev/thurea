@@ -301,6 +301,33 @@ final class Ui {
         return r;
     }
 
+    /**
+     * A setting with one of several values, as a drop-down: the title and what the current choice
+     * does, the current value on the right with ▾; a tap opens the list under the row.
+     */
+    static View dropdown(Context c, String icon, String title, String value, String sub, String[] choices, int current,
+                         java.util.function.IntConsumer chosen) {
+        TextView ic = text(c, icon, 20, TEXT);
+        ic.setGravity(Gravity.CENTER);
+        LinearLayout r = (LinearLayout) row(c, ic, title, sub, null);
+        TextView v = text(c, value + "  ▾", size(Tokens.LABEL) + 1, ACCENT);
+        v.setTypeface(face(Tokens.LABEL));
+        v.setPadding(dp(c, 12), dp(c, 8), dp(c, 12), dp(c, 8));
+        v.setBackground(shape(RAISED, 999, 0, 0));
+        r.addView(v);
+        r.setBackground(ripple(0, 0));
+        r.setOnClickListener(x -> {
+            android.widget.PopupMenu m = new android.widget.PopupMenu(c, v, Gravity.END);
+            for (int i = 0; i < choices.length; i++) m.getMenu().add(0, i, i, choices[i]).setCheckable(true).setChecked(i == current);
+            m.getMenu().setGroupCheckable(0, true, true);
+            m.setOnMenuItemClickListener(it -> { chosen.accept(it.getItemId()); return true; });
+            m.show();
+        });
+        View sub2 = ((LinearLayout) r.getChildAt(1)).getChildAt(1);
+        if (sub2 instanceof TextView) { ((TextView) sub2).setSingleLine(false); }
+        return r;
+    }
+
     /** A setting that's on or off: title and explanation, with a switch. */
     static View toggle(Context c, String icon, String title, String sub, boolean on, java.util.function.Consumer<Boolean> changed) {
         TextView ic = text(c, icon, 20, TEXT);

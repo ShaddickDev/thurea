@@ -4,13 +4,18 @@
 # it, and nothing can reach your LAN or the internet (checked before anything starts).
 #
 #   lab/lab.sh up        boot Laptop + Desktop VMs (+ the Android emulator with --phone,
-#                        or a freshly wiped, never-set-up one with --phone-new)
+#                        or a freshly wiped, never-set-up one with --phone-new). The VMs run
+#                        the `thurea` built from this checkout (rebuilt if anything changed)
 #   lab/lab.sh phone-pair   join the emulator to the household over adb (Thurea installed by adb)
 #   lab/lab.sh phone-qr     set up the wiped emulator from `thurea setup-phone`'s QR code
 #   lab/lab.sh ns CMD    run a command inside the sealed namespace
 #   lab/lab.sh kill NAME power a VM off (to test that the others notice)
 #   lab/lab.sh logs NAME
+#   lab/lab.sh versions  which Thurea each device in the household runs (Laptop's view)
 #   lab/lab.sh down      stop everything and remove the namespace
+#
+# The phone parts need the Android SDK (~/Android/Sdk, AVD "thurea-test") and android/Thurea.apk
+# built from this checkout (android/build.sh); the VMs need only qemu and this computer's kernel.
 set -euo pipefail
 L=$(cd "$(dirname "$0")" && pwd); O=$L/out; mkdir -p "$O"
 PIDF=$O/ns.pid
@@ -69,7 +74,7 @@ tap_text() {  # taps the on-screen button with this exact text, if there is one
 
 case "${1:-}" in
   up)
-    [ -f "$O/initramfs.img" ] || "$L/build-image.sh"
+    "$L/build-image.sh"
     ns_up
     [ -f "$O/key" ] || od -An -tx1 -N32 /dev/urandom | tr -d ' \n' > "$O/key"
     vm Laptop 47901 10.0.2.2:47902,10.0.2.2:47903 "thurea.block_at=60:lab-test-site.example"
@@ -107,7 +112,7 @@ case "${1:-}" in
     printf '{"id":"labhost","name":"Lab computer","key":"%s","peers":["10.0.2.2:47902"],"port":47901,"lan_broadcast":false}\n' "$(cat "$O/key")" > "$H/cfg/config.json"
     rm -f "$O/qr.pgm" "$O/qr.json"
     [ -f "$O/scan.dex" ] || "$L/scan/build.sh"
-    THUREA_CONFIG_DIR=$H/cfg THUREA_STATE_DIR=$H/state inns "$L/../target/debug/thurea" setup-phone --address 10.0.2.2 --name "QR phone" \
+    THUREA_CONFIG_DIR=$H/cfg THUREA_STATE_DIR=$H/state inns "$L/../target/release/thurea" setup-phone --address 10.0.2.2 --name "QR phone" \
       --apk "$L/../android/Thurea.apk" --save "$O/qr.pgm" < /dev/null > "$O/setup-phone.log" 2>&1 &
     echo $! > "$O/setup-phone.pid"
     until [ -s "$O/qr.pgm" ]; do sleep 0.5; done
@@ -129,10 +134,12 @@ case "${1:-}" in
   ns) shift; ns_pid >/dev/null || { echo "lab is down"; exit 1; }; inns "$@" ;;
   kill) kill "$(cat "$O/$2.pid")" && echo "lab: $2 powered off" ;;
   logs) cat "$O/$2.log" ;;
+  versions)  # the Laptop's latest status block: itself, then each device it hears from
+    awk '/=== Laptop /{b=""} {b=b"\n"$0} END{print b}' "$O/Laptop.log" | grep -E ' — Thurea |, Thurea ' | sed 's/^ *//' ;;
   check) sealed_check ;;
   down)
     for p in "$O"/*.pid; do [ "$p" = "$PIDF" ] || kill "$(cat "$p")" 2>/dev/null || true; done
     if [ -n "$(ns_pid || true)" ]; then inns "$ADB" emu kill >/dev/null 2>&1 || true; inns "$ADB" kill-server >/dev/null 2>&1 || true; kill "$(cat "$PIDF")"; fi
     rm -f "$O"/*.pid; echo "lab: down" ;;
-  *) sed -n '2,12p' "$0"; exit 1 ;;
+  *) sed -n '2,18p' "$0"; exit 1 ;;
 esac

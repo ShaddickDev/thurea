@@ -79,6 +79,8 @@ Videos (no admin needed):
   thurea downloads                 The downloads and their progress
 
 Other:
+  thurea update-now                Check GitHub for a newer signed Thurea now (it also checks every
+                                   15 minutes, and at once when another device has a newer one)
   thurea apply                     Enforce the policy once and show the result
   thurea run                       The background service (started by `thurea install`)
   thurea uninstall                 Remove every rule Thurea set (recovery)
@@ -346,6 +348,8 @@ fn dispatch(args: &[String]) -> Result<String, String> {
             _ => Ok(prefs::load().iter().map(|(k, v)| format!("{k:<10} {}", v.as_str().unwrap_or(if v.as_bool() == Some(true) { "on" } else { "off" }))).collect::<Vec<_>>().join("\n")),
         },
         "desktop-status" => Ok(platform::desktop_status().to_string()),
+        "update-now" => platform::update_now(),
+        "update-status" => Ok(control::update_status().to_string()),
         "help" | "--help" | "-h" => Ok(help()),
         "version" | "--version" => Ok(format!("thurea {}", env!("CARGO_PKG_VERSION"))),
         other => Err(format!("unknown command {other:?}\n\n{}", help())),
@@ -369,7 +373,13 @@ fn status() -> Result<String, String> {
     let mut out = String::new();
     let updated = v["updated"].as_u64().unwrap_or(0);
     let stale = thurea_core::now().saturating_sub(updated) > 180;
-    out.push_str(&format!("{} — policy v{} — checked {}\n", v["name"].as_str().unwrap_or("?"), v["policy_version"], ago(updated)));
+    out.push_str(&format!(
+        "{} — Thurea {} — policy v{} — checked {}\n",
+        v["name"].as_str().unwrap_or("?"),
+        v["app_version"].as_str().unwrap_or(env!("CARGO_PKG_VERSION")),
+        v["policy_version"],
+        ago(updated)
+    ));
     if stale {
         out.push_str("! Thurea's service hasn't reported for over 3 minutes — is it running?\n");
     }
@@ -383,8 +393,9 @@ fn status() -> Result<String, String> {
     if let Some(peers) = v["peers"].as_array() {
         for p in peers {
             let st: State = serde_json::from_value(p["state"].clone()).unwrap_or(State::Unknown);
+            let app = p["app_version"].as_str().map(|a| format!(", Thurea {a}")).unwrap_or_default();
             out.push_str(&format!(
-                "  {} {} ({}, policy v{}) — seen {}\n",
+                "  {} {} ({}, policy v{}{app}) — seen {}\n",
                 st.mark(),
                 p["name"].as_str().unwrap_or("?"),
                 p["platform"].as_str().unwrap_or("?"),

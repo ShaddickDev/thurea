@@ -34,7 +34,7 @@ public class Remote extends Activity {
             Native.meshDebug(i.getBooleanExtra("mesh_debug", false), new java.io.File(getExternalFilesDir(null), "mesh.log").getPath());
         }
         // `adb shell am start -n com.thurea.guard/.Remote --ez check_update true`: check GitHub now
-        // (the same signed-manifest checks as the hourly job); the result shows in Settings → Updates.
+        // (the same signed-manifest checks as the 15-minute job); the result shows in Settings → Updates.
         if (i.getBooleanExtra("check_update", false)) {
             android.content.Context app = getApplicationContext();
             new Thread(() -> Updater.check(app, true)).start();

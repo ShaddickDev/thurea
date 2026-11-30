@@ -2,8 +2,18 @@
 
 ## Updates
 
-Every Thurea updates itself from this repository's releases, checking every hour (Windows:
-the "Thurea Update" task; Linux: `thurea-update.timer`; Android: Thurea's background job). A release is installed only if
+Every Thurea updates itself from this repository's releases, checking every 15 minutes (Windows:
+the "Thurea Update" task; Linux and Omarea: `thurea-update.timer`; Android: Thurea's background
+job; the browser extension asks the browser every 15 minutes too). Each check fetches only the
+small signed manifest; the package is downloaded only when it's newer.
+
+**One updated device updates the rest.** Every device's household heartbeat says which Thurea it
+runs. A device that hears of a newer one checks GitHub at once instead of waiting for its next
+check, so a release spreads through the household as soon as any one device has it (Linux starts
+`thurea-update.service`, Windows the "Thurea Update" task, Android its update check).
+`thurea status` shows each device's version.
+
+A release is installed only if
 
 1. `thurea-manifest.json` is signed with Thurea's release key — the public half ships with every
    install (`release/release-key.pub.pem`) — so a release that wasn't made with the key is ignored,
@@ -21,14 +31,16 @@ What each app gets, with no reinstall:
 | Linux tray (`thurea-tray`) | restarts itself into the new version once the package is updated |
 | Windows tray | stopped and restarted by the update |
 | Family control centre | part of `thurea`; a control centre still open from an older version isn't reused (it closes when idle) |
-| Browser extension, Chromium family | force-installed from this computer's update server (`127.0.0.1:8137/updates.xml`), which the desktop update refreshes |
+| Browser extension, Chromium family | force-installed from this computer's update server (`127.0.0.1:8137/updates.xml`), which the desktop update refreshes. The extension asks the browser for its update every 15 minutes (`self-update.js`) and restarts into it at once, instead of waiting for Chromium's own check every few hours |
 | Browser extension, Firefox family | force-installed by policy from a versioned `install_url`, so Firefox reinstalls it after each desktop update. Firefox and Zen only accept it once it is signed by Mozilla (`AMO_JWT_*` secrets); until then only builds that allow unsigned add-ons take it |
 | Android | Thurea's background job. As device owner it installs silently; otherwise Android 12+ installs silently too (Thurea updating itself), and older Android or a phone that still asks gets a "Thurea update ready" notification to tap. An update installs over the installed Thurea (same package and signing key) and never signs accounts out; `android/phone-setup.sh` on a phone where Thurea is already device owner or device admin updates it the same way. Only first becoming device owner needs accounts signed out once. Settings → Updates shows the last check and checks at once when tapped. If a release is signed with a different Android key than the installed APK, Thurea says so there instead of failing silently; installing it once with `thurea update-phone` fixes it |
 
-To check by hand, without waiting for the hour:
+To check by hand, without waiting:
 
-- Windows (as Administrator): `powershell -ExecutionPolicy Bypass -File "C:\Program Files\Thurea\Thurea.ps1" -Update` (add `-CheckOnly` to only look). The result is in Thurea's log.
-- Linux: `sudo /usr/lib/thurea/thurea-update` (or `--check`), or `journalctl -u thurea-update` for the hourly runs.
+- Every app: Settings → Updates → Check now (the Thurea window on Windows and Linux, Omarea's
+  settings, Android), which also shows the last check's result.
+- Windows (as Administrator): `thurea update-now`, or `powershell -ExecutionPolicy Bypass -File "C:\Program Files\Thurea\Thurea.ps1" -Update` (add `-CheckOnly` to only look). The result is in Thurea's log and `%ProgramData%\Thurea\update.json`.
+- Linux: `thurea update-now` or `omarea update` (any signed-in user: a polkit rule allows starting `thurea-update.service` and nothing else), `sudo /usr/lib/thurea/thurea-update` (or `--check`), or `journalctl -u thurea-update` for the regular runs. The last result is in `/var/lib/thurea/update.json`.
 - Android: Settings → Updates → Check for updates, or over adb `adb shell am start -n com.thurea.guard/.Remote --ez check_update true`.
 
 ## Release from GitHub (any computer)
@@ -75,9 +87,10 @@ Once a Thurea is installed, updates arrive by themselves, straight from git:
    files. It numbers it (the last release + 0.0.1, or a higher `release/VERSION` in the commit),
    signs the manifest, publishes it as the latest GitHub release and tags the commit. A push that
    only changes documentation or tests isn't released. Logs: `~/.local/state/thurea-release/`.
-3. **Every installed Thurea checks hourly** (Windows task, Linux `thurea-update.timer`,
-   Android's job) and installs the new signed release by itself, so a push reaches every device
-   within about an hour.
+3. **Every installed Thurea checks every 15 minutes** (Windows task, Linux `thurea-update.timer`,
+   Android's job) and installs the new signed release by itself; the first device in a household
+   to update tells the others to check at once. A push reaches every device within about 15
+   minutes.
 
 The pre-push hook checks outgoing commits for private feature code, and the publisher checks the
 contents of the signed release archives, including the copies of the extension bundled with desktop
@@ -114,5 +127,6 @@ policy/      verses.json (NIV verses), quotes.json (block-screen quotes), blockl
 bend/        audit.bend: bulk blocklist audits on the Bend/HVM parallel runtime (`thurea audit --engine bend`);
              tests/ and test.sh: Bend property tests for bedtime windows and the audit (`bend/test.sh`)
 release/     build.sh, publish.sh, release public key, VERSION
-lab/         isolated test lab (VMs / emulator, no internet)
+lab/         sealed test lab (VMs / emulator, no internet): lab/scenario.sh [--no-phone] runs the
+             household end to end on this checkout's build, versions included
 ```

@@ -35,6 +35,18 @@ Panel {
   property var status: ({ state: "unknown", line: "", checks: {} })
   property var verse: ({ ref: "", text: "", translation: "NIV", notice: "" })
   property var prefs: ({ verses: true, animation: true })
+  // From `thurea update-status`: the last update check ({checked, note, latest}). Omarea updates
+  // with Thurea: GitHub is checked every 15 minutes, and Settings → Check now checks at once.
+  property var update: ({})
+  property bool updateChecking: false
+  function updateLine() {
+    if (updateChecking) return strings.t("update.checking")
+    var u = update || {}
+    if (!u.checked) return strings.t("update.never")
+    var mins = Math.max(0, Math.round((Date.now() / 1000 - u.checked) / 60))
+    var when = mins < 1 ? strings.t("update.justNow") : mins < 60 ? strings.t("update.minutes").arg(mins) : strings.t("update.hours").arg(Math.round(mins / 60))
+    return (u.note || "") + " · " + when
+  }
   // From `thurea family --json` (only shown to a parent of the family).
   property var family: ({})
   readonly property bool installed: status.line !== strings.t("status.notInstalled")
@@ -62,6 +74,11 @@ Panel {
     if (!verseProc.running) verseProc.running = true
     if (!prefsProc.running) prefsProc.running = true
     if (!familyProc.running) familyProc.running = true
+    if (!updateProc.running) updateProc.running = true
+  }
+  function checkUpdates() {
+    updateChecking = true
+    updateNowProc.running = true
   }
   function setPref(key, on) {
     var p = Object.assign({}, prefs); p[key] = on; prefs = p      // flips at once; the file follows
@@ -119,6 +136,29 @@ Panel {
     id: familyProc
     command: [root.thureaBin, "family", "--json"]
     stdout: StdioCollector { waitForEnd: true; onStreamFinished: root.family = root.parseJson(text, {}) }
+  }
+  Process {
+    id: updateProc
+    command: [root.thureaBin, "update-status"]
+    stdout: StdioCollector { waitForEnd: true; onStreamFinished: {
+      var u = root.parseJson(text, {})
+      if (root.updateChecking && u.checked !== (root.update || {}).checked) root.updateChecking = false
+      root.update = u
+    } }
+  }
+  // Any signed-in user may start the check (Thurea's polkit rule); the result lands in
+  // /var/lib/thurea/update.json, read back every few seconds while it runs.
+  Process {
+    id: updateNowProc
+    command: ["systemctl", "start", "--no-block", "thurea-update.service"]
+    onExited: function(code) { if (code !== 0) { root.updateChecking = false; root.actionText = strings.t("update.failed") } else updatePoll.restart() }
+  }
+  Timer {
+    id: updatePoll
+    interval: 3000; repeat: true; running: false
+    property int left: 20
+    onRunningChanged: if (running) left = 20
+    onTriggered: { if (!updateProc.running) updateProc.running = true; if (!root.updateChecking || --left <= 0) { stop(); root.updateChecking = false } }
   }
   Process { id: setProc }
   Process {
@@ -439,6 +479,28 @@ Panel {
             foreground: root.foreground
             fontFamily: root.fontFamily
             onClicked: root.setPref("animation", !checked)
+          }
+
+          // Updates: the same row as Android's and the Thurea window's Settings → Updates.
+          RowLayout {
+            visible: root.settingsOpen && root.installed
+            width: parent.width
+            spacing: Style.space(8)
+            ColumnLayout {
+              Layout.fillWidth: true
+              spacing: 2
+              PlainText { text: strings.t("update.title").arg(root.status.version || ""); font.bold: true }
+              PlainText { Layout.fillWidth: true; text: root.updateLine(); color: root.dim; font.pixelSize: Style.font.caption; wrapMode: Text.WordWrap }
+            }
+            Button {
+              text: strings.t("update.now")
+              iconText: "\u{f06b0}"
+              bordered: true
+              enabled: !root.updateChecking
+              foreground: root.foreground
+              fontFamily: root.fontFamily
+              onClicked: root.checkUpdates()
+            }
           }
 
           PlainText {

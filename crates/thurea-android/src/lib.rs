@@ -233,6 +233,11 @@ impl Host for AndroidHost {
             let _ = std::fs::write(s.dir.join("usage.json"), serde_json::to_string(&all).unwrap());
             return;
         }
+        if let Event::NewerThurea { version, .. } = e {
+            // Another device already has a newer release: the phone checks for it now.
+            self.s().events.push(json!({ "update_now": version }));
+            return;
+        }
         if let Event::Request { request } = e {
             let mut s = self.s();
             if s.policy.family.decided(request) || !am_parent(&s.dir, &s.policy) {
@@ -275,6 +280,7 @@ impl Host for AndroidHost {
                     "accounts": p.heartbeat.as_ref().map(|h| h.accounts.clone()).unwrap_or_default(),
                     "name": p.name(),
                     "platform": p.heartbeat.as_ref().map(|h| h.platform.clone()).unwrap_or_default(),
+                    "app_version": p.heartbeat.as_ref().map(|h| h.app_version.clone()).unwrap_or_default(),
                     "state": p.state(),
                     "last_seen": p.last_seen,
                 })

@@ -2,6 +2,42 @@
 
 Each release's section below is used as its GitHub release notes (`release/publish.sh`).
 
+## 1.1.5
+
+### Updates: every device, minutes after a release
+- Every Thurea checks GitHub for a new release every 15 minutes instead of every hour: Windows,
+  Linux, Omarea and Android. Each check fetches only the small signed manifest.
+- One updated device updates the rest: each device's household heartbeat now says which Thurea it
+  runs, and a device that hears of a newer one checks at once (Linux starts
+  `thurea-update.service`, Windows the "Thurea Update" task, Android its update check).
+  `thurea status` shows every device's version.
+- The browser extension asks the browser for its own update every 15 minutes and restarts into it
+  straight away, instead of waiting for Chromium's check every few hours.
+- Omarea updates with Thurea as before, now every 15 minutes, and `omarea update` checks at once.
+
+### Every app has what the others have
+- Settings → Updates in the Thurea window (Windows and Linux) and in Omarea's bar panel, as on
+  Android: the version, the last check's result and **Check now**. On Linux any signed-in user may
+  start a check (a polkit rule allows starting `thurea-update.service` and nothing else); Windows
+  asks for admin. New `thurea update-now` command.
+
+### Appearance: drop-downs
+- The theme is one drop-down (Auto, Light, Dark, Black, Material You Expressive) instead of five
+  large buttons, in the Thurea window and on Android. Expressive's colour is a second drop-down
+  beside it, and a small preview shows the chosen look.
+
+### Lab
+- The test lab always runs this checkout's Thurea: `lab/build-image.sh` rebuilds the binary (only
+  what changed), refuses one whose version isn't `release/VERSION`, and repacks the VM image only
+  when it's out of date. Phone setup by QR uses the same release build.
+- `lab/scenario.sh` checks that every device runs and announces this release, and that none of
+  them asks for an update; `--no-phone` runs the two computers without the Android SDK.
+  `lab/lab.sh versions` shows which Thurea each device runs.
+
+### README
+- A new front page: the shield, what Thurea does at a glance, how updates reach every device, and
+  install steps per platform.
+
 ## 1.1.4
 
 ### Appearance: five themes, on every app

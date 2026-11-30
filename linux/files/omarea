@@ -131,6 +131,22 @@ reapply() {
   fi
 }
 
+# Check GitHub for a newer signed Thurea now (Omarea comes with it). It checks by itself every
+# 15 minutes too; any signed-in user may start the check (Thurea's polkit rule).
+update() {
+  if ! systemctl start --no-block thurea-update.service 2>/dev/null; then
+    notify normal "$G_BAD" "Couldn't check for updates" "Thurea checks GitHub by itself every 15 minutes."
+    return 1
+  fi
+  notify low "$G_REAPPLY" "Checking for updates" "Omarea updates with Thurea. Settings → Updates shows the result."
+  local before; before=$(stat -c %Y /var/lib/thurea/update.json 2>/dev/null || echo 0)
+  for _ in $(seq 60); do
+    [ "$(stat -c %Y /var/lib/thurea/update.json 2>/dev/null || echo 0)" != "$before" ] && break
+    sleep 1
+  done
+  jq -r '.note // "No result yet: see journalctl -u thurea-update"' /var/lib/thurea/update.json 2>/dev/null || true
+}
+
 # ── Status: JSON for scripts, or Waybar's custom-module format ──
 
 status_json() { thurea desktop-status 2>/dev/null || echo '{"state":"unknown","line":"Thurea isn'"'"'t installed on this computer"}'; }
@@ -554,12 +570,12 @@ doctor() {
   have jq && ok "jq" || bad "jq is missing (sudo pacman -S jq)"
   # Thurea (and Omarea with it) updates itself from GitHub: is that switched on, and is it current?
   if [ -x /usr/lib/thurea/thurea-update ]; then
-    if systemctl is-enabled -q thurea-update.timer 2>/dev/null; then ok "updates: checks GitHub every hour"
+    if systemctl is-enabled -q thurea-update.timer 2>/dev/null; then ok "updates: checks GitHub every 15 minutes"
     else bad "updates are off (sudo systemctl enable --now thurea-update.timer)"; fi
     local up; up=$(/usr/lib/thurea/thurea-update --check 2>&1 | tail -n1)
     case $up in
       *"up to date"*) ok "$up" ;;
-      *"is available"*) note "$up: it installs within the hour (now: sudo /usr/lib/thurea/thurea-update)" ;;
+      *"is available"*) note "$up: it installs within 15 minutes (now: omarea update)" ;;
       *) note "update check: $up" ;;
     esac
   fi
@@ -629,6 +645,7 @@ Omarea $VERSION: Thurea, made for Omarchy. One app: everything opens the same wi
   omarea settings            … on Settings
   omarea toggle              the bar panel, a quick look (Omarchy 4)
   omarea reapply             re-apply Thurea's protection now
+  omarea update              check for a newer Thurea (and Omarea) now; also every 15 minutes
   omarea status [--json | --waybar]
   omarea notifications on | off | toggle | status
   omarea install             fit Omarea into this Omarchy (bar, menu, key, launcher)
@@ -647,6 +664,7 @@ case "${1:-open}" in
   keep-phone|keep) app phone ;;
   settings) app settings ;;
   reapply) reapply ;;
+  update|check-updates) update ;;
   status)
     case "${2:-}" in
       --waybar) check; waybar_status ;;

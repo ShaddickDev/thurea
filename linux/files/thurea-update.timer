@@ -1,14 +1,17 @@
 [Unit]
-Description=Thurea: check GitHub for a newer Thurea every hour
+Description=Thurea: check GitHub for a newer Thurea every 15 minutes
 
 [Timer]
-# On the clock, not "an hour after the last run": a laptop's suspended time doesn't count towards
-# a monotonic timer, so one that sleeps between uses could go days without a check. A clock timer
-# that came due while the computer slept runs on wake (and Persistent catches up after power-off).
-OnCalendar=hourly
+# Every 15 minutes, so a release reaches this computer soon after it's published (each check
+# fetches only the small signed manifest; the package is downloaded only when it's newer). A
+# device in the household that already has the new release also starts a check at once.
+# On the clock, not "15 minutes after the last run": a laptop's suspended time doesn't count
+# towards a monotonic timer. A clock timer that came due while the computer slept runs on wake
+# (and Persistent catches up after power-off).
+OnCalendar=*:0/15
 Persistent=true
-OnBootSec=3min
-RandomizedDelaySec=5min
+OnBootSec=2min
+RandomizedDelaySec=2min
 
 [Install]
 WantedBy=timers.target

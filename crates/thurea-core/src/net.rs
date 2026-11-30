@@ -112,6 +112,7 @@ pub fn heartbeat(cfg: &NodeConfig, report: &Report, policy: &Policy) -> Body {
             })
             .collect(),
         accounts: cfg.accounts.iter().take(12).cloned().collect(),
+        app_version: env!("CARGO_PKG_VERSION").into(),
     })
 }
 
