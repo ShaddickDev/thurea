@@ -3,7 +3,7 @@
 ## Updates
 
 Every Thurea updates itself from this repository's releases, checking every 15 minutes (Windows:
-the "Thurea Update" task; Linux and Omarea: `thurea-update.timer`; Android: Thurea's background
+the "Thurea Update" task; Linux and Omurea: `thurea-update.timer`; Android: Thurea's background
 job; the browser extension asks the browser every 15 minutes too). Each check fetches only the
 small signed manifest; the package is downloaded only when it's newer.
 
@@ -27,7 +27,7 @@ What each app gets, with no reinstall:
 |---|---|
 | Windows (zip or MSIX) | the "Thurea Update" task installs the signed `thurea-windows.zip` into Program Files\Thurea; an MSIX install hands over to the same copy, so it updates the same way |
 | Linux: Arch / Omarchy, Debian / Ubuntu, Fedora | `thurea-update.timer` installs the signed package with pacman, apt or dnf |
-| Omarea (Omarchy) | ships in the Linux package; a `omarchy plugin add` checkout of this repository is swapped for the package's copy once Thurea is installed, so it updates with it |
+| Omurea (Omarchy) | ships in the Linux package; a `omarchy plugin add` checkout of this repository is swapped for the package's copy once Thurea is installed, so it updates with it |
 | Linux tray (`thurea-tray`) | restarts itself into the new version once the package is updated |
 | Windows tray | stopped and restarted by the update |
 | Family control centre | part of `thurea`; a control centre still open from an older version isn't reused (it closes when idle) |
@@ -37,10 +37,10 @@ What each app gets, with no reinstall:
 
 To check by hand, without waiting:
 
-- Every app: Settings → Updates → Check now (the Thurea window on Windows and Linux, Omarea's
+- Every app: Settings → Updates → Check now (the Thurea window on Windows and Linux, Omurea's
   settings, Android), which also shows the last check's result.
 - Windows (as Administrator): `thurea update-now`, or `powershell -ExecutionPolicy Bypass -File "C:\Program Files\Thurea\Thurea.ps1" -Update` (add `-CheckOnly` to only look). The result is in Thurea's log and `%ProgramData%\Thurea\update.json`.
-- Linux: `thurea update-now` or `omarea update` (any signed-in user: a polkit rule allows starting `thurea-update.service` and nothing else), `sudo /usr/lib/thurea/thurea-update` (or `--check`), or `journalctl -u thurea-update` for the regular runs. The last result is in `/var/lib/thurea/update.json`.
+- Linux: `thurea update-now` or `omurea update` (any signed-in user: a polkit rule allows starting `thurea-update.service` and nothing else), `sudo /usr/lib/thurea/thurea-update` (or `--check`), or `journalctl -u thurea-update` for the regular runs. The last result is in `/var/lib/thurea/update.json`.
 - Android: Settings → Updates → Check for updates, or over adb `adb shell am start -n com.thurea.guard/.Remote --ez check_update true`.
 
 ## Release from GitHub (any computer)
@@ -118,7 +118,7 @@ manifest), `~/.config/thurea/extension-key.pem` (extension ID), and the Android 
 ```
 extension/   the Thurea browser extension (and host/, its optional native helper)
 linux/       Thurea for Linux: stage.sh (one file layout) → PKGBUILD (Arch), debian/ (.deb), rpm/ (.rpm);
-             thurea-apply, systemd units, pacman hooks, self-update, Omarea (the Omarchy plugin and `omarea`)
+             thurea-apply, systemd units, pacman hooks, self-update, Omurea (the Omarchy plugin and `omurea`)
 windows/     Thurea for Windows (thurea/Thurea.ps1, tray app) and the Windows 11 ISO build
 android/     Thurea for Android
 crates/      Rust: thurea-core (shared by Android and desktop), thurea-agent (`thurea`: phone setup,

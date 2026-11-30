@@ -16,13 +16,17 @@ inst() { install -Dm"$1" "$2" "$D/$3"; }
 inst 755 "$F/thurea-apply"       usr/lib/thurea/thurea-apply
 inst 755 "$F/thurea-update"      usr/lib/thurea/thurea-update
 inst 755 "$F/thurea-omarchy"     usr/lib/thurea/thurea-omarchy
-inst 755 "$F/omarea"             usr/lib/thurea/omarea
+inst 755 "$F/omurea"             usr/lib/thurea/omurea
 inst 755 "$F/thurea-family-host" usr/lib/thurea/thurea-family-host
 inst 644 "$F/thurea-tray.desktop" etc/xdg/autostart/thurea-tray.desktop
 install -dm755 "$D/usr/bin"
 ln -sf /usr/lib/thurea/thurea-update  "$D/usr/bin/thurea-update"
 ln -sf /usr/lib/thurea/thurea-omarchy "$D/usr/bin/thurea-omarchy"
-ln -sf /usr/lib/thurea/omarea         "$D/usr/bin/omarea"
+ln -sf /usr/lib/thurea/omurea         "$D/usr/bin/omurea"
+# Omurea was called Omarea: the old command (in bar services, menus and keys set up before the
+# rename, and in your own scripts) keeps working.
+ln -sf /usr/lib/thurea/omurea         "$D/usr/bin/omarea"
+ln -sf omurea                         "$D/usr/lib/thurea/omarea"
 for u in thurea.service thurea.timer thurea.path thurea-extensions.service thurea-update.service thurea-update.timer thurea-mesh.service; do
   inst 644 "$F/$u" "usr/lib/systemd/system/$u"
 done
@@ -32,16 +36,17 @@ for f in resolved.conf networkmanager-dns.conf apt-deny-browsers dnf-deny-browse
   inst 644 "$F/$f" "usr/share/thurea/$f"
 done
 # One app: Thurea's single launcher entry, the Thurea window (`thurea control-center`). On
-# Omarchy, `omarea install` puts the same entry, named Omarea, in each user's own applications
-# folder in its place. Then Omarea's shell plugin (linked into every Omarchy user's plugins by
-# `omarea install`, which thurea-omarchy runs for each of them) and the icon.
+# Omarchy, `omurea install` puts the same entry, named Omurea, in each user's own applications
+# folder in its place. Then Omurea's shell plugin (linked into every Omarchy user's plugins by
+# `omurea install`, which thurea-omarchy runs for each of them) and the icon.
 install -dm755 "$D/usr/share/thurea"
-cp -r "$L/omarchy-plugin/omarea" "$D/usr/share/thurea/omarchy-plugin"
+cp -r "$L/omarchy-plugin/omurea" "$D/usr/share/thurea/omarchy-plugin"
 find "$D/usr/share/thurea/omarchy-plugin" -type d -exec chmod 755 {} + -o -type f -exec chmod 644 {} +
 inst 644 "$F/thurea.desktop" usr/share/applications/thurea.desktop
 # The icon comes with DATA (release/build.sh stages linux/ on its own, away from extension/).
-ICON=$DATA/omarea.svg; [ -f "$ICON" ] || ICON=$L/../extension/icons/thurea.svg
-inst 644 "$ICON" usr/share/icons/hicolor/scalable/apps/omarea.svg
+ICON=$DATA/omurea.svg; [ -f "$ICON" ] || ICON=$L/../extension/icons/thurea.svg
+inst 644 "$ICON" usr/share/icons/hicolor/scalable/apps/omurea.svg
+inst 644 "$ICON" usr/share/icons/hicolor/scalable/apps/omarea.svg   # Omarea's launcher entries until they're renamed
 inst 644 "$ICON" usr/share/icons/hicolor/scalable/apps/thurea.svg
 
 # The Rust agent and tray, the Android app the phone setup serves, the shared data.

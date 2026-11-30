@@ -2,6 +2,18 @@
 
 Each release's section below is used as its GitHub release notes (`release/publish.sh`).
 
+## Unreleased
+
+### Omarea is now Omurea
+- Thurea's Omarchy app has a new name: **Omurea**. The command is `omurea`, the bar widget is
+  `thurea.omurea`, and the menu entry, key (SUPER + CTRL + U), launcher entry and notifications
+  say Omurea.
+- Updating carries everything over: the widget keeps its place in the bar, Omarea's menu entry,
+  key, launcher entry and Waybar module are replaced by Omurea's, and your choices (notifications
+  off, taken out of the bar, Omarea uninstalled) stay as they were. An `omarchy plugin add`
+  checkout of Thurea is swapped for the package's copy as before.
+- `omarea` still works, as another name for `omurea`.
+
 ## 1.1.6
 
 ### The browser extension, overhauled

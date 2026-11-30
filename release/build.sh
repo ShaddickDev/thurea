@@ -37,7 +37,7 @@ echo "$VER" > "$C/VERSION"
 sed -i -E "0,/^version = \"[0-9.]+\"/s//version = \"$VER\"/" "$R/Cargo.toml"
 # The Omarchy plugin's manifest, and the copy at the repository root that lets
 # `omarchy plugin add https://github.com/ShaddickDev/thurea.git` install it.
-python3 - "$R/linux/omarchy-plugin/omarea/manifest.json" "$R/manifest.json" "$VER" <<'PY'
+python3 - "$R/linux/omarchy-plugin/omurea/manifest.json" "$R/manifest.json" "$VER" <<'PY'
 import json, sys
 for p in sys.argv[1:3]:
     m = json.load(open(p)); m["version"] = sys.argv[3]
@@ -45,7 +45,7 @@ for p in sys.argv[1:3]:
 PY
 cp "$R/CREDITS.md" "$C/CREDITS.md"
 cp "$R/LICENSE" "$C/LICENSE"
-cp "$R/extension/icons/thurea.svg" "$C/omarea.svg"
+cp "$R/extension/icons/thurea.svg" "$C/omurea.svg"
 
 # ---- Extension ----
 python3 -I "$R/release/encouragement.py" --check || { echo "extension/encouragement.js is out of date: run python3 -I release/encouragement.py"; exit 1; }

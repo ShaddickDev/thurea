@@ -1,5 +1,5 @@
 // Thurea: anyone signed in at this computer may start an update check (Thurea → Settings →
-// Updates → Check now, or Omarea's settings). It's safe to allow: thurea-update only ever
+// Updates → Check now, or Omurea's settings). It's safe to allow: thurea-update only ever
 // installs a release whose manifest is signed with Thurea's release key, and only the package
 // whose checksum that signed manifest names. Nothing else about the unit can be changed.
 polkit.addRule(function (action, subject) {

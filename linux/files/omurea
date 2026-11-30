@@ -1,27 +1,27 @@
 #!/bin/bash
-# Omarea: Thurea, made for Omarchy (Omarchy + Thurea). One command for everything Thurea does on
+# Omurea: Thurea, made for Omarchy (Omarchy + Thurea). One command for everything Thurea does on
 # an Omarchy desktop, and for fitting Thurea into Omarchy the way Omarchy's own pieces fit:
 #
-#   Omarchy 4 (omarchy-shell)   the Omarea bar widget + notification service (a shell plugin),
-#                               Omarea in the Omarchy menu (SUPER + SPACE),
+#   Omarchy 4 (omarchy-shell)   the Omurea bar widget + notification service (a shell plugin),
+#                               Omurea in the Omarchy menu (SUPER + SPACE),
 #                               SUPER + CTRL + U in hypr/bindings.lua
-#   Omarchy 3 (Waybar, Walker)  an Omarea module in Waybar, the same key in hypr/bindings.conf,
+#   Omarchy 3 (Waybar, Walker)  an Omurea module in Waybar, the same key in hypr/bindings.conf,
 #                               notifications through mako
-#   Both                        one app: Omarea in the app launcher, which is the Thurea window
+#   Both                        one app: Omurea in the app launcher, which is the Thurea window
 #                               (`thurea control-center`: status, family, phones, downloads,
 #                               settings) in the theme's colours (live on every theme switch)
 #
 # One app, one entry, one key: everything opens the same window, on the page asked for.
 #
-# Everything it adds to your own files sits between "Omarea (Thurea) begin" and "end" lines,
-# so `omarea uninstall` takes out exactly that and nothing else. Thurea's protection itself is
-# not part of Omarea: uninstalling Omarea leaves it exactly as it is.
+# Everything it adds to your own files sits between "Omurea (Thurea) begin" and "end" lines,
+# so `omurea uninstall` takes out exactly that and nothing else. Thurea's protection itself is
+# not part of Omurea: uninstalling Omurea leaves it exactly as it is.
 set -u
 
 VERSION=$(cat /usr/share/thurea/VERSION 2>/dev/null || echo dev)   # Thurea's version: they ship together
 # omarchy-shell refuses to run without OMARCHY_PATH, which only the desktop session sets. Thurea's
-# updates run Omarea from the package (pacman, as root, then as each user), where it isn't set,
-# so the running shell was never told about a new Omarea. Find it the way Omarchy itself does.
+# updates run Omurea from the package (pacman, as root, then as each user), where it isn't set,
+# so the running shell was never told about a new Omurea. Find it the way Omarchy itself does.
 if [ -z "${OMARCHY_PATH:-}" ]; then
   if [ -f /usr/share/omarchy/default/bash/env-bootstrap ]; then
     OMARCHY_PATH=$(bash -c '. /usr/share/omarchy/default/bash/env-bootstrap >/dev/null 2>&1; printf %s "${OMARCHY_PATH:-}"')
@@ -30,15 +30,39 @@ if [ -z "${OMARCHY_PATH:-}" ]; then
   fi
   [ -n "${OMARCHY_PATH:-}" ] && [ -d "$OMARCHY_PATH" ] && export OMARCHY_PATH || unset OMARCHY_PATH
 fi
-ID=thurea.omarea
-OLD_ID=thurea.omarchy                 # the bar plugin's id before it became Omarea
-SRC=${OMAREA_PLUGIN_SRC:-/usr/share/thurea/omarchy-plugin}
+ID=thurea.omurea
+# The bar plugin's earlier ids: Omarea's (Omurea's name until 1.1.6) and the plugin before it.
+# Their links, checkouts and places in the bar move over to Omurea.
+OLD_IDS=(thurea.omarea thurea.omarchy)
+SRC=${OMUREA_PLUGIN_SRC:-${OMAREA_PLUGIN_SRC:-/usr/share/thurea/omarchy-plugin}}
 CFG=${XDG_CONFIG_HOME:-$HOME/.config}
 OMA=$CFG/omarchy
 MARKS=$CFG/thurea
-STATE_DIR=${XDG_STATE_HOME:-$HOME/.local/state}/omarea
-BEGIN="Omarea (Thurea) begin"
-END="Omarea (Thurea) end"
+STATE_DIR=${XDG_STATE_HOME:-$HOME/.local/state}/omurea
+OLD_STATE_DIR=${XDG_STATE_HOME:-$HOME/.local/state}/omarea
+BEGIN="Omurea (Thurea) begin"
+END="Omurea (Thurea) end"
+# Blocks Omarea added to your files: taken out like Omurea's own, and replaced by them.
+OLD_BEGIN="Omarea (Thurea) begin"
+OLD_END="Omarea (Thurea) end"
+
+# Omurea was called Omarea: its marks (taken out, in the bar, installed version), settings and
+# state carry over under the new names, so an update keeps every choice you made.
+migrate_names() {
+  local m from to
+  if [ -d "$MARKS" ]; then
+    for m in .omarea-off:.omurea-off .omarea-bar:.omurea-bar .omarea-installed:.omurea-installed omarea.conf:omurea.conf; do
+      from=$MARKS/${m%%:*} to=$MARKS/${m#*:}
+      [ -e "$from" ] || continue
+      [ -e "$to" ] || mv -f "$from" "$to" 2>/dev/null
+      rm -f "$from"
+    done
+  fi
+  if [ -d "$OLD_STATE_DIR" ] && [ ! -L "$OLD_STATE_DIR" ] && [ ! -e "$STATE_DIR" ]; then
+    mv "$OLD_STATE_DIR" "$STATE_DIR" 2>/dev/null
+  fi
+  return 0
+}
 RUNTIME=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
 WAYBAR_SIGNAL=13
 
@@ -62,9 +86,10 @@ say() { [ "${QUIET:-0}" = 1 ] || printf '%s\n' "$*"; }
 
 # ── Which Omarchy is this? ──
 # 4: omarchy-shell (Quickshell) draws the bar, menus and notifications.
-# 3: Waybar, Walker and mako.  0: not Omarchy (Omarea leaves the desktop alone).
+# 3: Waybar, Walker and mako.  0: not Omarchy (Omurea leaves the desktop alone).
 omarchy_gen() {
-  if [ -n "${OMAREA_OMARCHY:-}" ]; then echo "$OMAREA_OMARCHY"; return; fi
+  local forced=${OMUREA_OMARCHY:-${OMAREA_OMARCHY:-}}
+  if [ -n "$forced" ]; then echo "$forced"; return; fi
   local p=${OMARCHY_PATH:-}
   if { [ -n "$p" ] && [ -f "$p/shell/shell.qml" ]; } || [ -f /usr/share/omarchy/shell/shell.qml ] ||
      [ -f "$HOME/.local/share/omarchy/shell/shell.qml" ]; then
@@ -78,7 +103,7 @@ omarchy_gen() {
 
 shell_up() { have omarchy-shell && [ "$(omarchy-shell shell ping 2>/dev/null)" != "" ]; }
 
-# A call to the Omarea widget in the running shell; true if it answered.
+# A call to the Omurea widget in the running shell; true if it answered.
 ipc() {
   have omarchy-shell || return 1
   local out
@@ -92,24 +117,24 @@ ipc() {
 notify() {
   local urgency=$1 glyph=$2 head=$3 body=$4; shift 4
   if have omarchy-notification-send; then
-    local args=(--app-name Omarea -g "$glyph" -u "$urgency" "$head" "$body")
+    local args=(--app-name Omurea -g "$glyph" -u "$urgency" "$head" "$body")
     [ $# -ge 2 ] && args+=(--action "$@")
     omarchy-notification-send "${args[@]}" >/dev/null 2>&1 && return 0
   fi
   if have notify-send; then
-    notify-send -a Omarea -i omarea -u "$urgency" "$glyph  $head" "$body" >/dev/null 2>&1
+    notify-send -a Omurea -i omurea -u "$urgency" "$glyph  $head" "$body" >/dev/null 2>&1
   fi
 }
 
-notifications_on() { ! grep -qx 'notifications=off' "$MARKS/omarea.conf" 2>/dev/null; }
+notifications_on() { ! grep -qx 'notifications=off' "$MARKS/omurea.conf" 2>/dev/null; }
 
 # ── Opening things ──
 
-# Omarea, the app: the one Thurea window, on a page ("" home, family, phone, newphone,
+# Omurea, the app: the one Thurea window, on a page ("" home, family, phone, newphone,
 # downloads, settings).
 app() {   # app [PAGE]
   if ! have thurea; then
-    notify normal "$G_OFF" "Omarea couldn't open" "Thurea isn't installed. (omarea doctor)"
+    notify normal "$G_OFF" "Omurea couldn't open" "Thurea isn't installed. (omurea doctor)"
     echo "Thurea isn't installed." >&2; return 1
   fi
   if [ -n "${1:-}" ]; then thurea control-center --page "$1"; else thurea control-center; fi
@@ -131,14 +156,14 @@ reapply() {
   fi
 }
 
-# Check GitHub for a newer signed Thurea now (Omarea comes with it). It checks by itself every
+# Check GitHub for a newer signed Thurea now (Omurea comes with it). It checks by itself every
 # 15 minutes too; any signed-in user may start the check (Thurea's polkit rule).
 update() {
   if ! systemctl start --no-block thurea-update.service 2>/dev/null; then
     notify normal "$G_BAD" "Couldn't check for updates" "Thurea checks GitHub by itself every 15 minutes."
     return 1
   fi
-  notify low "$G_REAPPLY" "Checking for updates" "Omarea updates with Thurea. Settings → Updates shows the result."
+  notify low "$G_REAPPLY" "Checking for updates" "Omurea updates with Thurea. Settings → Updates shows the result."
   local before; before=$(stat -c %Y /var/lib/thurea/update.json 2>/dev/null || echo 0)
   for _ in $(seq 60); do
     [ "$(stat -c %Y /var/lib/thurea/update.json 2>/dev/null || echo 0)" != "$before" ] && break
@@ -163,9 +188,9 @@ waybar_status() {
         text: (if $state == "ok" then $ok elif $state == "unknown" then $off elif $state == "stale" then $wait else $bad end),
         alt: $state,
         class: ([if $state == "ok" then "protected" else "attention" end] + (if $n > 0 then ["waiting"] else [] end)),
-        tooltip: ([ "Omarea · " + ($s.line // "") ]
+        tooltip: ([ "Omurea · " + ($s.line // "") ]
           + (if $n > 0 then ["\($n) family request\(if $n == 1 then "" else "s" end) waiting"] else [] end)
-          + ["", "Click: open Omarea"] | join("\n"))
+          + ["", "Click: open Omurea"] | join("\n"))
       }'
 }
 
@@ -211,11 +236,11 @@ check() {
   while IFS= read -r line; do
     k=$(jq -r .k <<<"$line")
     case $k in
-      bad)  notify critical "$G_BAD" "Protection needs attention" "$(jq -r .line <<<"$line"). Thurea is putting it back." "Re-apply now" omarea reapply ;;
+      bad)  notify critical "$G_BAD" "Protection needs attention" "$(jq -r .line <<<"$line"). Thurea is putting it back." "Re-apply now" omurea reapply ;;
       back) notify low "$G_OK" "Protected again" "This computer is fully protected by Thurea." ;;
-      one)  notify normal "$G_FAMILY" "$(jq -r '.child + " is asking"' <<<"$line")" "$(jq -r '"For " + .label + ". Approve or decline in Family."' <<<"$line")" "Open Family" omarea family ;;
-      many) notify normal "$G_FAMILY" "$(jq -r '"\(.n) family requests"' <<<"$line")" "Waiting for a parent in Family." "Open Family" omarea family ;;
-      low)  notify low "$G_TIME" "$(jq -r '.child + ": \(.left) min left"' <<<"$line")" "Screen time for today is nearly used up." "Open Family" omarea family ;;
+      one)  notify normal "$G_FAMILY" "$(jq -r '.child + " is asking"' <<<"$line")" "$(jq -r '"For " + .label + ". Approve or decline in Family."' <<<"$line")" "Open Family" omurea family ;;
+      many) notify normal "$G_FAMILY" "$(jq -r '"\(.n) family requests"' <<<"$line")" "Waiting for a parent in Family." "Open Family" omurea family ;;
+      low)  notify low "$G_TIME" "$(jq -r '.child + ": \(.left) min left"' <<<"$line")" "Screen time for today is nearly used up." "Open Family" omurea family ;;
     esac
   done < <(jq -c '.say[]' <<<"$out")
 }
@@ -223,11 +248,19 @@ check() {
 # ── Your files: marked blocks ──
 
 has_block() { [ -f "$1" ] && grep -qF "$BEGIN" "$1"; }
+# Ours, under either name (Omurea's blocks, or Omarea's from before the rename)?
+any_block() { [ -f "$1" ] && grep -qF -e "$BEGIN" -e "$OLD_BEGIN" "$1"; }
+
+# Your file without our blocks (either name): awk, with extra awk args/program filters after.
+without_blocks() {   # without_blocks FILE [PRINT-CONDITION]
+  awk -v b="$BEGIN" -v e="$END" -v ob="$OLD_BEGIN" -v oe="$OLD_END" \
+    "index(\$0, b) || index(\$0, ob) { skip = 1 } !skip ${2:+&& $2} { print } index(\$0, e) || index(\$0, oe) { skip = 0 }" "$1"
+}
 
 drop_block() {   # drop_block FILE
-  [ -f "$1" ] && has_block "$1" || return 0
-  local tmp; tmp=$(mktemp "$1.omarea.XXXXXX") || return 1
-  awk -v b="$BEGIN" -v e="$END" 'index($0, b) { skip = 1 } !skip { print } index($0, e) { skip = 0 }' "$1" > "$tmp" \
+  [ -f "$1" ] && any_block "$1" || return 0
+  local tmp; tmp=$(mktemp "$1.omurea.XXXXXX") || return 1
+  without_blocks "$1" > "$tmp" \
     && cat "$tmp" > "$1"; rm -f "$tmp"
 }
 
@@ -243,8 +276,8 @@ append_block() {   # append_block FILE (block on stdin)
 # the rest of it looks like.
 menu_entries() {
   cat <<EOF
-  // $BEGIN: added by \`omarea install\`; \`omarea uninstall\` removes it
-  "omarea": {"icon":"$G_OK","label":"Omarea","action":"omarea open","description":"Thurea family protection parental controls screen time requests phone setup video downloads"},
+  // $BEGIN: added by \`omurea install\`; \`omurea uninstall\` removes it
+  "omurea": {"icon":"$G_OK","label":"Omurea","action":"omurea open","description":"Thurea family protection parental controls screen time requests phone setup video downloads"},
   // $END
 EOF
 }
@@ -255,7 +288,7 @@ install_menu() {
   [ -s "$f" ] || printf '{\n}\n' > "$f"
   drop_block "$f"
   grep -q '^[[:space:]]*{' "$f" || return 1       # not the object we know: leave it alone
-  tmp=$(mktemp "$f.omarea.XXXXXX") || return 1
+  tmp=$(mktemp "$f.omurea.XXXXXX") || return 1
   local entries; entries=$(menu_entries)
   awk -v entries="$entries" '!done && /^[[:space:]]*{/ { print; print entries; done = 1; next } { print }' "$f" > "$tmp" \
     && cat "$tmp" > "$f"; rm -f "$tmp"
@@ -275,7 +308,7 @@ bindings_file() {
 # Is one of our keys already bound by you (outside our block)?
 keys_taken() {   # keys_taken FILE GEN
   [ -f "$1" ] || return 1
-  local body; body=$(awk -v b="$BEGIN" -v e="$END" 'index($0, b) { skip = 1 } !skip && !/^[[:space:]]*(--|#)/ { print } index($0, e) { skip = 0 }' "$1")
+  local body; body=$(without_blocks "$1" '!/^[[:space:]]*(--|#)/')
   if [ "$2" = 4 ]; then
     grep -qiE "\"(SUPER \+ CTRL \+ U|CTRL \+ SUPER \+ U)\"" <<<"$body"
   else
@@ -287,19 +320,19 @@ install_bindings() {   # install_bindings GEN
   local f; f=$(bindings_file "$1")
   [ -d "$CFG/hypr" ] || return 1
   if keys_taken "$f" "$1"; then
-    say "  ! SUPER + CTRL + U is already yours in $f: Omarea's keybindings left out"
+    say "  ! SUPER + CTRL + U is already yours in $f: Omurea's keybindings left out"
     drop_block "$f"; return 1
   fi
   if [ "$1" = 4 ]; then
     append_block "$f" <<EOF
--- $BEGIN: added by \`omarea install\`; \`omarea uninstall\` removes it
-o.bind("$KEY_OPEN_LUA", "Omarea", "omarea open")
+-- $BEGIN: added by \`omurea install\`; \`omurea uninstall\` removes it
+o.bind("$KEY_OPEN_LUA", "Omurea", "omurea open")
 -- $END
 EOF
   else
     append_block "$f" <<EOF
-# $BEGIN: added by \`omarea install\`; \`omarea uninstall\` removes it
-bindd = $KEY_OPEN_CONF, Omarea, exec, omarea open
+# $BEGIN: added by \`omurea install\`; \`omurea uninstall\` removes it
+bindd = $KEY_OPEN_CONF, Omurea, exec, omurea open
 # $END
 EOF
   fi
@@ -307,25 +340,25 @@ EOF
   return 0
 }
 
-# ── The app launcher: Thurea's one entry (thurea.desktop), named Omarea on Omarchy ──
+# ── The app launcher: Thurea's one entry (thurea.desktop), named Omurea on Omarchy ──
 # A file of the same name in your own applications folder takes the system one's place, so the
-# launcher shows one app, Omarea, and never Thurea next to it.
+# launcher shows one app, Omurea, and never Thurea next to it.
 LAUNCHER=${XDG_DATA_HOME:-$HOME/.local/share}/applications/thurea.desktop
 
 install_launcher() {
-  # Yours (no Omarea mark)? Left alone.
-  [ -f "$LAUNCHER" ] && ! grep -qF "$BEGIN" "$LAUNCHER" && return 1
+  # Yours (no Omurea or Omarea mark)? Left alone.
+  [ -f "$LAUNCHER" ] && ! any_block "$LAUNCHER" && return 1
   mkdir -p "$(dirname "$LAUNCHER")"
   cat > "$LAUNCHER" <<EOF
-# $BEGIN: added by \`omarea install\`; \`omarea uninstall\` removes it
+# $BEGIN: added by \`omurea install\`; \`omurea uninstall\` removes it
 [Desktop Entry]
 Type=Application
-Name=Omarea
+Name=Omurea
 GenericName=Family protection
 Comment=Thurea made for Omarchy: protection, family, phones, video downloads and settings in one app
-Exec=omarea open
-TryExec=omarea
-Icon=omarea
+Exec=omurea open
+TryExec=omurea
+Icon=omurea
 Terminal=false
 Categories=System;Security;
 Keywords=thurea;family;parental;children;kids;screen time;approve;phone;android;qr;download;video;protection;
@@ -337,7 +370,7 @@ EOF
 }
 
 remove_launcher() {
-  grep -qF "$BEGIN" "$LAUNCHER" 2>/dev/null && rm -f "$LAUNCHER"
+  any_block "$LAUNCHER" && rm -f "$LAUNCHER"
   return 0
 }
 
@@ -349,7 +382,7 @@ shell_json() { echo "$OMA/shell.json"; }
 edit_shell_json() {   # edit_shell_json FILTER [jq args...]
   local f; f=$(shell_json)
   [ -f "$f" ] && have jq || return 1
-  local tmp; tmp=$(mktemp "$f.omarea.XXXXXX") || return 1
+  local tmp; tmp=$(mktemp "$f.omurea.XXXXXX") || return 1
   if jq "$@" "$f" > "$tmp" 2>/dev/null && [ -s "$tmp" ]; then
     cmp -s "$tmp" "$f" || cat "$tmp" > "$f"     # in place: the shell watches this file
     rm -f "$tmp"
@@ -363,13 +396,26 @@ in_shell_json() {   # in_shell_json ID
   [ -f "$f" ] && have jq && jq -e --arg id "$1" '[.. | objects | select(.id? == $id)] | length > 0' "$f" >/dev/null 2>&1
 }
 
+# Does shell.json name this plugin anywhere (in the bar, or in its list of plugins)?
+mentions_id() {   # mentions_id ID
+  local f; f=$(shell_json)
+  [ -f "$f" ] && have jq && jq -e --arg id "$1" '[.. | select(. == $id or (type == "object" and .id? == $id))] | length > 0' "$f" >/dev/null 2>&1
+}
+
+# Take a plugin out of shell.json: out of the bar and the list of plugins.
+drop_id() {   # drop_id ID
+  edit_shell_json --arg id "$1" '
+    (if .bar.layout then .bar.layout |= with_entries(.value |= (if type == "array" then map(select(.id? != $id)) else . end)) else . end)
+    | (if .plugins then .plugins |= map(select(.id? != $id and . != $id)) else . end)'
+}
+
 link_plugin() {
   [ -f "$SRC/manifest.json" ] || return 1
   mkdir -p "$OMA/plugins"
-  local link=$OMA/plugins/$ID old=$OMA/plugins/$OLD_ID
+  local link=$OMA/plugins/$ID old_id old
   # Added with `omarchy plugin add` (a git checkout)? A checkout of Thurea's own repository stays
   # at the commit it was cloned at, while the package's copy updates itself from signed releases:
-  # move the checkout aside (to Omarea's state folder, where Omarchy doesn't look) and link the
+  # move the checkout aside (to Omurea's state folder, where Omarchy doesn't look) and link the
   # package's copy, so the widget updates with Thurea. Any other folder there is yours: left alone.
   if [ -d "$link" ] && [ ! -L "$link" ]; then
     if grep -qi 'github\.com[:/]ShaddickDev/thurea' "$link/.git/config" 2>/dev/null; then
@@ -379,22 +425,32 @@ link_plugin() {
   elif [ "$(readlink "$link" 2>/dev/null)" != "$SRC" ]; then
     rm -f "$link"; ln -s "$SRC" "$link"
   fi
-  # The pre-Omarea plugin: its link goes (Omarea replaces it), and its place in the bar moves
-  # over to Omarea so nothing jumps.
-  [ -L "$old" ] && rm -f "$old"
+  # The plugin under its earlier ids (Omarea, and the one before it): its link goes (Omurea
+  # replaces it), a checkout of Thurea's repository goes aside as above, and its place in the bar
+  # moves over to Omurea so nothing jumps.
+  for old_id in "${OLD_IDS[@]}"; do
+    old=$OMA/plugins/$old_id
+    if [ -L "$old" ]; then
+      rm -f "$old"
+    elif [ -d "$old" ] && grep -qi 'github\.com[:/]ShaddickDev/thurea' "$old/.git/config" 2>/dev/null; then
+      mkdir -p "$STATE_DIR" && rm -rf "$STATE_DIR/git-checkout" && mv "$old" "$STATE_DIR/git-checkout"
+    fi
+    if mentions_id "$old_id"; then
+      if in_shell_json "$ID"; then drop_id "$old_id"
+      else edit_shell_json --arg old "$old_id" --arg id "$ID" \
+        'walk(if type == "object" and .id? == $old then .id = $id elif . == $old then $id else . end)'
+      fi
+      touch "$MARKS/.omurea-bar"
+      shell_up && omarchy-shell -q shell reloadConfig >/dev/null 2>&1
+    fi
+  done
   # The old plugin was placed in the bar once already: if it isn't there now, you took it out,
-  # and Omarea respects that the same way.
-  [ -e "$MARKS/.omarchy-bar" ] && { touch "$MARKS/.omarea-bar"; rm -f "$MARKS/.omarchy-bar"; }
-  if in_shell_json "$OLD_ID"; then
-    edit_shell_json --arg old "$OLD_ID" --arg id "$ID" \
-      'walk(if type == "object" and .id? == $old then .id = $id else . end)'
-    touch "$MARKS/.omarea-bar"
-    shell_up && omarchy-shell -q shell reloadConfig >/dev/null 2>&1
-  fi
+  # and Omurea respects that the same way.
+  [ -e "$MARKS/.omarchy-bar" ] && { touch "$MARKS/.omurea-bar"; rm -f "$MARKS/.omarchy-bar"; }
   return 0
 }
 
-# Put Omarea in the bar: through the running shell if there is one, else in shell.json.
+# Put Omurea in the bar: through the running shell if there is one, else in shell.json.
 enable_in_bar() {
   in_shell_json "$ID" && return 0
   if shell_up; then
@@ -416,11 +472,11 @@ disable_plugin() {
   fi
   # And from the file, in case the shell isn't running (a third-party plugin is enabled exactly
   # when its id appears there).
-  in_shell_json "$ID" && edit_shell_json --arg id "$ID" '
-    (if .bar.layout then .bar.layout |= with_entries(.value |= (if type == "array" then map(select(.id? != $id)) else . end)) else . end)
-    | (if .plugins then .plugins |= map(select(.id? != $id and . != $id)) else . end)'
-  local link=$OMA/plugins/$ID
-  [ -L "$link" ] && rm -f "$link"
+  local id
+  for id in "$ID" "${OLD_IDS[@]}"; do
+    mentions_id "$id" && drop_id "$id"
+    [ -L "$OMA/plugins/$id" ] && rm -f "$OMA/plugins/$id"
+  done
   shell_up && omarchy-shell shell rescanPlugins >/dev/null 2>&1
   return 0
 }
@@ -434,36 +490,36 @@ install_waybar() {
   [ -f "$c" ] || return 1
   remove_waybar_quiet
   grep -q '"modules-right"[[:space:]]*:[[:space:]]*\[' "$c" || return 1
-  tmp=$(mktemp "$c.omarea.XXXXXX") || return 1
+  tmp=$(mktemp "$c.omurea.XXXXXX") || return 1
   # The module first in modules-right, and its definition right after the opening brace.
   awk -v b="$BEGIN" -v e="$END" -v sig="$WAYBAR_SIGNAL" '
     !opened && /^[[:space:]]*{/ {
       print
-      print "  // " b ": added by `omarea install`; `omarea uninstall` removes it"
-      print "  \"custom/omarea\": {"
-      print "    \"exec\": \"omarea status --waybar\","
+      print "  // " b ": added by `omurea install`; `omurea uninstall` removes it"
+      print "  \"custom/omurea\": {"
+      print "    \"exec\": \"omurea status --waybar\","
       print "    \"return-type\": \"json\","
       print "    \"interval\": 30,"
       print "    \"signal\": " sig ","
-      print "    \"on-click\": \"omarea open\","
+      print "    \"on-click\": \"omurea open\","
       print "    \"tooltip\": true"
       print "  },"
       print "  // " e
       opened = 1; next
     }
     !placed && /"modules-right"[[:space:]]*:[[:space:]]*\[/ {
-      sub(/"modules-right"[[:space:]]*:[[:space:]]*\[/, "&\"custom/omarea\", "); placed = 1
+      sub(/"modules-right"[[:space:]]*:[[:space:]]*\[/, "&\"custom/omurea\", "); placed = 1
     }
     { print }' "$c" > "$tmp" && cat "$tmp" > "$c"; rm -f "$tmp"
   if [ -f "$s" ]; then
     append_block "$s" <<EOF
-/* $BEGIN: added by \`omarea install\`; \`omarea uninstall\` removes it */
-#custom-omarea {
+/* $BEGIN: added by \`omurea install\`; \`omurea uninstall\` removes it */
+#custom-omurea {
   min-width: 12px;
   margin: 0 7.5px;
 }
 
-#custom-omarea.attention {
+#custom-omurea.attention {
   color: #a55555;
 }
 /* $END */
@@ -476,9 +532,12 @@ remove_waybar_quiet() {
   local c=$WAYBAR/config.jsonc
   [ -f "$c" ] || return 0
   drop_block "$c"
-  if grep -qF '"custom/omarea"' "$c"; then
-    sed -i -e 's/"custom\/omarea",[[:space:]]*//' -e 's/,[[:space:]]*"custom\/omarea"//' -e 's/"custom\/omarea"//' "$c"
-  fi
+  local m
+  for m in omurea omarea; do   # Omarea's module too, from before the rename
+    if grep -qF "\"custom/$m\"" "$c"; then
+      sed -i -e "s/\"custom\\/$m\",[[:space:]]*//" -e "s/,[[:space:]]*\"custom\\/$m\"//" -e "s/\"custom\\/$m\"//" "$c"
+    fi
+  done
   drop_block "$WAYBAR/style.css"
 }
 
@@ -497,46 +556,46 @@ install() {   # install [--auto]
   local gen; gen=$(omarchy_gen)
   [ "$gen" = 0 ] && { say "This isn't Omarchy: nothing to fit in (Thurea in the app launcher is your Thurea app)."; return 0; }
   mkdir -p "$MARKS"
-  if [ -e "$MARKS/.omarea-off" ]; then
-    [ $auto = 1 ] && return 0          # you took Omarea out: Thurea's updates respect that
-    rm -f "$MARKS/.omarea-off"
+  if [ -e "$MARKS/.omurea-off" ]; then
+    [ $auto = 1 ] && return 0          # you took Omurea out: Thurea's updates respect that
+    rm -f "$MARKS/.omurea-off"
   fi
-  say "Omarea $VERSION for Omarchy $gen"
+  say "Omurea $VERSION for Omarchy $gen"
   if [ "$gen" = 4 ]; then
     if link_plugin; then say "  ✓ shell plugin $ID"; else say "  ✗ the plugin isn't at $SRC (is Thurea installed?)"; fi
-    # The shell hot-reloads plugins by watching ~/.config/omarchy/plugins, but Omarea is a link to
+    # The shell hot-reloads plugins by watching ~/.config/omarchy/plugins, but Omurea is a link to
     # the package's copy, which the watch doesn't follow: after an update the bar kept running the
-    # old Omarea until you logged out. A new version, so reload the plugins (as `omarchy plugin
+    # old Omurea until you logged out. A new version, so reload the plugins (as `omarchy plugin
     # update` does); otherwise a rescan is enough.
     if shell_up; then
-      if [ "$(cat "$MARKS/.omarea-installed" 2>/dev/null)" != "$VERSION" ]; then
-        omarchy-shell shell reloadPlugins >/dev/null 2>&1 && say "  ✓ the bar now runs Omarea $VERSION"
+      if [ "$(cat "$MARKS/.omurea-installed" 2>/dev/null)" != "$VERSION" ]; then
+        omarchy-shell shell reloadPlugins >/dev/null 2>&1 && say "  ✓ the bar now runs Omurea $VERSION"
       else
         omarchy-shell shell rescanPlugins >/dev/null 2>&1
       fi
     fi
-    # In the bar once; if you take it out of the bar later, that's respected (`omarea install`
+    # In the bar once; if you take it out of the bar later, that's respected (`omurea install`
     # by hand puts it back).
-    if [ $auto = 0 ] || [ ! -e "$MARKS/.omarea-bar" ]; then
-      if enable_in_bar; then touch "$MARKS/.omarea-bar"; say "  ✓ in the bar (right)"
+    if [ $auto = 0 ] || [ ! -e "$MARKS/.omurea-bar" ]; then
+      if enable_in_bar; then touch "$MARKS/.omurea-bar"; say "  ✓ in the bar (right)"
       else say "  … the bar: added when you next log in"; fi
     fi
-    install_menu && say "  ✓ Omarea in the Omarchy menu (SUPER + SPACE)"
+    install_menu && say "  ✓ Omurea in the Omarchy menu (SUPER + SPACE)"
   else
-    if install_waybar; then say "  ✓ Waybar module"; else say "  ! Waybar's config.jsonc isn't Omarchy's layout: add \"custom/omarea\" yourself (omarea doctor)"; fi
+    if install_waybar; then say "  ✓ Waybar module"; else say "  ! Waybar's config.jsonc isn't Omarchy's layout: add \"custom/omurea\" yourself (omurea doctor)"; fi
   fi
-  install_bindings "$gen" && say "  ✓ key: SUPER + CTRL + U opens Omarea"
-  install_launcher && say "  ✓ Omarea in the app launcher (one app: status, family, phones, downloads, settings)"
+  install_bindings "$gen" && say "  ✓ key: SUPER + CTRL + U opens Omurea"
+  install_launcher && say "  ✓ Omurea in the app launcher (one app: status, family, phones, downloads, settings)"
   rm -f "$STATE_DIR/check.json"
-  echo "$VERSION" > "$MARKS/.omarea-installed"
-  [ $auto = 1 ] || say "Done. Omarea follows your Omarchy theme; \`omarea doctor\` checks everything."
+  echo "$VERSION" > "$MARKS/.omurea-installed"
+  [ $auto = 1 ] || say "Done. Omurea follows your Omarchy theme; \`omurea doctor\` checks everything."
   return 0
 }
 
 uninstall() {
   local gen; gen=$(omarchy_gen)
   disable_plugin
-  rm -f "$MARKS/.omarea-bar" "$MARKS/.omarea-installed"
+  rm -f "$MARKS/.omurea-bar" "$MARKS/.omurea-installed"
   drop_block "$OMA/extensions/omarchy-menu.jsonc"
   have omarchy-shell && omarchy-shell -q omarchy.menu refresh >/dev/null 2>&1
   drop_block "$CFG/hypr/bindings.lua"; drop_block "$CFG/hypr/bindings.conf"
@@ -544,38 +603,38 @@ uninstall() {
   have hyprctl && hyprctl reload >/dev/null 2>&1
   remove_waybar_quiet; [ "$gen" = 3 ] && restart_waybar
   rm -rf "$STATE_DIR"
-  mkdir -p "$MARKS"; touch "$MARKS/.omarea-off"
-  say "Omarea is out of your desktop. Thurea's protection is unchanged (it isn't part of Omarea)."
-  say "Bring Omarea back any time with: omarea install"
+  mkdir -p "$MARKS"; touch "$MARKS/.omurea-off"
+  say "Omurea is out of your desktop. Thurea's protection is unchanged (it isn't part of Omurea)."
+  say "Bring Omurea back any time with: omurea install"
 }
 
-# ── doctor: everything Omarea depends on, one line each ──
+# ── doctor: everything Omurea depends on, one line each ──
 
 doctor() {
   local fails=0 gen; gen=$(omarchy_gen)
   ok()   { printf '  \033[32m✓\033[0m %s\n' "$*"; }
   bad()  { printf '  \033[31m✗\033[0m %s\n' "$*"; fails=$((fails + 1)); }
   note() { printf '  \033[33m!\033[0m %s\n' "$*"; }
-  echo "Omarea $VERSION"
+  echo "Omurea $VERSION"
   if have thurea; then
     local st; st=$(status_json)
     ok "Thurea $(jq -r '.version // ""' <<<"$st" 2>/dev/null)"
     case $(jq -r .state <<<"$st" 2>/dev/null) in
       ok) ok "$(jq -r .line <<<"$st")" ;;
-      *) bad "$(jq -r .line <<<"$st") (omarea reapply)" ;;
+      *) bad "$(jq -r .line <<<"$st") (omurea reapply)" ;;
     esac
   else
     bad "Thurea isn't installed: https://github.com/ShaddickDev/thurea#install"
   fi
   have jq && ok "jq" || bad "jq is missing (sudo pacman -S jq)"
-  # Thurea (and Omarea with it) updates itself from GitHub: is that switched on, and is it current?
+  # Thurea (and Omurea with it) updates itself from GitHub: is that switched on, and is it current?
   if [ -x /usr/lib/thurea/thurea-update ]; then
     if systemctl is-enabled -q thurea-update.timer 2>/dev/null; then ok "updates: checks GitHub every 15 minutes"
     else bad "updates are off (sudo systemctl enable --now thurea-update.timer)"; fi
     local up; up=$(/usr/lib/thurea/thurea-update --check 2>&1 | tail -n1)
     case $up in
       *"up to date"*) ok "$up" ;;
-      *"is available"*) note "$up: it installs within 15 minutes (now: omarea update)" ;;
+      *"is available"*) note "$up: it installs within 15 minutes (now: omurea update)" ;;
       *) note "update check: $up" ;;
     esac
   fi
@@ -583,45 +642,45 @@ doctor() {
     4)
       ok "Omarchy 4 (omarchy-shell)"
       [ -f "$SRC/manifest.json" ] && ok "plugin files in $SRC" || bad "plugin files missing from $SRC"
-      if [ -e "$OMA/plugins/$ID" ]; then ok "plugin linked in ~/.config/omarchy/plugins/$ID"; else bad "plugin not linked (omarea install)"; fi
+      if [ -e "$OMA/plugins/$ID" ]; then ok "plugin linked in ~/.config/omarchy/plugins/$ID"; else bad "plugin not linked (omurea install)"; fi
       if have omarchy-plugin-validate && [ -e "$OMA/plugins/$ID" ]; then
         omarchy-plugin-validate "$OMA/plugins/$ID" >/dev/null 2>&1 && ok "plugin validates" || bad "plugin doesn't validate: omarchy plugin validate $OMA/plugins/$ID"
       fi
       if shell_up; then
         ok "omarchy-shell is running"
-        if ipc status >/dev/null; then ok "Omarea answers in the bar"; else bad "Omarea isn't in the bar (omarea install)"; fi
+        if ipc status >/dev/null; then ok "Omurea answers in the bar"; else bad "Omurea isn't in the bar (omurea install)"; fi
       else
         note "omarchy-shell isn't running here (run this from your desktop to check the bar)"
-        in_shell_json "$ID" && ok "Omarea is in shell.json" || note "Omarea isn't in shell.json yet"
+        in_shell_json "$ID" && ok "Omurea is in shell.json" || note "Omurea isn't in shell.json yet"
       fi
-      has_block "$OMA/extensions/omarchy-menu.jsonc" && ok "Omarea in the Omarchy menu" || bad "not in the Omarchy menu (omarea install)"
+      has_block "$OMA/extensions/omarchy-menu.jsonc" && ok "Omurea in the Omarchy menu" || bad "not in the Omarchy menu (omurea install)"
       have omarchy-notification-send && ok "Omarchy notifications" || note "omarchy-notification-send missing: notifications go through notify-send"
       ;;
     3)
       ok "Omarchy 3 (Waybar)"
-      grep -qF '"custom/omarea"' "$WAYBAR/config.jsonc" 2>/dev/null && ok "Waybar module" || bad "not in Waybar (omarea install)"
+      grep -qF '"custom/omurea"' "$WAYBAR/config.jsonc" 2>/dev/null && ok "Waybar module" || bad "not in Waybar (omurea install)"
       pgrep -x waybar >/dev/null 2>&1 && ok "Waybar is running" || note "Waybar isn't running"
       have notify-send && ok "notifications (notify-send)" || note "notify-send missing: no notifications"
       ;;
-    *) note "not Omarchy: Omarea leaves this desktop alone (Thurea in the app launcher is your Thurea app)" ;;
+    *) note "not Omarchy: Omurea leaves this desktop alone (Thurea in the app launcher is your Thurea app)" ;;
   esac
   if [ "$gen" != 0 ]; then
     local bf; bf=$(bindings_file "$gen")
     if [ ! -d "$CFG/hypr" ]; then note "no ~/.config/hypr: no keybindings"
     elif has_block "$bf"; then ok "key: SUPER + CTRL + U"
     elif keys_taken "$bf" "$gen"; then note "SUPER + CTRL + U is bound to something else in $bf"
-    else bad "keybinding missing (omarea install)"; fi
-    grep -qF "$BEGIN" "$LAUNCHER" 2>/dev/null && ok "Omarea in the app launcher" || bad "not in the app launcher (omarea install)"
+    else bad "keybinding missing (omurea install)"; fi
+    grep -qF "$BEGIN" "$LAUNCHER" 2>/dev/null && ok "Omurea in the app launcher" || bad "not in the app launcher (omurea install)"
     local colors=""
     for c in "$HOME/.local/state/omarchy/current/theme/colors.toml" "$OMA/current/theme/colors.toml"; do
       [ -f "$c" ] && { colors=$c; break; }
     done
     [ -n "$colors" ] && ok "theme colours: $(cat "$HOME/.local/state/omarchy/current/theme.name" "$OMA/current/theme.name" 2>/dev/null | head -n1)" \
       || note "no Omarchy colors.toml: the family centre uses its own light/dark colours"
-    notifications_on && ok "notifications on" || note "notifications off (omarea notifications on)"
+    notifications_on && ok "notifications on" || note "notifications off (omurea notifications on)"
   fi
-  [ -e "$MARKS/.omarea-off" ] && note "you uninstalled Omarea; \`omarea install\` brings it back"
-  if [ $fails = 0 ]; then echo "All good."; else echo "$fails problem(s). \`omarea install\` fixes most of them."; fi
+  [ -e "$MARKS/.omurea-off" ] && note "you uninstalled Omurea; \`omurea install\` brings it back"
+  if [ $fails = 0 ]; then echo "All good."; else echo "$fails problem(s). \`omurea install\` fixes most of them."; fi
   [ $fails = 0 ]
 }
 
@@ -635,24 +694,26 @@ in_terminal() {   # run "$@" in a terminal window and wait for a key
 
 usage() {
   cat <<EOF
-Omarea $VERSION: Thurea, made for Omarchy. One app: everything opens the same window.
+Omurea $VERSION: Thurea, made for Omarchy. One app: everything opens the same window.
 
-  omarea [open]              open Omarea (SUPER + CTRL + U; the app launcher; the bar)
-  omarea family              … on Family: requests, children, screen time, devices
-  omarea phone               … on Phones: a new or factory-reset phone
-  omarea keep-phone          … on Phones: a phone that's in use, nothing erased
-  omarea downloads           … on video downloads
-  omarea settings            … on Settings
-  omarea toggle              the bar panel, a quick look (Omarchy 4)
-  omarea reapply             re-apply Thurea's protection now
-  omarea update              check for a newer Thurea (and Omarea) now; also every 15 minutes
-  omarea status [--json | --waybar]
-  omarea notifications on | off | toggle | status
-  omarea install             fit Omarea into this Omarchy (bar, menu, key, launcher)
-  omarea uninstall           take Omarea out again (Thurea's protection stays)
-  omarea doctor              check everything Omarea needs
+  omurea [open]              open Omurea (SUPER + CTRL + U; the app launcher; the bar)
+  omurea family              … on Family: requests, children, screen time, devices
+  omurea phone               … on Phones: a new or factory-reset phone
+  omurea keep-phone          … on Phones: a phone that's in use, nothing erased
+  omurea downloads           … on video downloads
+  omurea settings            … on Settings
+  omurea toggle              the bar panel, a quick look (Omarchy 4)
+  omurea reapply             re-apply Thurea's protection now
+  omurea update              check for a newer Thurea (and Omurea) now; also every 15 minutes
+  omurea status [--json | --waybar]
+  omurea notifications on | off | toggle | status
+  omurea install             fit Omurea into this Omarchy (bar, menu, key, launcher)
+  omurea uninstall           take Omurea out again (Thurea's protection stays)
+  omurea doctor              check everything Omurea needs
 EOF
 }
+
+migrate_names
 
 case "${1:-open}" in
   open) app "" ;;
@@ -675,8 +736,8 @@ case "${1:-open}" in
   notifications)
     mkdir -p "$MARKS"
     case "${2:-status}" in
-      on) sed -i '/^notifications=/d' "$MARKS/omarea.conf" 2>/dev/null; echo "Omarea notifications on" ;;
-      off) sed -i '/^notifications=/d' "$MARKS/omarea.conf" 2>/dev/null; echo notifications=off >> "$MARKS/omarea.conf"; echo "Omarea notifications off" ;;
+      on) sed -i '/^notifications=/d' "$MARKS/omurea.conf" 2>/dev/null; echo "Omurea notifications on" ;;
+      off) sed -i '/^notifications=/d' "$MARKS/omurea.conf" 2>/dev/null; echo notifications=off >> "$MARKS/omurea.conf"; echo "Omurea notifications off" ;;
       toggle) if notifications_on; then "$0" notifications off; else "$0" notifications on; fi ;;
       status) notifications_on ;;
       *) usage >&2; exit 2 ;;
@@ -685,7 +746,7 @@ case "${1:-open}" in
   uninstall|remove) uninstall ;;
   doctor)
     if [ "${2:-}" = --terminal ]; then in_terminal "$0" doctor; else doctor; fi ;;
-  version|--version) echo "omarea $VERSION" ;;
+  version|--version) echo "omurea $VERSION" ;;
   help|-h|--help) usage ;;
   *) usage >&2; exit 2 ;;
 esac
