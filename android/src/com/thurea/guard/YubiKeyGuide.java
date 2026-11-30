@@ -55,7 +55,11 @@ public class YubiKeyGuide extends Activity {
         box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(48, 96, 48, 48);
-        box.setBackgroundColor(Color.rgb(22, 24, 29));
+        Ui.use(this);
+        box.setBackgroundColor(Ui.BG);
+        getWindow().setStatusBarColor(Ui.BG);
+        getWindow().setNavigationBarColor(Ui.BG);
+        Ui.lightBars(this);
         ScrollView sv = new ScrollView(this); sv.addView(box);
         setContentView(sv);
         seen(getIntent());
@@ -184,7 +188,7 @@ public class YubiKeyGuide extends Activity {
         box.addView(b);
     }
 
-    private void title(String s) { TextView t = new TextView(this); t.setText(s); t.setTextSize(24); t.setTextColor(Color.WHITE); t.setPadding(0, 0, 0, 24); box.addView(t); }
-    private void section(String s) { TextView t = new TextView(this); t.setText(s); t.setTextSize(18); t.setTypeface(null, Typeface.BOLD); t.setTextColor(Color.rgb(140, 200, 255)); t.setPadding(0, 40, 0, 8); box.addView(t); }
-    private void text(String s, int size) { TextView t = new TextView(this); t.setText(s); t.setTextSize(size); t.setTextColor(Color.rgb(225, 225, 225)); t.setLineSpacing(6, 1); box.addView(t); }
+    private void title(String s) { TextView t = new TextView(this); t.setText(s); t.setTextSize(24); t.setTextColor(Ui.TEXT); t.setPadding(0, 0, 0, 24); box.addView(t); }
+    private void section(String s) { TextView t = new TextView(this); t.setText(s); t.setTextSize(18); t.setTypeface(null, Typeface.BOLD); t.setTextColor(Ui.ACCENT); t.setPadding(0, 40, 0, 8); box.addView(t); }
+    private void text(String s, int size) { TextView t = new TextView(this); t.setText(s); t.setTextSize(size); t.setTextColor(Ui.TEXT); t.setLineSpacing(6, 1); box.addView(t); }
 }

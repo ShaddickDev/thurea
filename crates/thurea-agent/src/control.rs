@@ -316,6 +316,8 @@ fn handle(c: TcpStream, port: u16, token: &str, changes: &Mutex<()>, phones: &cr
             let key = s(&v, "key");
             let out = if matches!(key, "verses" | "animation") {
                 crate::prefs::set(key, v["on"] != false).map(|_| "Saved.".to_string())
+            } else if crate::prefs::is_choice(key) {
+                crate::prefs::choose(key, s(&v, "value")).map(|_| "Saved.".to_string())
             } else {
                 Err("unknown setting".into())
             };

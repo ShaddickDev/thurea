@@ -7,7 +7,11 @@
 //!   (with a real 24-bit hash collision planted) go through `thurea audit --engine bend`;
 //!   every verdict must equal the exact Rust `DomainSet`, across several Bend batches.
 //!
-//! Both skip when Bend isn't installed (`cargo install hvm bend-lang`); set
+//! * `design_tokens_match_bend`: `bend/design.bend` is the source of Thurea's visual hierarchy
+//!   (type scale, weights, shapes); `design/tokens.json`, which every app is generated from,
+//!   must be exactly what it computes.
+//!
+//! All skip when Bend isn't installed (`cargo install hvm bend-lang`); set
 //! `THUREA_REQUIRE_BEND=1` to make a missing Bend a failure instead.
 
 use std::collections::HashMap;
@@ -184,4 +188,30 @@ fn audit_fuzz_bend_matches_exact_matcher() {
     assert!(want.iter().any(|(h, _)| h == "rule.example"));
     assert!(!want.iter().any(|(h, _)| h == &format!("www.{cb}.com")));
     eprintln!("audit fuzz: {} hosts, {} blocked, {} hash collisions re-checked away", a.checked, a.blocked.len(), a.false_hits);
+}
+
+/// The order design/generate.py reads Bend's list in.
+const ROLES: [&str; 6] = ["display", "headline", "title", "body", "label", "caption"];
+const SHAPES: [&str; 7] = ["radius", "control", "tile", "button", "row", "pad", "gap"];
+
+#[test]
+fn design_tokens_match_bend() {
+    let tokens: serde_json::Value = serde_json::from_str(include_str!("../../../design/tokens.json")).unwrap();
+    let mut want = Vec::new();
+    for fam in ["standard", "expressive"] {
+        for r in ROLES {
+            let v = &tokens[fam]["type"][r];
+            for f in ["size", "line", "weight"] {
+                want.push(v[f].as_i64().unwrap() as usize);
+            }
+            want.push((v["tracking"].as_i64().unwrap() + 1000) as usize);
+        }
+        for s in SHAPES {
+            want.push(tokens[fam]["shape"][s].as_i64().unwrap() as usize);
+        }
+    }
+    let Some(b) = bend_or_skip() else { return };
+    let out = run_bend(&b, include_str!("../../../bend/design.bend"), "design");
+    let got = bend::parse_output(&out).unwrap_or_else(|| panic!("no result from bend:\n{out}"));
+    assert_eq!(got, want, "design/tokens.json is out of date: run design/generate.py");
 }

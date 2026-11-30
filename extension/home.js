@@ -10,6 +10,40 @@
     chrome.runtime.sendNativeMessage(FAMILY_HOST, msg, reply => resolve(chrome.runtime.lastError ? null : reply)));
   let animated = false;
 
+  // Settings → Appearance on this computer (the Thurea window): the popup wears the same theme.
+  // Kept in localStorage too, so the popup opens in it before Thurea answers.
+  const HUES = { blue: 255, green: 150, purple: 300, rose: 5, amber: 70 };
+  const VARS = ["--bg", "--card", "--raised", "--raised-hi", "--line", "--text", "--muted", "--faint", "--accent", "--accent-hi", "--on-accent", "--good", "--warn", "--bad", "--bad-soft"];
+  function expressive(accent, dark) {
+    const H = HUES[accent] || HUES.blue, c = (l, ch, h = H) => `oklch(${l}% ${ch} ${h})`;
+    return dark ? {
+      "--bg": c(14, .012), "--card": c(19, .018), "--raised": c(25, .024), "--raised-hi": c(30, .03), "--line": c(31, .03),
+      "--text": c(94, .01), "--muted": c(78, .03), "--faint": c(66, .03), "--accent": c(82, .13), "--accent-hi": c(87, .11), "--on-accent": c(22, .06),
+      "--good": c(80, .15, 150), "--warn": c(84, .14, 80), "--bad": c(74, .15, 25), "--bad-soft": c(28, .06, 25),
+    } : {
+      "--bg": c(97.5, .008), "--card": c(99.5, .004), "--raised": c(93, .02), "--raised-hi": c(89, .03), "--line": c(88, .025),
+      "--text": c(20, .02), "--muted": c(42, .03), "--faint": c(52, .03), "--accent": c(48, .17), "--accent-hi": c(54, .17), "--on-accent": "#ffffff",
+      "--good": c(50, .13, 150), "--warn": c(55, .13, 70), "--bad": c(52, .18, 25), "--bad-soft": c(93, .04, 25),
+    };
+  }
+  const light = matchMedia("(prefers-color-scheme: light)");
+  function look(theme, accent) {
+    const el = document.documentElement;
+    VARS.forEach(n => el.style.removeProperty(n));
+    const t = theme === "auto" || !theme ? (light.matches ? "light" : "") : theme === "dark" ? "" : theme;
+    if (t) el.dataset.theme = t; else delete el.dataset.theme;
+    if (theme === "expressive") {
+      el.dataset.shape = "expressive";
+      const v = expressive(accent, !light.matches);
+      for (const n in v) el.style.setProperty(n, v[n]);
+    } else delete el.dataset.shape;
+    try { localStorage.setItem("look", JSON.stringify([theme || "auto", accent || "blue"])); } catch {}
+  }
+  let saved = ["auto", "blue"];
+  try { saved = JSON.parse(localStorage.getItem("look")) || saved; } catch {}
+  look(...saved);
+  light.addEventListener("change", () => look(...saved));
+
   function mark(play) {
     if (animated) return;
     animated = true;
@@ -20,6 +54,8 @@
 
   function render(h) {
     const st = h.status || {}, v = h.verse || {}, p = h.prefs || {};
+    saved = [p.theme || "auto", p.accent || "blue"];
+    look(...saved);
     const ok = st.state === "ok";
     // The hierarchy of Thurea's window: whether this computer is protected is the title, and
     // the line under it says when it was checked or what's wrong.

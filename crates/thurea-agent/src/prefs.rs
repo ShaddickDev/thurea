@@ -3,10 +3,18 @@
 //!
 //!   verses     show the verse of the day (default on)
 //!   animation  draw the Thurea logo when the app opens (default on)
+//!   theme      auto (the system's, or the Omarchy theme), light, dark, black, or expressive
+//!              (Material You Expressive: tonal colours from `accent`, rounder and bolder)
+//!   accent     the colour Material You Expressive grows its palette from
 
 use std::path::PathBuf;
 
 pub const KEYS: &[(&str, bool)] = &[("verses", true), ("animation", true)];
+/// Settings with a few named values; the first is the default.
+pub const CHOICES: &[(&str, &[&str])] = &[
+    ("theme", &["auto", "light", "dark", "black", "expressive"]),
+    ("accent", &["blue", "green", "purple", "rose", "amber"]),
+];
 
 pub fn path() -> PathBuf {
     #[cfg(windows)]
@@ -30,6 +38,11 @@ pub fn load() -> serde_json::Map<String, serde_json::Value> {
             m.insert((*k).into(), (*d).into());
         }
     }
+    for (k, values) in CHOICES {
+        if !m.get(*k).and_then(|v| v.as_str()).is_some_and(|v| values.contains(&v)) {
+            m.insert((*k).into(), values[0].into());
+        }
+    }
     m
 }
 
@@ -41,8 +54,27 @@ pub fn set(key: &str, on: bool) -> Result<(), String> {
     if !KEYS.iter().any(|(k, _)| *k == key) {
         return Err(format!("unknown setting {key:?} (settings: {})", KEYS.iter().map(|k| k.0).collect::<Vec<_>>().join(", ")));
     }
+    save(key, on.into())
+}
+
+/// Sets a setting with named values (theme, accent).
+pub fn choose(key: &str, value: &str) -> Result<(), String> {
+    let Some((_, values)) = CHOICES.iter().find(|(k, _)| *k == key) else {
+        return Err(format!("unknown setting {key:?}"));
+    };
+    if !values.contains(&value) {
+        return Err(format!("{key} is one of {}", values.join(", ")));
+    }
+    save(key, value.into())
+}
+
+pub fn is_choice(key: &str) -> bool {
+    CHOICES.iter().any(|(k, _)| *k == key)
+}
+
+fn save(key: &str, v: serde_json::Value) -> Result<(), String> {
     let mut m = load();
-    m.insert(key.into(), on.into());
+    m.insert(key.into(), v);
     let p = path();
     std::fs::create_dir_all(p.parent().unwrap()).map_err(|e| e.to_string())?;
     let tmp = p.with_extension("tmp");
@@ -63,4 +95,18 @@ pub fn utc_offset() -> i64 {
         }
     }
     0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn choices_are_checked_before_anything_is_saved() {
+        assert!(is_choice("theme") && is_choice("accent") && !is_choice("verses"));
+        assert!(choose("theme", "neon").unwrap_err().contains("auto, light, dark, black, expressive"));
+        assert!(choose("colour", "blue").is_err());
+        // Defaults: the first value of each choice.
+        assert_eq!(CHOICES.iter().find(|c| c.0 == "theme").unwrap().1[0], "auto");
+    }
 }

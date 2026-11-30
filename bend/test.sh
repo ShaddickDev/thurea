@@ -14,3 +14,5 @@ else
   cargo test -p thurea-core --lib bend::
   cargo test -p thurea-core --test bend_props -- --nocapture
 fi
+# Every app's copy of the design tokens matches design/tokens.json.
+python3 design/generate.py --check

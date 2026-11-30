@@ -14,11 +14,133 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
-/** Small view kit shared by Thurea's screens: dark cards, list rows, top bar, buttons. */
+/**
+ * Small view kit shared by Thurea's screens: cards, list rows, top bar, buttons.
+ *
+ * Colours follow Settings → Appearance (`prefs` "theme"): Auto (the phone's light or dark mode),
+ * Light, Dark, Black (true black for OLED) or Material You Expressive (the wallpaper's colours on
+ * Android 12+, rounder shapes, bolder type). Type sizes, weights and shapes come from Tokens,
+ * generated from bend/design.bend: the same hierarchy as the Thurea window and the extension.
+ * Each screen calls use() before building its views.
+ */
 final class Ui {
-    static final int BG = 0xFF111318, CARD = 0xFF1B1E26, LINE = 0xFF2A2F3B, ACCENT = 0xFF8CC8FF,
-            TEXT = 0xFFECEEF2, MUTED = 0xFF9AA0AA, GOOD = 0xFF5DD39E, WARN = 0xFFFFB454, BAD = 0xFFFF6B6B;
+    static int BG, CARD, LINE, ACCENT, TEXT, MUTED, GOOD, WARN, BAD;
+    /** Icon tiles and pressed surfaces; highlighted cards; small print; text fields; text on ACCENT. */
+    static int RAISED, TINT, FAINT, FIELD, ON_ACCENT;
+    /** The verse card, and a card that reports something done. */
+    static int VERSE, VERSE_LINE, GOOD_TINT;
+    static boolean LIGHT, EXPRESSIVE;
+    static int[] T = Tokens.STANDARD;
+    static final String[] THEMES = { "auto", "light", "dark", "black", "expressive" };
+    static final String[] THEME_NAMES = { "Auto", "Light", "Dark", "Black", "Material You Expressive" };
+    static final String[] THEME_SUBS = { "Follows your phone's light or dark mode", "Bright and clean", "Easy on the eyes",
+        "True black, kind to OLED screens", "Your wallpaper's colours, rounder and bolder" };
     static final int MATCH = ViewGroup.LayoutParams.MATCH_PARENT, WRAP = ViewGroup.LayoutParams.WRAP_CONTENT;
+    private static String applied = "";
+
+    static { palette("dark", false, null); }
+
+    static String theme(Context c) { return c.getSharedPreferences("prefs", Context.MODE_PRIVATE).getString("theme", "auto"); }
+
+    private static boolean night(Context c) {
+        return (c.getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+            == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+    }
+
+    private static String key(Context c) { return theme(c) + "/" + night(c); }
+
+    /** Sets the colours and tokens for this screen. */
+    static void use(Context c) {
+        applied = key(c);
+        String t = theme(c);
+        palette(t, night(c), c);
+    }
+
+    /** Has the theme (or the phone's dark mode) changed since this screen was built? */
+    static boolean stale(Context c) { return !applied.equals(key(c)); }
+
+    private static void palette(String t, boolean night, Context c) {
+        EXPRESSIVE = "expressive".equals(t);
+        T = EXPRESSIVE ? Tokens.EXPRESSIVE : Tokens.STANDARD;
+        LIGHT = "light".equals(t) || (("auto".equals(t) || EXPRESSIVE) && !night);
+        if (LIGHT) {
+            BG = 0xFFF4F5F8; CARD = 0xFFFFFFFF; LINE = 0xFFE3E6EC; ACCENT = 0xFF2563EB; TEXT = 0xFF161A22; MUTED = 0xFF5D6573;
+            GOOD = 0xFF15803D; WARN = 0xFFB45309; BAD = 0xFFB91C1C;
+            RAISED = 0xFFEEF1F5; TINT = 0xFFE5EDFF; FAINT = 0xFF7B8290; FIELD = 0xFFF7F8FA; ON_ACCENT = 0xFFFFFFFF;
+            VERSE = 0xFFEFF4FF; VERSE_LINE = 0xFFCCDAF5; GOOD_TINT = 0xFFDCFCE7;
+        } else {
+            BG = 0xFF111318; CARD = 0xFF1B1E26; LINE = 0xFF2A2F3B; ACCENT = 0xFF8CC8FF; TEXT = 0xFFECEEF2; MUTED = 0xFF9AA0AA;
+            GOOD = 0xFF5DD39E; WARN = 0xFFFFB454; BAD = 0xFFFF6B6B;
+            RAISED = 0xFF262B36; TINT = 0xFF1E2A3A; FAINT = 0xFF7A808A; FIELD = 0xFF13161C; ON_ACCENT = 0xFF0E1116;
+            VERSE = 0xFF1C2433; VERSE_LINE = 0xFF2E3F5C; GOOD_TINT = 0xFF1E3A2A;
+        }
+        if ("black".equals(t)) {
+            BG = 0xFF000000; CARD = 0xFF0C0D10; LINE = 0xFF1F2228; RAISED = 0xFF16181D; TINT = 0xFF10202F; FIELD = 0xFF07080A;
+            VERSE = 0xFF0B1422; VERSE_LINE = 0xFF1E2E48;
+        }
+        // Material You: Android 12+ works out tonal palettes from the wallpaper.
+        if (EXPRESSIVE && c != null && android.os.Build.VERSION.SDK_INT >= 31) {
+            if (LIGHT) {
+                BG = sys(c, android.R.color.system_neutral1_50); CARD = sys(c, android.R.color.system_neutral1_10);
+                LINE = sys(c, android.R.color.system_neutral2_100); RAISED = sys(c, android.R.color.system_neutral2_100);
+                TEXT = sys(c, android.R.color.system_neutral1_900); MUTED = sys(c, android.R.color.system_neutral2_700); FAINT = sys(c, android.R.color.system_neutral2_500);
+                ACCENT = sys(c, android.R.color.system_accent1_600); ON_ACCENT = sys(c, android.R.color.system_accent1_0); TINT = sys(c, android.R.color.system_accent1_100);
+                FIELD = sys(c, android.R.color.system_neutral1_10);
+                VERSE = sys(c, android.R.color.system_accent3_50); VERSE_LINE = sys(c, android.R.color.system_accent3_100);
+            } else {
+                BG = sys(c, android.R.color.system_neutral1_900); CARD = blend(sys(c, android.R.color.system_neutral1_900), sys(c, android.R.color.system_neutral1_800), .45f);
+                LINE = sys(c, android.R.color.system_neutral2_700); RAISED = sys(c, android.R.color.system_neutral2_800);
+                TEXT = sys(c, android.R.color.system_neutral1_100); MUTED = sys(c, android.R.color.system_neutral2_200); FAINT = sys(c, android.R.color.system_neutral2_400);
+                ACCENT = sys(c, android.R.color.system_accent1_200); ON_ACCENT = sys(c, android.R.color.system_accent1_800); TINT = sys(c, android.R.color.system_accent1_700);
+                FIELD = sys(c, android.R.color.system_neutral1_900);
+                VERSE = sys(c, android.R.color.system_accent3_800); VERSE_LINE = sys(c, android.R.color.system_accent3_700);
+            }
+        }
+    }
+
+    private static int sys(Context c, int id) { return c.getColor(id); }
+
+    static int blend(int a, int b, float t) {
+        int r = Math.round(((a >> 16) & 255) + (((b >> 16) & 255) - ((a >> 16) & 255)) * t);
+        int g = Math.round(((a >> 8) & 255) + (((b >> 8) & 255) - ((a >> 8) & 255)) * t);
+        int bl = Math.round((a & 255) + ((b & 255) - (a & 255)) * t);
+        return 0xFF000000 | (r << 16) | (g << 8) | bl;
+    }
+
+    /** A token: Tokens.DISPLAY..CAPTION (size), or a shape (Tokens.RADIUS…). */
+    static int size(int role) { return T[role * 4]; }
+    static int shape(int which) { return T[which]; }
+
+    /** The typeface for a role: its weight from the tokens. */
+    static Typeface face(int role) { return Typeface.create(Typeface.SANS_SERIF, Math.min(1000, Math.max(1, T[role * 4 + 2])), false); }
+
+    /** Text in a role of the hierarchy: its size, weight and tracking. */
+    static TextView role(Context c, String s, int role, int color) {
+        TextView t = text(c, s, size(role), color);
+        t.setTypeface(face(role));
+        t.setLetterSpacing(T[role * 4 + 3] / 1000f);
+        return t;
+    }
+
+    /** The dialog theme that matches the screen. */
+    static int dialog() {
+        return LIGHT ? android.app.AlertDialog.THEME_DEVICE_DEFAULT_LIGHT : android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK;
+    }
+
+    /** Pressed views sink a little and spring back (more springy in Expressive). */
+    static void press(View v) {
+        v.setOnTouchListener((x, e) -> {
+            switch (e.getActionMasked()) {
+                case android.view.MotionEvent.ACTION_DOWN:
+                    x.animate().scaleX(.97f).scaleY(.97f).setDuration(90).setInterpolator(new android.view.animation.DecelerateInterpolator()).start(); break;
+                case android.view.MotionEvent.ACTION_UP: case android.view.MotionEvent.ACTION_CANCEL:
+                    x.animate().scaleX(1f).scaleY(1f).setDuration(EXPRESSIVE ? 380 : 220)
+                        .setInterpolator(EXPRESSIVE ? new android.view.animation.OvershootInterpolator(2.2f) : new android.view.animation.DecelerateInterpolator()).start(); break;
+                default: break;
+            }
+            return false;
+        });
+    }
 
     static int dp(Context c, float v) { return Math.round(v * c.getResources().getDisplayMetrics().density); }
 
@@ -26,6 +148,8 @@ final class Ui {
     static LinearLayout page(Activity a, View topBar) {
         a.getWindow().setStatusBarColor(BG);
         a.getWindow().setNavigationBarColor(BG);
+        a.getWindow().getDecorView().setBackgroundColor(BG);
+        lightBars(a);
         LinearLayout root = new LinearLayout(a);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(BG);
@@ -50,8 +174,8 @@ final class Ui {
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(dp(a, back ? 4 : 20), dp(a, 10), dp(a, 8), dp(a, 10));
         if (back) bar.addView(iconButton(a, "←", a::finish));
-        TextView t = text(a, title, back ? 20 : 26, TEXT);
-        t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        TextView t = role(a, title, back ? Tokens.TITLE : Tokens.DISPLAY, TEXT);
+        if (back) t.setTextSize(size(Tokens.TITLE) + 3);
         t.setPadding(dp(a, back ? 4 : 0), 0, 0, 0);
         bar.addView(t, new LinearLayout.LayoutParams(0, WRAP, 1));
         if (action != null) bar.addView(iconButton(a, action, onAction));
@@ -81,18 +205,29 @@ final class Ui {
     }
 
     static TextView title(Context c, String s, float sp) {
-        TextView t = text(c, s, sp, TEXT);
-        t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        TextView t = text(c, s, sp + (EXPRESSIVE ? 1 : 0), TEXT);
+        t.setTypeface(face(Tokens.TITLE));
         return t;
     }
 
     /** Small uppercase label above a group of cards. */
     static TextView section(Context c, String s) {
-        TextView t = text(c, s.toUpperCase(), 12, MUTED);
-        t.setLetterSpacing(0.08f);
-        t.setPadding(dp(c, 6), dp(c, 18), 0, dp(c, 8));
+        TextView t = role(c, s.toUpperCase(), Tokens.CAPTION, MUTED);
+        t.setPadding(dp(c, 6), dp(c, shape(Tokens.GAP) / 2f + 1), 0, dp(c, 8));
         return t;
     }
+
+    /** Status and navigation bar icons dark on light themes. */
+    static void lightBars(Activity a) {
+        View d = a.getWindow().getDecorView();
+        int f = d.getSystemUiVisibility();
+        f = LIGHT ? f | View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+                  : f & ~(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        d.setSystemUiVisibility(f);
+    }
+
+    /** Card radius in px: a little rounder than the window's, as phones are held close. */
+    static float radius(Context c) { return dp(c, shape(Tokens.RADIUS) + 4); }
 
     static GradientDrawable shape(int color, float radius, int stroke, int strokeColor) {
         GradientDrawable g = new GradientDrawable();
@@ -102,14 +237,15 @@ final class Ui {
     }
 
     static RippleDrawable ripple(int color, float radius) {
-        return new RippleDrawable(ColorStateList.valueOf(0x22FFFFFF), color == 0 ? null : shape(color, radius, 0, 0), shape(0xFFFFFFFF, radius, 0, 0));
+        return new RippleDrawable(ColorStateList.valueOf(LIGHT ? 0x14000000 : 0x22FFFFFF), color == 0 ? null : shape(color, radius, 0, 0), shape(0xFFFFFFFF, radius, 0, 0));
     }
 
     /** Rounded card; children are laid out vertically. */
     static LinearLayout card(Context c) {
         LinearLayout l = column(c);
-        l.setBackground(shape(CARD, dp(c, 20), 0, 0));
-        l.setPadding(dp(c, 20), dp(c, 18), dp(c, 20), dp(c, 18));
+        l.setBackground(shape(CARD, radius(c), LIGHT && !EXPRESSIVE ? 1 : 0, LINE));
+        int pad = shape(Tokens.PAD);
+        l.setPadding(dp(c, pad), dp(c, pad - 2), dp(c, pad), dp(c, pad - 2));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(MATCH, WRAP);
         lp.bottomMargin = dp(c, 12);
         l.setLayoutParams(lp);
@@ -144,14 +280,15 @@ final class Ui {
         LinearLayout r = new LinearLayout(c);
         r.setGravity(Gravity.CENTER_VERTICAL);
         r.setPadding(dp(c, 16), dp(c, 14), dp(c, 14), dp(c, 14));
-        ic.setBackground(shape(0xFF262B36, 999, 0, 0));
+        r.setMinimumHeight(dp(c, shape(Tokens.ROW)));
+        ic.setBackground(EXPRESSIVE ? shape(TINT, dp(c, shape(Tokens.TILE)), 0, 0) : shape(RAISED, 999, 0, 0));
         LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(dp(c, 44), dp(c, 44));
         ilp.rightMargin = dp(c, 14);
         r.addView(ic, ilp);
         LinearLayout tx = column(c);
-        tx.addView(title(c, title, 16));
+        tx.addView(title(c, title, size(Tokens.BODY) + 1));
         if (sub != null && !sub.isEmpty()) {
-            TextView s = text(c, sub, 13, MUTED);
+            TextView s = text(c, sub, size(Tokens.LABEL), MUTED);
             s.setSingleLine(true); s.setEllipsize(android.text.TextUtils.TruncateAt.END);
             tx.addView(s);
         }
@@ -194,14 +331,16 @@ final class Ui {
     /** Pill button: filled (accent) or outlined. */
     static Button button(Context c, String label, boolean filled, int color, Runnable r) {
         Button b = new Button(c);
-        b.setText(label); b.setAllCaps(false); b.setTextSize(15);
-        b.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        b.setTextColor(filled ? 0xFF0E1116 : color);
+        b.setText(label); b.setAllCaps(false); b.setTextSize(EXPRESSIVE ? 16 : 15);
+        b.setTypeface(face(Tokens.LABEL));
+        b.setTextColor(filled ? (color == ACCENT ? ON_ACCENT : 0xFF0E1116) : color);
         b.setStateListAnimator(null);
-        b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33FFFFFF),
-            shape(filled ? color : 0, 999, filled ? 0 : dp(c, 1), color), null));
-        b.setPadding(dp(c, 20), 0, dp(c, 20), 0);
-        b.setMinHeight(dp(c, 44)); b.setMinimumHeight(dp(c, 44));
+        int h = shape(Tokens.BUTTON) + 8;
+        b.setBackground(new RippleDrawable(ColorStateList.valueOf(LIGHT ? 0x22000000 : 0x33FFFFFF),
+            shape(filled ? color : (EXPRESSIVE ? RAISED : 0), 999, filled || EXPRESSIVE ? 0 : dp(c, 1), color), null));
+        b.setPadding(dp(c, EXPRESSIVE ? 24 : 20), 0, dp(c, EXPRESSIVE ? 24 : 20), 0);
+        b.setMinHeight(dp(c, h)); b.setMinimumHeight(dp(c, h));
+        press(b);
         b.setOnClickListener(v -> r.run());
         return b;
     }

@@ -67,6 +67,8 @@ Tray apps (no admin needed):
   thurea verse [--json]            Today's verse (NIV)
   thurea prefs [--json]            The tray apps' settings for this user
   thurea prefs set KEY on|off      verses (verse of the day), animation (logo on open)
+  thurea prefs set theme NAME      auto, light, dark, black or expressive (Material You Expressive)
+  thurea prefs set accent NAME     blue, green, purple, rose or amber (Expressive's colour)
   thurea desktop-status            This computer's protection, as JSON (for the tray apps)
 
 Videos (no admin needed):
@@ -331,13 +333,17 @@ fn dispatch(args: &[String]) -> Result<String, String> {
             })
         }
         "prefs" => match (args.get(1).map(String::as_str), args.get(2), args.get(3).map(String::as_str)) {
+            (Some("set"), Some(k), Some(v)) if prefs::is_choice(k) => {
+                prefs::choose(k, v)?;
+                Ok(String::new())
+            }
             (Some("set"), Some(k), Some(v @ ("on" | "off" | "true" | "false"))) => {
                 prefs::set(k, v == "on" || v == "true")?;
                 Ok(String::new())
             }
-            (Some("set"), _, _) => Err("usage: thurea prefs set KEY on|off".into()),
+            (Some("set"), _, _) => Err("usage: thurea prefs set KEY on|off  (or theme auto|light|dark|black|expressive, accent blue|green|purple|rose|amber)".into()),
             _ if args.iter().any(|a| a == "--json") => Ok(serde_json::Value::Object(prefs::load()).to_string()),
-            _ => Ok(prefs::load().iter().map(|(k, v)| format!("{k:<10} {}", if v.as_bool() == Some(true) { "on" } else { "off" })).collect::<Vec<_>>().join("\n")),
+            _ => Ok(prefs::load().iter().map(|(k, v)| format!("{k:<10} {}", v.as_str().unwrap_or(if v.as_bool() == Some(true) { "on" } else { "off" }))).collect::<Vec<_>>().join("\n")),
         },
         "desktop-status" => Ok(platform::desktop_status().to_string()),
         "help" | "--help" | "-h" => Ok(help()),

@@ -2,6 +2,36 @@
 
 Each release's section below is used as its GitHub release notes (`release/publish.sh`).
 
+## 1.1.4
+
+### Appearance: five themes, on every app
+- Settings → Appearance in the Thurea window (Linux and Windows) and on Android: **Auto** (follows
+  your desktop's Omarchy theme, or the system's light or dark mode), **Light**, **Dark**, **Black**
+  (true black for OLED screens) and **Material You Expressive**.
+- Material You Expressive: tonal colours grown from one accent (blue, green, purple, rose or amber
+  on a computer; your wallpaper's colours on Android 12 and later), rounder cards and buttons,
+  bolder headings and springier motion.
+- The browser extension's popup wears the theme chosen in the Thurea window, light ones included.
+- One hierarchy for every app: the type scale, weights, spacing and corner sizes are computed by
+  a Bend program (`bend/design.bend`) and generated into the window, the extension and Android
+  (`design/generate.py`), so they can't drift apart. A Bend test checks the saved tokens.
+
+### Cleaner window
+- No "Connected" badge in the top corner. A short confirmation with a tick appears when a change
+  applies (settings included); the corner only speaks up if Thurea can't be reached.
+- Buttons and cards respond to presses, and the theme changes smoothly.
+- The household setup page reads more clearly (*Start a new household* / *Join an existing
+  household*), and Settings → *Preview the Family setup* shows the setup screens on a computer
+  that's already set up, without changing anything.
+
+### Android
+- Fixed: patching Twitch failed with "Attempt to invoke virtual method 'int
+  java.lang.String.length()' on a null object reference". Thurea handed ReVanced's patcher its
+  aapt2 path and its framework folder the wrong way round, so the patcher couldn't read Twitch's
+  resources. A failed patch now also writes its full error to the phone's log.
+- The YubiKey guide is no longer a shortcut on the home screen (it still opens by itself when a
+  key is plugged in or tapped, and from Accounts).
+
 ## 1.1.3
 
 ### Android: Twitch patches itself
