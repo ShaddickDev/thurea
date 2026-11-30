@@ -402,7 +402,7 @@ namespace Thurea
         // Settings → Appearance: value, name, what it looks like.
         public static readonly string[][] Themes =
         {
-            new[] { "auto", "Auto", "Follows Windows' light or dark mode" },
+            new[] { "auto", "System", "Follows Windows' light or dark mode" },
             new[] { "light", "Light", "Bright and clean" },
             new[] { "dark", "Dark", "Easy on the eyes" },
             new[] { "black", "Black", "True black for OLED" },
@@ -617,7 +617,7 @@ namespace Thurea
             timer.Start();
             new Thread(() => { while (true) { openSignal.WaitOne(); try { ui.BeginInvoke((MethodInvoker)ShowMain); } catch (Exception) { } } }) { IsBackground = true }.Start();
             new Thread(() => { while (true) { keepSignal.WaitOne(); try { ui.BeginInvoke((MethodInvoker)delegate { ShowPhone(true); }); } catch (Exception) { } } }) { IsBackground = true }.Start();
-            // Auto and Expressive follow Windows' light or dark mode, as it changes.
+            // System and Expressive follow Windows' light or dark mode, as it changes.
             Microsoft.Win32.SystemEvents.UserPreferenceChanged += OnSystemTheme;
             Refresh();
             if (openWindow) ShowMain();

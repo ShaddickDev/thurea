@@ -17,7 +17,7 @@ import android.widget.TextView;
 /**
  * Small view kit shared by Thurea's screens: cards, list rows, top bar, buttons.
  *
- * Colours follow Settings → Appearance (`prefs` "theme"): Auto (the phone's light or dark mode),
+ * Colours follow Settings → Appearance (`prefs` "theme"): System, saved as "auto" (the phone's light or dark mode),
  * Light, Dark, Black (true black for OLED) or Material You Expressive (the wallpaper's colours on
  * Android 12+, rounder shapes, bolder type). Type sizes, weights and shapes come from Tokens,
  * generated from bend/design.bend: the same hierarchy as the Thurea window and the extension.
@@ -32,7 +32,7 @@ final class Ui {
     static boolean LIGHT, EXPRESSIVE;
     static int[] T = Tokens.STANDARD;
     static final String[] THEMES = { "auto", "light", "dark", "black", "expressive" };
-    static final String[] THEME_NAMES = { "Auto", "Light", "Dark", "Black", "Material You Expressive" };
+    static final String[] THEME_NAMES = { "System", "Light", "Dark", "Black", "Material You Expressive" };
     static final String[] THEME_SUBS = { "Follows your phone's light or dark mode", "Bright and clean", "Easy on the eyes",
         "True black, kind to OLED screens", "Your wallpaper's colours, rounder and bolder" };
     static final int MATCH = ViewGroup.LayoutParams.MATCH_PARENT, WRAP = ViewGroup.LayoutParams.WRAP_CONTENT;

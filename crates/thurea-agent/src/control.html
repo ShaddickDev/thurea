@@ -23,7 +23,7 @@
       --shadow: 0 1px 2px #0006, 0 8px 24px #0004; --toast: #eceef3; --toast-ink: #161a22;
     }
   }
-  /* Settings → Appearance. Auto is the blocks above (or the Omarchy theme); Expressive's colours
+  /* Settings → Appearance. System ("auto") is the blocks above (or the Omarchy theme); Expressive's colours
      are worked out from its accent by applyTheme(). */
   :root[data-theme="light"] {
     color-scheme: light;
@@ -624,7 +624,7 @@ function phonePage(mode) {
 
 // ── Settings → Appearance: one choice for this computer's Thurea window, tray and extension ──
 const THEMES = [
-  ["auto", "Auto", "Follows your desktop", ["linear-gradient(120deg, #f4f5f8 50%, #111318 50%)", "#8a93a3", "#5ea8f0"]],
+  ["auto", "System", "Follows your desktop", ["linear-gradient(120deg, #f4f5f8 50%, #111318 50%)", "#8a93a3", "#5ea8f0"]],
   ["light", "Light", "Bright and clean", ["#f4f5f8", "#ffffff", "#2563eb"]],
   ["dark", "Dark", "Easy on the eyes", ["#111318", "#242833", "#8ac8ff"]],
   ["black", "Black", "True black for OLED", ["#000000", "#16181d", "#8ac8ff"]],
@@ -1070,7 +1070,7 @@ function hex(c) { const n = parseInt(c.slice(1), 16); return [n >> 16 & 255, n >
 function mix(a, b, t) { const x = hex(a), y = hex(b); return "#" + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, "0")).join(""); }
 function lum(c) { const [r, g, b] = hex(c).map(v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }); return .2126 * r + .7152 * g + .0722 * b; }
 function contrast(a, b) { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); }
-// Settings → Appearance: Auto (this block: the Omarchy theme, or the system's light or dark),
+// Settings → Appearance: System, saved as "auto" (this block: the Omarchy theme, or the system's light or dark),
 // Light, Dark, Black, or Material You Expressive (tonal colours grown from one accent hue, in
 // OKLCH so every tone has the contrast its role needs; rounder shapes and bolder type come
 // from the "expressive" tokens).

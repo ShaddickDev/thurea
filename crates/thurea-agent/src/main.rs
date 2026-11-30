@@ -67,7 +67,7 @@ Tray apps (no admin needed):
   thurea verse [--json]            Today's verse (NIV)
   thurea prefs [--json]            The tray apps' settings for this user
   thurea prefs set KEY on|off      verses (verse of the day), animation (logo on open)
-  thurea prefs set theme NAME      auto, light, dark, black or expressive (Material You Expressive)
+  thurea prefs set theme NAME      auto (System), light, dark, black or expressive (Material You Expressive)
   thurea prefs set accent NAME     blue, green, purple, rose or amber (Expressive's colour)
   thurea desktop-status            This computer's protection, as JSON (for the tray apps)
 
