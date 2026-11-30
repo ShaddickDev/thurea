@@ -31,11 +31,16 @@ Each release's section below is used as its GitHub release notes (`release/publi
   Android: the version, the last check's result and **Check now**. On Linux any signed-in user may
   start a check (a polkit rule allows starting `thurea-update.service` and nothing else); Windows
   asks for admin. New `thurea update-now` command.
+- The Windows tray app's own window has them too: Settings → Updates (version, last check, **Check
+  now**) and Settings → Appearance, and the tray menu has *Check for updates now*.
 
 ### Appearance: drop-downs
 - The theme is one drop-down (Auto, Light, Dark, Black, Material You Expressive) instead of five
   large buttons, in the Thurea window and on Android. Expressive's colour is a second drop-down
   beside it, and a small preview shows the chosen look.
+- The Windows tray app's window wears the theme too (it was always dark): the same drop-downs and
+  preview, shared with the Thurea window. Auto and Expressive follow Windows' light or dark mode,
+  and the window changes with it.
 
 ### Lab
 - The test lab always runs this checkout's Thurea: `lab/build-image.sh` rebuilds the binary (only
