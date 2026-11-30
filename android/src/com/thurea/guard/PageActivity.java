@@ -23,7 +23,7 @@ import java.util.regex.Pattern;
 /** Thurea's inner screens: Settings, Protection status, Accounts, Pinned apps. */
 public class PageActivity extends Activity {
     static final String SETTINGS = "settings", STATUS = "status", LOGIN = "login", PINS = "pins", SETUP = "setup",
-        FAMILY = "family", KIDS = "kids";
+        FAMILY = "family", KIDS = "kids", BUDDY = "buddy";
     private static final Pattern EMAIL = Pattern.compile("^[^\\s@]+@[^\\s@]+\\.[a-z]{2,}$", Pattern.CASE_INSENSITIVE);
     private LinearLayout col;
     private String page;
@@ -37,7 +37,7 @@ public class PageActivity extends Activity {
         Ui.use(this);
         String title = SETTINGS.equals(page) ? "Settings" : STATUS.equals(page) ? "Protection status"
             : LOGIN.equals(page) ? "Accounts" : SETUP.equals(page) ? "Finish setup"
-            : FAMILY.equals(page) ? "Family" : KIDS.equals(page) ? "Ask a parent" : "Pinned apps";
+            : FAMILY.equals(page) ? "Family" : KIDS.equals(page) ? "Ask a parent" : BUDDY.equals(page) ? "Buddy" : "Pinned apps";
         col = Ui.page(this, Ui.topBar(this, title, true, null, null));
     }
 
@@ -52,8 +52,176 @@ public class PageActivity extends Activity {
             case SETUP: setup(); break;
             case FAMILY: family(); break;
             case KIDS: kids(); break;
+            case BUDDY: buddy(); break;
             default: settings();
         }
+    }
+
+    // ── Buddy (opt-in): someone you trust hears that something happened, never what ──
+
+    private String buddyNote;
+
+    private void buddyDo(java.util.function.Supplier<String> change) {
+        new Thread(() -> {
+            String m = change.get();
+            if (m.startsWith("{")) { runOnUiThread(() -> { showInvite(m); render(); }); return; }
+            buddyNote = m;
+            if (m.startsWith("✓")) { MainActivity.saveStatus(this, Policy.apply(getApplicationContext())); MeshService.start(this); }
+            runOnUiThread(this::render);
+        }).start();
+    }
+
+    private static String ago(long t, long now) {
+        if (t <= 0) return "";
+        long m = (now - t) / 60;
+        return m < 2 ? "just now" : m < 90 ? m + " min ago" : m < 2880 ? Math.round(m / 60.0) + " h ago" : Math.round(m / 1440.0) + " days ago";
+    }
+
+    /** The invite: a QR code to scan, the code to copy, and Android's share sheet. */
+    private void showInvite(String json) {
+        org.json.JSONObject j;
+        try { j = new org.json.JSONObject(json); } catch (Exception e) { return; }
+        String code = j.optString("code"), who = j.optString("buddy");
+        org.json.JSONArray rows = j.optJSONArray("qr");
+        LinearLayout box = Ui.column(this);
+        box.setPadding(Ui.dp(this, 22), Ui.dp(this, 8), Ui.dp(this, 22), 0);
+        if (rows != null && rows.length() > 0) {
+            int n = rows.length(), px = 8;
+            android.graphics.Bitmap bm = android.graphics.Bitmap.createBitmap(n * px, n * px, android.graphics.Bitmap.Config.ARGB_8888);
+            bm.eraseColor(0xFFFFFFFF);
+            for (int y = 0; y < n; y++) {
+                String r = rows.optString(y);
+                for (int x = 0; x < r.length(); x++) if (r.charAt(x) == '1')
+                    for (int dy = 0; dy < px; dy++) for (int dx = 0; dx < px; dx++) bm.setPixel(x * px + dx, y * px + dy, 0xFF14171C);
+            }
+            android.widget.ImageView iv = new android.widget.ImageView(this);
+            iv.setImageBitmap(bm);
+            iv.setAdjustViewBounds(true);
+            box.addView(iv, new LinearLayout.LayoutParams(Ui.dp(this, 240), Ui.dp(this, 240)));
+        }
+        TextView t = Ui.text(this, code, 12, Ui.MUTED);
+        t.setTextIsSelectable(true);
+        box.addView(t, Ui.gapTop(this, 10));
+        new AlertDialog.Builder(this, Ui.dialog()).setTitle("Invite for " + who)
+            .setMessage("Send this to " + who + ", or let them scan it. In their Thurea: Buddy → I'm someone's buddy.")
+            .setView(box)
+            .setPositiveButton("Share", (d, w) -> startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain")
+                .putExtra(Intent.EXTRA_TEXT, "Will you be my Thurea buddy? You'd hear when something happens on my devices, never what I looked at. "
+                    + "In Thurea: Buddy → I'm someone's buddy, and paste this:\n\n" + code), "Send the invite")))
+            .setNegativeButton("Done", null).show();
+    }
+
+    private void buddy() {
+        org.json.JSONObject v;
+        try { v = new org.json.JSONObject(Native.buddyView()); } catch (Exception e) { v = new org.json.JSONObject(); }
+        long now = v.optLong("now");
+        org.json.JSONArray buddies = v.optJSONArray("buddies"), watches = v.optJSONArray("watches");
+        int nb = buddies == null ? 0 : buddies.length(), nw = watches == null ? 0 : watches.length();
+        boolean joined = Native.family(this).optBoolean("joined");
+        if (buddyNote != null) {
+            LinearLayout n = Ui.card(this);
+            n.addView(Ui.text(this, buddyNote, 14, buddyNote.startsWith("!") ? Ui.WARN : Ui.TEXT));
+            col.addView(n);
+        }
+        Runnable add = () -> ask("Who will be your buddy?", "Their first name, e.g. Sam", "", name -> {
+            if (name.isEmpty()) return;
+            ask("What should they call you?", "Your name", getSharedPreferences("prefs", MODE_PRIVATE).getString("buddy_me", ""), me -> {
+                if (me.isEmpty()) return;
+                getSharedPreferences("prefs", MODE_PRIVATE).edit().putString("buddy_me", me).apply();
+                buddyDo(() -> Native.buddyAdd(name, me));
+            });
+        });
+        if (nb == 0) {
+            LinearLayout c = Ui.card(this);
+            c.addView(Ui.title(this, "It's your choice", 17));
+            c.addView(Ui.text(this, "Thurea never adds a buddy by itself. Pick someone you trust (a friend, your spouse, a pastor). They hear only that something happened, so you can talk. Never what you looked at.", 14, Ui.MUTED), Ui.gapTop(this, 6));
+            if (joined) c.addView(Ui.button(this, "Add a buddy", true, Ui.ACCENT, add), Ui.gapTop(this, 14));
+            else c.addView(Ui.text(this, "To have a buddy, set this phone up with Thurea on a computer first (Phones). You can still be someone else's buddy below.", 14, Ui.TEXT), Ui.gapTop(this, 12));
+            col.addView(c);
+        } else {
+            col.addView(Ui.section(this, nb == 1 ? "Your buddy" : "Your buddies"));
+            LinearLayout l = Ui.list(this);
+            for (int i = 0; i < nb; i++) {
+                org.json.JSONObject b = buddies.optJSONObject(i);
+                String id = b.optString("id"), name = b.optString("name");
+                long heard = b.optLong("last_heard");
+                String st = heard == 0 ? "Hasn't accepted the invite yet" : now - heard < 4 * 3600 ? "Connected" : "Last heard " + ago(heard, now);
+                org.json.JSONArray told = b.optJSONArray("told");
+                if (told != null && told.length() > 0) st += " · told: " + told.optJSONObject(0).optString("line");
+                if (i > 0) l.addView(Ui.divider(this));
+                l.addView(Ui.row(this, "🤝", name, st, () -> {
+                    StringBuilder sb = new StringBuilder();
+                    for (int k = 0; told != null && k < Math.min(10, told.length()); k++)
+                        sb.append("• ").append(told.optJSONObject(k).optString("line")).append(" (").append(ago(told.optJSONObject(k).optLong("at"), now)).append(")\n");
+                    new AlertDialog.Builder(this, Ui.dialog()).setTitle(name)
+                        .setMessage(sb.length() == 0 ? name + " hasn't been told anything yet." : "What " + name + " has been told:\n\n" + sb)
+                        .setPositiveButton("Show invite", (d, w) -> buddyDo(() -> Native.buddyInvite(id)))
+                        .setNegativeButton("Remove", (d, w) -> new AlertDialog.Builder(this, Ui.dialog()).setTitle("Remove " + name + "?")
+                            .setMessage(name + " is told you removed them, so it's never a surprise.")
+                            .setPositiveButton("Remove", (d2, w2) -> buddyDo(() -> Native.buddyRemove(id))).setNegativeButton("Cancel", null).show())
+                        .setNeutralButton("Close", null).show();
+                }));
+            }
+            if (nb < 8) { l.addView(Ui.divider(this)); l.addView(Ui.row(this, "➕", "Add another buddy", null, add)); }
+            col.addView(l);
+        }
+
+        col.addView(Ui.section(this, "What a buddy hears"));
+        LinearLayout h = Ui.list(this);
+        h.addView(Ui.row(this, "🔒", "Your browser locks", "After a search Thurea blocks, and for how long", null));
+        h.addView(Ui.divider(this));
+        h.addView(Ui.row(this, "🛡", "Protection stops", "On one of your devices for 5 minutes, and when it's back", null));
+        h.addView(Ui.divider(this));
+        h.addView(Ui.row(this, "🔑", "You loosen a rule", "Removing a buddy, unblocking a site, opening escort sites", null));
+        h.addView(Ui.divider(this));
+        h.addView(Ui.row(this, "⏰", "Your devices go quiet for a day", "They're asked to check in", null));
+        h.addView(Ui.divider(this));
+        h.addView(Ui.row(this, "✓", "Never what you looked at", "No sites, searches, screenshots or app lists leave your phone", null));
+        col.addView(h);
+
+        if (joined) {
+            col.addView(Ui.section(this, "Your rules"));
+            LinearLayout r = Ui.list(this);
+            boolean open = v.optBoolean("adult_services_open");
+            r.addView(Ui.toggle(this, "⚠", "Escort and hook-up advert sites", open ? "Open on adults' devices. Children's are always blocked." : "Blocked (the default). Children's are always blocked.", open, on -> {
+                if (!on) { buddyDo(() -> Native.buddySites(false)); return; }
+                new AlertDialog.Builder(this, Ui.dialog()).setTitle("Open these sites?")
+                    .setMessage(nb > 0 ? "They'll open on adults' devices. Your buddy is told you opened them." : "They'll open on adults' devices. Porn searches still lock the browser.")
+                    .setPositiveButton("Open them", (d, w) -> buddyDo(() -> Native.buddySites(true)))
+                    .setNegativeButton("Cancel", (d, w) -> render()).setOnCancelListener(d -> render()).show();
+            }));
+            col.addView(r);
+        }
+
+        col.addView(Ui.section(this, "I'm someone's buddy"));
+        LinearLayout w = Ui.list(this);
+        for (int i = 0; i < nw; i++) {
+            org.json.JSONObject x = watches.optJSONObject(i);
+            String person = x.optString("person"), id = x.optString("id");
+            org.json.JSONArray notes = x.optJSONArray("notes");
+            String sub = x.optBoolean("ended") ? "They ended it" : notes != null && notes.length() > 0
+                ? notes.optJSONObject(0).optString("line") + " · " + ago(notes.optJSONObject(0).optLong("at"), now)
+                : x.optLong("last_heard") > 0 ? "All quiet · heard " + ago(x.optLong("last_heard"), now) : "Waiting for their devices";
+            if (i > 0) w.addView(Ui.divider(this));
+            w.addView(Ui.row(this, "🙋", person, sub, () -> {
+                StringBuilder sb = new StringBuilder();
+                for (int k = 0; notes != null && k < Math.min(15, notes.length()); k++)
+                    sb.append("• ").append(notes.optJSONObject(k).optString("line")).append(" (").append(ago(notes.optJSONObject(k).optLong("at"), now)).append(")\n");
+                new AlertDialog.Builder(this, Ui.dialog()).setTitle(person)
+                    .setMessage(sb.length() == 0 ? "Nothing has happened. That's good news." : sb.toString())
+                    .setNegativeButton("Stop being their buddy", (d, ww) -> buddyDo(() -> Native.buddyLeave(id)))
+                    .setPositiveButton("Close", null).show();
+            }));
+        }
+        if (nw > 0) w.addView(Ui.divider(this));
+        w.addView(Ui.row(this, "📩", nw > 0 ? "Add someone else" : "Someone asked you to be their buddy?", "Paste the invite they sent you", () ->
+            ask("Paste the invite", "THUREA-BUDDY-…", "", code -> { if (!code.isEmpty()) buddyDo(() -> Native.buddyAccept(code)); })));
+        col.addView(w);
+
+        String via = v.optString("via");
+        col.addView(Ui.text(this, via.startsWith("http") ? "Alerts travel encrypted through " + via.replaceFirst("^https?://", "")
+            + ", a free public message service that only sees scrambled data. Nothing to pay, nothing to host."
+            : "Alerts travel encrypted through your own relay (" + via + ").", 12, Ui.MUTED), Ui.gapTop(this, 14));
     }
 
     // ── Family (parents) ──

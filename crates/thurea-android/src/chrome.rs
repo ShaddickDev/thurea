@@ -34,8 +34,9 @@ pub fn restrictions(policy: &Policy, plan: &Value, doh_reachable: bool) -> Value
     let child = is_child(plan);
     let mut blocklist = policy.blocklist.clone();
     blocklist.extend(plan["blocked_sites"].as_array().into_iter().flatten().filter_map(Value::as_str).map(String::from));
-    // Escort, massage and hook-up advert sites: open on an adult's phone, blocked on a child's.
-    if child {
+    // Escort, massage and hook-up advert sites: blocked unless an adult opted in (their buddy is
+    // told), and always on a child's phone.
+    if child || !policy.adult_services_open {
         blocklist.extend(thurea_core::policy::adult_services());
     }
     json!({
@@ -66,8 +67,14 @@ mod tests {
         assert_eq!(r["ForceYouTubeRestrict"], 1);
         assert_eq!(r["ForceGoogleSafeSearch"], true);
         assert_eq!(r["IncognitoModeAvailability"], 1);
+        let services = thurea_core::policy::adult_services();
+        assert_eq!(r["URLBlocklist"].as_array().unwrap().len(), p.blocklist.len() + services.len());
+        assert!(r["URLBlocklist"].as_array().unwrap().iter().any(|d| d == "vivastreet.co.uk"), "adult-service sites are blocked by default");
+        // An adult opted in: they open on an adult's phone.
+        let open = Policy { adult_services_open: true, ..p.clone() };
+        let r = restrictions(&open, &plan, false);
         assert_eq!(r["URLBlocklist"].as_array().unwrap().len(), p.blocklist.len());
-        assert!(!r["URLBlocklist"].as_array().unwrap().iter().any(|d| d == "vivastreet.co.uk"), "adults may open adult-service sites");
+        assert!(!r["URLBlocklist"].as_array().unwrap().iter().any(|d| d == "vivastreet.co.uk"), "adults who opted in may open adult-service sites");
         assert_eq!(restrictions(&p, &json!({}), true)["DnsOverHttpsMode"], "secure");
     }
 

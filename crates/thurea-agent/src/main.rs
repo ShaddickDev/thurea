@@ -3,6 +3,7 @@
 mod accounts;
 mod adopt;
 mod browser;
+mod buddies;
 mod config;
 mod daemon;
 mod control;
@@ -19,7 +20,7 @@ use thurea_core::{crypto, Policy, State};
 use std::io::Read;
 
 fn help() -> String {
-    HELP.replace("{FAMILY}", family::HELP)
+    HELP.replace("{FAMILY}", &format!("{}\n\n{}", family::HELP, buddies::HELP))
 }
 
 const HELP: &str = "\
@@ -241,6 +242,7 @@ fn dispatch(args: &[String]) -> Result<String, String> {
             daemon::run(args.iter().any(|a| a == "--mesh-only")).map(|_| String::new())
         }
         "family" => family::run(args),
+        "buddy" | "buddies" => buddies::run(args),
         // Chrome starts this as the browser extension's helper; nothing else may print.
         "family-host" => family::host(),
         "control-center" => control::run(args),

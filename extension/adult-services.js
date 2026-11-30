@@ -1,5 +1,5 @@
 // Adult-service advertising sites (escorts, massage, paid hook-ups placed by individuals) that
-// an adult's account may visit. Same list as policy/adult-services.txt (a test checks).
+// an adult's account may visit once an adult opts in (off by default; their buddy is told). Same list as policy/adult-services.txt (a test checks).
 // Only ever matched by name: Thurea never visits or reads these sites.
 //
 // They are let through only when Thurea's family helper has said this browser profile belongs

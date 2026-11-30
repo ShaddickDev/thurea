@@ -72,6 +72,23 @@ Wi-Fi with nothing erased. Twitch and YouTube are patched ad-free on the phone i
 <tr>
 <td valign="top">
 
+### 🤝 A buddy, if you want one
+Opt-in accountability without surveillance: someone you trust hears when your browser locks or
+protection stops, never what you looked at. Free, end-to-end encrypted, nothing to host.
+[How it works](docs/buddy.md).
+
+</td>
+<td valign="top">
+
+### 🛡️ Private by design
+No account, no company server, no tracking. Everything is worked out on your own devices; what
+they tell each other is encrypted. Open source (MIT), so anyone can check.
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
 ### 🔑 Sign in with your YubiKey
 An account list with emails only, never passwords. *Sign in* picks the site's passkey option, and
 you touch the key.
@@ -165,6 +182,7 @@ Every option and the full family setup: [docs/install.md](docs/install.md).
 | 🗺️ [What each platform does](docs/platforms.md) | Windows, Linux, Android, the extension |
 | 👨‍👩‍👧 [Parents and children](docs/parents-and-children.md) | Rules, screen time, children's accounts, your own relay |
 | 🏠 [Family control centre](docs/family.md) | The parents' window on every device |
+| 🤝 [Buddy](docs/buddy.md) | An opt-in buddy: what they hear, and what they never do |
 | 🖥️ [Desktop apps](docs/desktop-apps.md) | Omarea, the Linux tray, the Windows tray |
 | ⚡ [Omarea](docs/omarea.md) | Thurea made for Omarchy |
 | 🪟 [Windows](docs/windows.md) | How it protects, games and anti-cheat, recovery |

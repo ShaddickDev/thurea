@@ -50,6 +50,18 @@ final class Native {
     static native String familyJoin(String name);
     /** The household's self-hosted relay ("host:port"; "" = none). Parents only. */
     static native String familyRelay(String addr);
+    // Buddies (opt-in): see thurea_core::buddy. Changes answer "✓ …" / "! …"; add and invite
+    // answer the invite as JSON ({"code", "qr": rows of 0/1, "buddy", "person"}).
+    static native String buddyView();
+    static native String buddyAdd(String name, String me);
+    static native String buddyInvite(String id);
+    static native String buddyRemove(String id);
+    static native String buddySites(boolean open);
+    static native String buddyAccept(String code);
+    static native String buddyLeave(String id);
+    static native String buddyMailboxOut();
+    static native String buddyMailboxes();
+    static native String buddyMailboxIn(String topic, String text);
     /** flag: "hold_new_apps" or "block_debugging". */
     /** Mesh debug log to files/mesh.log (adb only, via Remote). */
     static native void meshDebug(boolean on, String logPath);

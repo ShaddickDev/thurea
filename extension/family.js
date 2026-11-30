@@ -29,9 +29,10 @@ async function familyRefresh() {
     }
   }
   await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: old, addRules: add });
-  // familyAdult: the helper answered, and this is an adult's account (adult-services.js). No
-  // helper, or no answer, is not an adult's: those sites stay blocked.
-  const adult = !!(r && typeof r === "object" && "child" in r && !r.child);
+  // familyAdult: the helper answered, this is an adult's account, and an adult chose to open
+  // escort and hook-up advert sites (adult-services.js; off by default, and their buddy is
+  // told). No helper, no answer, or not opted in: those sites stay blocked.
+  const adult = !!(r && typeof r === "object" && "child" in r && !r.child && r.adult_services_open === true);
   await chrome.storage.local.set({ familyChild: r && r.child ? r.child : null, familyAdult: adult });
 }
 

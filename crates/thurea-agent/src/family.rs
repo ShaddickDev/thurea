@@ -226,7 +226,7 @@ fn submit(p: &Policy) -> Result<(), String> {
     Ok(())
 }
 
-fn write_submission(name: &str, body: &str) -> Result<(), String> {
+pub(crate) fn write_submission(name: &str, body: &str) -> Result<(), String> {
     let dir = config::submit_dir();
     if !dir.exists() {
         return Err("Thurea's service isn't set up on this computer (sudo thurea init / join first)".into());
@@ -504,6 +504,14 @@ pub fn host() -> Result<String, String> {
     // extension's Thurea tab asking what the tray apps show, or for one of their actions.
     let reply = match msg["type"].as_str() {
         None | Some("rules") => host_reply(&current_user()),
+        // The browser locked after a porn search: for this account's buddy, if it has one.
+        Some("lockout") => {
+            let minutes = msg["minutes"].as_u64().unwrap_or(5).min(24 * 60) as u32;
+            match crate::buddies::report_lockout(&current_user(), minutes) {
+                Ok(()) => json!({ "ok": true }),
+                Err(e) => json!({ "ok": false, "error": e }),
+            }
+        }
         Some(_) => crate::browser::reply(&msg),
     }
     .to_string();
@@ -524,10 +532,11 @@ fn current_user() -> String {
 
 pub fn host_reply(user: &str) -> Value {
     let state: Value = std::fs::read_to_string(config::state_path()).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
-    let Some(device) = state["id"].as_str() else { return json!({ "child": null }) };
+    let Some(device) = state["id"].as_str() else { return json!({ "child": null, "adult_services_open": current_policy().adult_services_open }) };
     let plan = thurea_core::desktop::desktop_plan(&current_policy(), device, user, &[], &thurea_core::screen::Used::new(), None, 0);
     match plan.child {
-        None => json!({ "child": null }),
+        // An adult's account: escort and hook-up advert sites open only if an adult opted in.
+        None => json!({ "child": null, "adult_services_open": current_policy().adult_services_open }),
         Some(c) => json!({ "child": c, "blocked_sites": plan.blocked_sites, "youtube_restrict": plan.youtube_restrict }),
     }
 }

@@ -149,7 +149,18 @@ public class MainActivity extends Activity {
                 () -> PageActivity.open(this, PageActivity.FAMILY)));
             l.addView(Ui.divider(this));
         }
-        List<Accounts.Account> accts = Accounts.list(this);
+        if (!child) {
+            String bsub = "Optional: someone you trust hears when something happens. Never what.";
+            try {
+                org.json.JSONObject bv = new org.json.JSONObject(Native.buddyView());
+                org.json.JSONArray bb = bv.optJSONArray("buddies"), bw = bv.optJSONArray("watches");
+                if (bb != null && bb.length() > 0) bsub = "Your buddy: " + bb.optJSONObject(0).optString("name") + (bb.length() > 1 ? " +" + (bb.length() - 1) : "");
+                else if (bw != null && bw.length() > 0) bsub = "You look out for " + bw.optJSONObject(0).optString("person");
+            } catch (Exception ignored) {}
+            l.addView(Ui.row(this, "🤝", "Buddy", bsub, () -> PageActivity.open(this, PageActivity.BUDDY)));
+            l.addView(Ui.divider(this));
+        }
+                List<Accounts.Account> accts = Accounts.list(this);
         l.addView(Ui.row(this, "🔑", "Accounts",
             accts.isEmpty() ? "Sign in with your YubiKey, no passwords" : accts.get(0).email + (accts.size() > 1 ? " +" + (accts.size() - 1) : ""),
             () -> PageActivity.open(this, PageActivity.LOGIN)));
