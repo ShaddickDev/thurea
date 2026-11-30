@@ -72,5 +72,13 @@
   "keep.done": "All done. Thurea is in charge, your accounts are back, and Wireless debugging is off again.",
   "keep.updated": "Thurea was already in charge of this phone. It's updated.",
   "keep.note": "Nothing on the phone is erased: apps, photos and settings stay. Thurea never types or sees your passwords.",
-  "notify.title": "Omarea"
+  "notify.title": "Omarea",
+  "update.title": "Updates · Thurea %1",
+  "update.now": "Check now",
+  "update.checking": "Checking GitHub for a newer Thurea…",
+  "update.never": "Checks GitHub every 15 minutes; Omarea updates with Thurea",
+  "update.justNow": "just now",
+  "update.minutes": "%1 min ago",
+  "update.hours": "%1 h ago",
+  "update.failed": "Couldn't start the update check. Thurea checks by itself every 15 minutes."
 }

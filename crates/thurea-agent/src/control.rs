@@ -446,7 +446,34 @@ fn home() -> Value {
         "phones": cfg!(not(windows)),
         "omarchy": crate::browser::on_omarchy(),
         "version": env!("CARGO_PKG_VERSION"),
+        "update": update_status(),
     })
+}
+
+/// The last update check, as the updater saved it (thurea-update on Linux, Thurea.ps1 -Update on
+/// Windows): {"checked": unix time, "note": "Thurea 1.1.5 is up to date.", "latest": "1.1.5"}.
+pub fn update_status() -> Value {
+    std::fs::read_to_string(crate::config::state_dir().join("update.json"))
+        .ok()
+        .and_then(|t| serde_json::from_str::<Value>(&t).ok())
+        .filter(Value::is_object)
+        .unwrap_or_else(|| json!({}))
+}
+
+/// Settings → Updates → Check now. On Linux any user may start the check (Thurea's polkit rule:
+/// it only ever installs a release signed with Thurea's key); Windows asks for admin.
+fn update_check() -> Result<String, String> {
+    #[cfg(windows)]
+    let r = Command::new("powershell.exe")
+        .args(["-NoProfile", "-WindowStyle", "Hidden", "-Command", "Start-Process schtasks.exe -ArgumentList '/run','/tn','\"\\Thurea\\Thurea Update\"' -Verb RunAs -WindowStyle Hidden -Wait"])
+        .stdin(Stdio::null())
+        .status();
+    #[cfg(not(windows))]
+    let r = Command::new("systemctl").args(["start", "--no-block", "thurea-update.service"]).stdin(Stdio::null()).status();
+    match r {
+        Ok(s) if s.success() => Ok("Checking GitHub for a newer Thurea…".into()),
+        _ => Err("couldn't start the update check (not authorised?). Thurea checks by itself every 15 minutes".into()),
+    }
 }
 
 fn reapply() -> Result<String, String> {
@@ -510,6 +537,7 @@ fn act(v: &Value) -> Result<String, String> {
             elevated(&["join", &code]).map(|_| "This computer joined your household. It appears on your other devices within a minute.".into())
         }
         "household-code" => elevated(&["code"]),
+        "update-check" => update_check(),
         "create" => {
             let name = name_ok(s(v, "name"))?;
             elevated(&["family", "create", name]).map(|_| format!("Family started — {name} is a parent."))

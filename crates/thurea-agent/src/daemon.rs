@@ -22,6 +22,9 @@ struct PeerState {
     state: State,
     last_seen: u64,
     policy_version: u64,
+    /// The Thurea version it runs (empty from devices older than 1.1.5).
+    #[serde(skip_serializing_if = "String::is_empty")]
+    app_version: String,
     problems: Vec<String>,
 }
 
@@ -32,6 +35,7 @@ struct StateFile<'a> {
     name: &'a str,
     platform: &'a str,
     policy_version: u64,
+    app_version: &'a str,
     report: &'a Report,
     household: String,
     peers: Vec<PeerState>,
@@ -125,6 +129,7 @@ impl Desktop {
             name: &self.cfg.name,
             platform: platform::PLATFORM,
             policy_version: self.policy.version,
+            app_version: env!("CARGO_PKG_VERSION"),
             report: &self.report,
             household: self.household.clone(),
             peers: self.peers.clone(),
@@ -181,6 +186,16 @@ impl Host for Desktop {
     fn on_event(&mut self, e: &Event) {
         if let Event::Usage { report } = e {
             crate::family::save_usage(report);
+            return;
+        }
+        if let Event::NewerThurea { name, version } = e {
+            // Another device already has a newer release: don't wait for the next update check.
+            let t = format!("{name} runs Thurea {version}: checking for an update now");
+            eprintln!("thurea: {t}");
+            if let Err(err) = platform::update_now() {
+                eprintln!("thurea: couldn't start the update check: {err}");
+            }
+            self.recent.push((thurea_core::now(), t));
             return;
         }
         if let Event::Request { request } = e {
@@ -244,6 +259,7 @@ impl Host for Desktop {
                 state: p.state(),
                 last_seen: p.last_seen,
                 policy_version: p.heartbeat.as_ref().map(|h| h.policy_version).unwrap_or(0),
+                app_version: p.heartbeat.as_ref().map(|h| h.app_version.clone()).unwrap_or_default(),
                 problems: p.heartbeat.as_ref().map(|h| h.problems.iter().map(|c| c.detail.clone()).collect()).unwrap_or_default(),
             })
             .collect();
@@ -327,8 +343,9 @@ impl Host for Observer {
     fn on_peers(&mut self, mesh: &Mesh) {
         for p in mesh.peers() {
             let probs: Vec<String> = p.heartbeat.iter().flat_map(|h| h.problems.iter().map(|c| c.detail.clone())).collect();
-            let (plat, ver) = p.heartbeat.as_ref().map(|h| (h.platform.as_str(), h.policy_version)).unwrap_or(("?", 0));
-            println!("  {} {} [{plat}, policy v{ver}] {}", p.state().mark(), p.name(), probs.join("; "));
+            let (plat, ver, app) = p.heartbeat.as_ref().map(|h| (h.platform.as_str(), h.policy_version, h.app_version.as_str())).unwrap_or(("?", 0, ""));
+            let app = if app.is_empty() { String::new() } else { format!(", Thurea {app}") };
+            println!("  {} {} [{plat}, policy v{ver}{app}] {}", p.state().mark(), p.name(), probs.join("; "));
         }
     }
 }

@@ -73,7 +73,9 @@ that is respected too until you run `omarea install`.
 ## Updates
 
 Omarea ships in Thurea's package, so it updates with Thurea: `thurea-update.timer` checks GitHub
-every hour on the clock (a check that came due while the laptop slept runs when it wakes). After
+every 15 minutes on the clock (a check that came due while the laptop slept runs when it wakes),
+and at once when another device in the household already runs a newer Thurea. `omarea update`, or
+Settings → Check now in the bar panel, checks straight away and shows the result. After
 an update the package runs `omarea install --auto` for each Omarchy user, which tells the running
 shell to reload its plugins, so the bar shows the new Omarea straight away, without logging out.
 `omarea doctor` shows whether updates are on and whether a newer Thurea is out.

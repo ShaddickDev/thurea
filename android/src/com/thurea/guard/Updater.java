@@ -32,12 +32,16 @@ import org.json.JSONObject;
  * As device owner Thurea installs it without asking; otherwise Android 12+ installs it without
  * asking too (UPDATE_PACKAGES_WITHOUT_USER_ACTION, Thurea updating itself), and older Android, or
  * a phone where Android still wants a tap, gets a "tap to install" notification (askToInstall).
- * Checked at most once an hour (ReapplyJob), or at once from Settings → Check for updates. The last
+ * Checked every 15 minutes (ReapplyJob), at once from Settings → Check for updates, and at once when
+ * another device in the household runs a newer Thurea (MeshService). The last
  * result shows in Settings.
  */
 final class Updater {
     static final String BASE = "https://github.com/ShaddickDev/thurea/releases";
-    private static final long EVERY = 3600 * 1000L;   // hourly: a release published from git arrives within the hour
+    // Every 15 minutes (each check fetches only the small signed manifest), so a release reaches the
+    // phone soon after it's published; a device in the household that already has it makes the
+    // phone check at once (MeshService).
+    private static final long EVERY = 15 * 60 * 1000L;
     private static final java.util.concurrent.atomic.AtomicBoolean RUNNING = new java.util.concurrent.atomic.AtomicBoolean();
 
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences("update", Context.MODE_PRIVATE); }
@@ -128,7 +132,7 @@ final class Updater {
         SharedPreferences p = prefs(c);
         String n = p.getString("note", null);
         long at = p.getLong("noted", 0);
-        if (n == null) return "Checks GitHub every hour · tap to check now";
+        if (n == null) return "Checks GitHub every 15 minutes · tap to check now";
         long min = Math.max(0, (System.currentTimeMillis() - at) / 60000);
         String ago = min < 1 ? "just now" : min < 60 ? min + " min ago" : min < 48 * 60 ? (min / 60) + " h ago" : (min / 1440) + " days ago";
         return n + " · " + ago;

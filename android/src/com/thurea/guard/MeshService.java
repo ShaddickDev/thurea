@@ -65,6 +65,11 @@ public class MeshService extends Service {
             NotificationManager nm = getSystemService(NotificationManager.class);
             for (int i = 0; i < ev.length(); i++) {
                 JSONObject e = ev.getJSONObject(i);
+                if (!e.optString("update_now").isEmpty()) {
+                    // A device in the household runs a newer Thurea: check GitHub now, not in 15 min.
+                    new Thread(() -> Updater.check(getApplicationContext(), true)).start();
+                    continue;
+                }
                 if (e.optBoolean("policy_updated")) {
                     Native.reload();
                     new Thread(() -> MainActivity.saveStatus(this, Policy.apply(getApplicationContext()))).start();

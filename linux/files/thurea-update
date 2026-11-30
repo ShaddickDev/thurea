@@ -6,15 +6,21 @@ is signed with Thurea's release key (public half in /usr/share/thurea/release-ke
 the package only if it matches the checksum in that signed manifest; then this distribution's
 package manager installs it (pacman on Arch, apt on Debian / Ubuntu, dnf on Fedora).
 
-  thurea-update          check and update (run hourly by thurea-update.timer)
+  thurea-update          check and update (every 15 minutes by thurea-update.timer, and at once
+                         when another device in the household has a newer Thurea)
   thurea-update --check  only say whether an update is available
+
+Each result is saved to /var/lib/thurea/update.json for Thurea's window and Omarea
+(Settings → Updates), which can also start a check (polkit lets a signed-in user start
+thurea-update.service; nothing else).
 """
-import hashlib, json, os, re, shutil, subprocess, sys, tempfile, urllib.request
+import hashlib, json, os, re, shutil, subprocess, sys, tempfile, time, urllib.request
 
 REPO = "ShaddickDev/thurea"
 BASE = os.environ.get("THUREA_UPDATE_BASE") or f"https://github.com/{REPO}/releases"
 SHARE = os.environ.get("THUREA_SHARE") or "/usr/share/thurea"   # override: tests only
 KEY = f"{SHARE}/release-key.pub.pem"
+STATUS = os.environ.get("THUREA_UPDATE_STATUS") or "/var/lib/thurea/update.json"   # override: tests only
 
 
 def get(url, limit=500 * 1024 * 1024):
@@ -47,7 +53,25 @@ def version(s):
     return tuple(int(x) for x in str(s).strip().split("."))
 
 
+_latest = None
+
+
+def say(note):
+    """Prints the result and saves it for the Settings → Updates row (best effort)."""
+    print(note)
+    try:
+        os.makedirs(os.path.dirname(STATUS), exist_ok=True)
+        tmp = STATUS + ".tmp"
+        with open(tmp, "w") as f:
+            json.dump({"checked": int(time.time()), "note": note, "latest": _latest}, f)
+        os.chmod(tmp, 0o644)
+        os.replace(tmp, STATUS)
+    except OSError:
+        pass
+
+
 def main():
+    global _latest
     check_only = "--check" in sys.argv
     have = open(f"{SHARE}/VERSION").read().strip()
     manifest = get(f"{BASE}/latest/download/thurea-manifest.json", 1024 * 1024)
@@ -59,43 +83,44 @@ def main():
         ok = subprocess.run(["openssl", "dgst", "-sha256", "-verify", KEY, "-signature", s_path, m_path],
                             capture_output=True).returncode == 0
         if not ok:
-            print("The latest release isn't signed with Thurea's key: ignored.")
+            say("The latest release isn't signed with Thurea's key: ignored.")
             return 1
         m = json.loads(manifest)
         # The version and file name go into a URL and a path: only plain ones (as on Android).
         if not isinstance(m.get("version"), str) or not PLAIN_VERSION.fullmatch(m["version"]):
-            print("The release manifest's version isn't a version number: ignored.")
+            say("The release manifest's version isn't a version number: ignored.")
             return 1
+        _latest = m["version"]
         if version(m["version"]) <= version(have):
-            print(f"Thurea {have} is up to date.")
+            say(f"Thurea {have} is up to date.")
             return 0
-        print(f"Thurea {m['version']} is available (installed: {have}).")
+        say(f"Thurea {m['version']} is available (installed: {have}).")
         if check_only:
             return 0
         key, install = package_manager()
         if key is None or key not in m["files"]:
-            print("No Thurea package for this distribution's package manager in the release.")
+            say("No Thurea package for this distribution's package manager in the release.")
             return 1
         f = m["files"][key]
         if not PLAIN_NAME.fullmatch(str(f.get("name", ""))) or not re.fullmatch(r"[0-9a-fA-F]{64}", str(f.get("sha256", ""))):
-            print("The release's package entry isn't a plain file name and SHA-256: not installed.")
+            say("The release's package entry isn't a plain file name and SHA-256: not installed.")
             return 1
         data = get(f"{BASE}/download/v{m['version']}/{f['name']}")
         if hashlib.sha256(data).hexdigest() != f["sha256"].lower():
-            print("The download doesn't match the signed checksum: not installed.")
+            say("The download doesn't match the signed checksum: not installed.")
             return 1
         pkg = f"{tmp}/{f['name']}"
         open(pkg, "wb").write(data)
         if os.path.exists("/var/lib/pacman/db.lck"):
-            print("pacman is busy; trying again later.")
+            say("pacman is busy; trying again later.")
             return 0
         os.chmod(tmp, 0o755)          # apt reads the package as the _apt user
         os.chmod(pkg, 0o644)
         r = subprocess.run(install(pkg))
         if r.returncode:
-            print(f"The package manager could not install Thurea {m['version']} (exit {r.returncode}).")
+            say(f"The package manager could not install Thurea {m['version']} (exit {r.returncode}).")
             return 1
-        print(f"Thurea updated to {m['version']}.")
+        say(f"Thurea updated to {m['version']}.")
         return 0
 
 
@@ -103,5 +128,5 @@ if __name__ == "__main__":
     try:
         sys.exit(main())
     except Exception as e:  # network down, GitHub unreachable, ...: try again at the next run
-        print(f"Update check failed: {e}")
+        say(f"Couldn't reach GitHub to check for updates ({e}). Trying again in 15 minutes.")
         sys.exit(0)

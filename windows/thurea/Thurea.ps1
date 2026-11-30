@@ -7,7 +7,8 @@ Thurea for Windows - the Windows counterpart of thurea on Omarchy.
                              and at startup
   Thurea.ps1 -Serve     serve the Thurea extension's updates to browsers on 127.0.0.1:8137
   Thurea.ps1 -Status    print what is and isn't in place
-  Thurea.ps1 -Update    install the newest signed Thurea release from GitHub (hourly "Thurea Update" task)
+  Thurea.ps1 -Update    install the newest signed Thurea release from GitHub ("Thurea Update" task:
+                        every 15 minutes, and at once when another device in the household has a newer one)
 
 What it keeps in place (like /usr/lib/thurea/thurea-apply on Linux):
   hosts file      only if data\hosts-block is shipped (a list this size stalls Windows' DNS Client)
@@ -466,6 +467,16 @@ function Test-ReleaseSignature([byte[]]$signedBytes, [byte[]]$signature) {
     return $rsa.VerifyData($signedBytes, $signature, [Security.Cryptography.HashAlgorithmName]::SHA256, [Security.Cryptography.RSASignaturePadding]::Pkcs1)
 }
 
+# The last check's result, for the Thurea window's Settings → Updates (ProgramData\Thurea\update.json).
+$script:UpdateLatest = $null
+function Update-Note([string]$note) {
+    Log "update: $note"
+    try {
+        $j = [ordered]@{ checked = [int64]([DateTimeOffset]::UtcNow.ToUnixTimeSeconds()); note = $note; latest = $script:UpdateLatest } | ConvertTo-Json -Compress
+        [IO.File]::WriteAllText((Join-Path $State 'update.json'), $j, (New-Object Text.UTF8Encoding $false))
+    } catch {}
+}
+
 function Invoke-Update {
     Assert-Admin
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -477,27 +488,28 @@ function Invoke-Update {
     try {
         $man = $wc.DownloadData("$base/latest/download/thurea-manifest.json")
         $sig = $wc.DownloadData("$base/latest/download/thurea-manifest.json.sig")
-    } catch { Log "update: couldn't reach the release ($($_.Exception.Message)); trying again later"; return }
-    if (-not (Test-ReleaseSignature $man $sig)) { Log "update: the latest release isn't signed with Thurea's key: ignored"; return }
+    } catch { Update-Note "Couldn't reach GitHub to check for updates ($($_.Exception.Message)). Trying again in 15 minutes."; return }
+    if (-not (Test-ReleaseSignature $man $sig)) { Update-Note "The latest release isn't signed with Thurea's key: ignored"; return }
     $m = [Text.Encoding]::UTF8.GetString($man) | ConvertFrom-Json
     # The version and file name go into a URL and a path: only plain ones (as on Android and Linux).
-    if ("$($m.version)" -notmatch '^[0-9]+(\.[0-9]+){1,3}$') { Log "update: the release manifest's version isn't a version number: ignored"; return }
-    if ([version]$m.version -le [version]$have) { Log "update: Thurea $have is up to date"; return }
-    Log "update: Thurea $($m.version) is available (installed: $have)"
+    if ("$($m.version)" -notmatch '^[0-9]+(\.[0-9]+){1,3}$') { Update-Note "The release manifest's version isn't a version number: ignored"; return }
+    $script:UpdateLatest = "$($m.version)"
+    if ([version]$m.version -le [version]$have) { Update-Note "Thurea $have is up to date."; return }
+    Update-Note "Thurea $($m.version) is available (installed: $have)"
     if ($CheckOnly) { return }
     $f = $m.files.windows
-    if ("$($f.name)" -notmatch '^[A-Za-z0-9_-][A-Za-z0-9._-]*$' -or "$($f.sha256)" -notmatch '^[0-9A-Fa-f]{64}$') { Log "update: the release's Windows entry isn't a plain file name and SHA-256: not installed"; return }
+    if ("$($f.name)" -notmatch '^[A-Za-z0-9_-][A-Za-z0-9._-]*$' -or "$($f.sha256)" -notmatch '^[0-9A-Fa-f]{64}$') { Update-Note "The release's Windows entry isn't a plain file name and SHA-256: not installed"; return }
     $dir = Join-Path $State 'update'
     if (Test-Path $dir) { Remove-Item $dir -Recurse -Force }
     New-Item -ItemType Directory -Force -Path $dir | Out-Null
     $zip = Join-Path $dir $f.name
     $wc.DownloadFile("$base/download/v$($m.version)/$($f.name)", $zip)
-    if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $f.sha256.ToUpper()) { Log "update: the download doesn't match the signed checksum: not installed"; return }
+    if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $f.sha256.ToUpper()) { Update-Note "The download doesn't match the signed checksum: not installed"; return }
     Expand-Archive -LiteralPath $zip -DestinationPath "$dir\x" -Force
     $new = "$dir\x\Thurea\Thurea.ps1"
-    if (-not (Test-Path $new)) { Log 'update: the release has no Thurea\Thurea.ps1: not installed'; return }
+    if (-not (Test-Path $new)) { Update-Note 'The release has no Thurea\Thurea.ps1: not installed'; return }
     & "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File $new -Install -Package $zip
-    Log "update: Thurea $($m.version) installed (exit $LASTEXITCODE)"
+    Update-Note "Thurea $($m.version) installed (exit $LASTEXITCODE)"
 }
 
 # Tray app. Releases ship ThureaTray.exe prebuilt and code-signed (release/build.sh): an exe
@@ -533,7 +545,7 @@ function Start-TrayForUsers {
 
 # ---------- uninstall block ----------
 # Thurea's scheduled tasks: if one is deleted or disabled, the others put it back (Apply runs every
-# 5 minutes, Watch every hour and at every sign-in, Update daily).
+# 5 minutes, Watch every hour and at every sign-in, Update every 15 minutes).
 $Tasks = @('Thurea', 'Thurea Extensions', 'Thurea Update', 'Thurea Watch', 'Thurea Mesh')
 function Test-Tasks {
     foreach ($t in $Tasks) {
@@ -627,12 +639,13 @@ function Register-Tasks {
     $act2 = New-ScheduledTaskAction -Execute $ps -Argument "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$me`" -Serve"
     Register-ScheduledTask -TaskName 'Thurea Extensions' -TaskPath '\Thurea\' -Action $act2 -Trigger (New-ScheduledTaskTrigger -AtStartup) -Principal $sys -Settings $set2 -Force | Out-Null
 
-    # Self-update: every hour (a release published from git reaches this PC within the hour), and
-    # 3 minutes after startup.
-    $daily = New-ScheduledTaskTrigger -Once -At (Get-Date).Date -RepetitionInterval (New-TimeSpan -Hours 1)
-    $daily.RandomDelay = 'PT5M'
+    # Self-update: every 15 minutes (a release published from git reaches this PC soon after; each
+    # check fetches only the small signed manifest), and 2 minutes after startup. A device in the
+    # household that already has the new release also starts this task at once (thurea.exe).
+    $daily = New-ScheduledTaskTrigger -Once -At (Get-Date).Date -RepetitionInterval (New-TimeSpan -Minutes 15)
+    $daily.RandomDelay = 'PT2M'
     $late = New-ScheduledTaskTrigger -AtStartup
-    $late.Delay = 'PT3M'
+    $late.Delay = 'PT2M'
     $act3 = New-ScheduledTaskAction -Execute $ps -Argument "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$me`" -Update"
     Register-ScheduledTask -TaskName 'Thurea Update' -TaskPath '\Thurea\' -Action $act3 -Trigger @($daily, $late) -Principal $sys -Settings $set -Force | Out-Null
 
