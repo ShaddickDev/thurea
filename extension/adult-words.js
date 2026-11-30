@@ -14,10 +14,13 @@ globalThis.thureaAdult ||= (() => {
   const porn = list("porn|porno|porns|pornhub|xvideos|xnxx|xhamster|redtube|youporn|spankbang|xxx|onlyfans|fansly|" +
     "milf|nsfw|hentai|rule34|boobs|titties|blowjob|handjob|cumshot|creampie|camgirl|camgirls|" +
     "bdsm|femdom|fetish|stripchat|chaturbate|bukkake|gangbang|threesome|deepthroat|" +
-    "erotic|erotica|upskirt|downblouse|sexting|camsex|webcamsex|playboy|brazzers|bangbros");
+    "erotic|erotica|upskirt|downblouse|sexting|camsex|webcamsex|playboy|brazzers|bangbros|" +
+    "joi|jois|cei|gooning|gooner|gooners");
   // Porn only in context (see above).
   const pair = list("sex|sexy|nude|nudes|naked|tits|pussy|fuck|fucking|fucked|cock|cocks|dick|dicks|anal|cum|" +
-    "escort|escorts|squirt|squirting|jav|joi|cei|nipples|topless|lingerie|thong|hookup");
+    "escort|escorts|squirt|squirting|jav|nipples|topless|lingerie|thong|hookup|" +
+    // Only in the combinations below (COMBOS), never with a hint word: "asmr video" is fine.
+    "asmr|countdown|countdowns|edging|jerk");
   // Words that make a context word count ("big dick", "nude pics"). Never adult on their own.
   const hints = list("big|huge|massive|thick|hard|small|tiny|hairy|shaved|wet|hot|horny|suck|sucks|sucking|" +
     "lick|licking|riding|pic|pics|photo|photos|video|videos|vid|vids|gif|gifs|clip|clips|live|cam|cams|" +
@@ -33,7 +36,15 @@ globalThis.thureaAdult ||= (() => {
   const services = list("escort|escorts|escorting|hookup|hookups|hooker|hookers|massage|massages|masseuse|masseuses|" +
     "vivastreet|adultwork");
   const servicesRe = new RegExp(`(^|[^\\p{L}])(?:${services.join("|")})(?=[^\\p{L}]|$)`, "giu");
-  const PORN = new Set(porn), PAIR = new Set(pair), HINT = new Set(hints), TOPIC = new Set(topic);
+  // Countdown-style instruction videos (JOI/CEI): "asmr countdown", "cum countdown", "asmr edging".
+  const COMBO_ONLY = new Set(list("asmr|countdown|countdowns|edging|jerk"));
+  const COMBOS = [
+    [list("asmr"), list("countdown|countdowns|edging|edge|stroke|stroking|jerk|instruction|instructions|cum|goon")],
+    [list("countdown|countdowns"), list("cum|edging|edge|stroke|stroking|jerk|wank|wanking|goon|fap|fapping|instruction|instructions")],
+    [list("edging"), list("cum|stroke|stroking|jerk|instruction|instructions|challenge|game")],
+    [list("jerk"), list("off|instruction|instructions")],
+  ];
+  const PORN = new Set(porn), PAIR = new Set(pair.filter(w => !COMBO_ONLY.has(w))), HINT = new Set(hints), TOPIC = new Set(topic);
   const words = text => String(text || "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 
   // Names and ordinary phrases that contain a context word: taken out of the search before it is
@@ -84,9 +95,10 @@ globalThis.thureaAdult ||= (() => {
   const classify = (raw, opts) => {
     let text = unstar(String(raw || "").toLowerCase().replace(safeRe, "$1 "));
     if (opts && opts.services) text = text.replace(servicesRe, "$1 ");
-    const w = words(text);
+    const w = words(text.replace(/\bcount[\s+-]+down(s?)\b/g, "countdown$1"));
     const found = obscene(text);
     if (w.some(t => PORN.has(t)) || found.some(f => OB_PORN.has(f.word))) return "porn";
+    if (COMBOS.some(([a, b]) => w.some(t => a.includes(t)) && w.some(t => b.includes(t)))) return "porn";
     // Words in context: Thurea's own, plus obscenity's (one per place in the search).
     const places = new Set();
     for (const m of text.matchAll(/[\p{L}\p{N}]+/gu)) { if (PAIR.has(m[0])) places.add(m.index); }
