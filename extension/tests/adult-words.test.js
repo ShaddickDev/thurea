@@ -51,3 +51,15 @@ test("a passed search with numbers or stretched words can't be caught again", ()
     for (const r of rules) assert.doesNotMatch(new URL(out).search, r, q);
   }
 });
+
+test("JOI, CEI and countdown-style videos are blocked", () => {
+  for (const q of ["joi", "JOI video", "cei", "asmr joi", "asmr countdown", "ASMR count down", "countdown asmr girlfriend",
+    "cum countdown", "edging countdown", "asmr edging", "jerk off instructions", "gooning", "countdown stroke"])
+    assert.strictEqual(classify(q), "porn", q);
+});
+
+test("ordinary ASMR and countdowns are not", () => {
+  for (const q of ["asmr", "asmr video", "asmr sleep", "asmr tapping girls", "countdown", "countdown timer",
+    "new year countdown video", "countdown show", "lawn edging", "edging tool", "jerk chicken", "what a jerk"])
+    assert.strictEqual(classify(q), "", q);
+});
