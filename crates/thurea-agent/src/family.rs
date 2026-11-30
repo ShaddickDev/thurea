@@ -532,11 +532,10 @@ fn current_user() -> String {
 
 pub fn host_reply(user: &str) -> Value {
     let state: Value = std::fs::read_to_string(config::state_path()).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
-    let Some(device) = state["id"].as_str() else { return json!({ "child": null, "adult_services_open": current_policy().adult_services_open }) };
+    let Some(device) = state["id"].as_str() else { return json!({ "child": null }) };
     let plan = thurea_core::desktop::desktop_plan(&current_policy(), device, user, &[], &thurea_core::screen::Used::new(), None, 0);
     match plan.child {
-        // An adult's account: escort and hook-up advert sites open only if an adult opted in.
-        None => json!({ "child": null, "adult_services_open": current_policy().adult_services_open }),
+        None => json!({ "child": null }),
         Some(c) => json!({ "child": c, "blocked_sites": plan.blocked_sites, "youtube_restrict": plan.youtube_restrict }),
     }
 }

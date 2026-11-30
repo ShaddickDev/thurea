@@ -56,7 +56,6 @@ final class Native {
     static native String buddyAdd(String name, String me);
     static native String buddyInvite(String id);
     static native String buddyRemove(String id);
-    static native String buddySites(boolean open);
     static native String buddyAccept(String code);
     static native String buddyLeave(String id);
     static native String buddyMailboxOut();

@@ -6,7 +6,7 @@
 //!
 //! * the browser locked after a porn search (and for how long),
 //! * protection stopped on one of the adult's devices, and when it came back,
-//! * a rule was loosened (a buddy removed, a site unblocked, escort sites opened),
+//! * a rule was loosened (a buddy removed, a site unblocked),
 //! * the adult's devices went quiet for a day (Thurea off or removed, or simply switched off).
 //!
 //! No addresses, searches, page titles, screenshots or app lists ever leave the device. The
@@ -363,9 +363,6 @@ pub fn loosened(old: &Policy, new: &Policy) -> Vec<String> {
             out.push(format!("removed {} as a buddy", b.name));
         }
     }
-    if !old.adult_services_open && new.adult_services_open {
-        out.push("opened escort and hook-up sites".into());
-    }
     let removed = old.blocklist.iter().filter(|d| !new.blocklist.contains(d)).count();
     if removed > 0 {
         out.push(if removed == 1 { "unblocked a site".into() } else { format!("unblocked {removed} sites") });
@@ -586,10 +583,9 @@ mod tests {
         new.blocklist.push("example.org".into()); // tighter: not the buddy's business
         assert!(loosened(&old, &new).is_empty());
         new.buddies.clear();
-        new.adult_services_open = true;
         new.blocklist.retain(|d| d != &old.blocklist[0]);
         new.browser.safe_search = false;
-        assert_eq!(loosened(&old, &new), vec!["removed Sam as a buddy", "opened escort and hook-up sites", "unblocked a site", "switched SafeSearch off"]);
+        assert_eq!(loosened(&old, &new), vec!["removed Sam as a buddy", "unblocked a site", "switched SafeSearch off"]);
     }
 
     #[test]

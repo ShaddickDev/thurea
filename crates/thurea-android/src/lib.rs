@@ -728,10 +728,6 @@ pub fn buddy_remove(id: &str) -> String {
     owner_change(move |p| p.buddies.retain(|b| b.id != id))
 }
 
-pub fn buddy_sites(open: bool) -> String {
-    owner_change(move |p| p.adult_services_open = open)
-}
-
 /// Starts a family with this phone as a parent's (needs the household mesh).
 pub fn family_create(name: &str) -> String {
     let mut s = lock();
@@ -1041,11 +1037,6 @@ pub extern "system" fn Java_com_thurea_guard_Native_buddyInvite<'l>(mut env: JNI
 pub extern "system" fn Java_com_thurea_guard_Native_buddyRemove<'l>(mut env: JNIEnv<'l>, _: JClass<'l>, id: JString<'l>) -> jstring {
     let id = jstr(&mut env, &id);
     out(&mut env, buddy_remove(&id))
-}
-
-#[no_mangle]
-pub extern "system" fn Java_com_thurea_guard_Native_buddySites<'l>(mut env: JNIEnv<'l>, _: JClass<'l>, open: jboolean) -> jstring {
-    out(&mut env, buddy_sites(open != JNI_FALSE))
 }
 
 #[no_mangle]

@@ -11,10 +11,9 @@ use std::path::Path;
 const DEFAULT_BLOCKLIST: &str = include_str!("../../../policy/blocklist.txt");
 const ADULT_SERVICES: &str = include_str!("../../../policy/adult-services.txt");
 
-/// Escort, massage and paid hook-up advert sites (policy/adult-services.txt). Blocked for
-/// everyone unless an adult opts in ([`Policy::adult_services_open`]); children's devices and
-/// accounts are always blocked from them (on a child's phone they join Chrome's URLBlocklist;
-/// the browser extension blocks them on a child's account). Matched by name only: Thurea never
+/// Escort, massage and paid hook-up advert sites (policy/adult-services.txt). Always blocked,
+/// on every device and account, with no setting to open them (on a phone they join Chrome's
+/// URLBlocklist; the browser extension blocks them in the browser). Matched by name only: Thurea never
 /// visits them.
 pub fn adult_services() -> Vec<String> {
     ADULT_SERVICES.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')).map(String::from).collect()
@@ -44,10 +43,6 @@ pub struct Policy {
     /// default). See [`crate::buddy`].
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub buddies: Vec<crate::buddy::Buddy>,
-    /// Adults' devices and accounts may open escort, massage and hook-up advert sites
-    /// ([`adult_services`]). Off unless an adult opts in; a buddy hears when it's switched on.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub adult_services_open: bool,
     /// A parent's signature over everything above. Required once the family has a parent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub signature: Option<Signature>,
@@ -129,7 +124,6 @@ impl Default for Policy {
             family: Family::default(),
             relay: None,
             buddies: Vec::new(),
-            adult_services_open: false,
             signature: None,
         }
     }

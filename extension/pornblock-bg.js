@@ -50,7 +50,7 @@ let pbServices = false;
 const pbServiceOk = host => pbServices && thureaServices.isService(host);
 async function syncServices() {
   const { familyAdult = false, adultSites = {} } = await chrome.storage.local.get(["familyAdult", "adultSites"]);
-  pbServices = familyAdult === true;
+  pbServices = false; // escort and hook-up sites are always blocked; there's no opt-in
   const mine = typeof vaultHosts === "function" ? await vaultHosts().catch(() => []) : [];
   const marked = [...new Set([...Object.keys(adultSites).filter(h => adultSites[h] === true), ...mine]
     .map(h => h.replace(/^www\./, "").toLowerCase()))].filter(h => /^[a-z0-9.-]+\.[a-z]{2,}$/.test(h));

@@ -29,9 +29,7 @@ Buddy (opt-in: someone you choose hears when something happens, never what you l
   thurea buddy invite NAME|ID      Show a buddy's invite again (admin)
   thurea buddy remove NAME|ID      Remove a buddy (they're told)
   thurea buddy accept CODE         Become someone's buddy with the invite they sent you
-  thurea buddy leave NAME|ID       Stop being someone's buddy
-  thurea buddy sites open|block    Let adults open escort and hook-up advert sites (your buddy is
-                                   told), or block them again (the default)";
+  thurea buddy leave NAME|ID       Stop being someone's buddy";
 
 fn private_path() -> std::path::PathBuf {
     config::state_dir().join("buddies.json")
@@ -237,7 +235,6 @@ pub fn state_json() -> Value {
     json!({
         "buddies": buddies,
         "watches": v["watches"],
-        "adult_services_open": p.adult_services_open,
         "via": p.relay.clone().filter(|r| !r.trim().is_empty()).unwrap_or_else(|| buddynet::DEFAULT_MAILBOX.to_string()),
         "me": default_person(),
         "now": now,
@@ -336,15 +333,6 @@ pub fn remove(which: &str) -> Result<String, String> {
     Ok(format!("{} is no longer your buddy. Thurea tells them, so it's never a surprise.", b.name))
 }
 
-pub fn sites(open: bool) -> Result<String, String> {
-    change(move |p| p.adult_services_open = open)?;
-    Ok(if open {
-        "Escort, massage and hook-up advert sites now open on adults' accounts. If you have a buddy, they're told.".into()
-    } else {
-        "Escort, massage and hook-up advert sites are blocked again on every account.".into()
-    })
-}
-
 fn submit(name: &str, body: &Value) -> Result<(), String> {
     crate::family::write_submission(&format!("{}.{name}.json", crypto::new_device_id()), &body.to_string())
 }
@@ -421,7 +409,6 @@ fn status() -> String {
             out.push_str(&format!("  {} ({})\n", n["line"].as_str().unwrap_or(""), ago(n["at"].as_u64().unwrap_or(0))));
         }
     }
-    out.push_str(&format!("\nEscort and hook-up advert sites: {}\n", if p.adult_services_open { "open for adults" } else { "blocked (default)" }));
     out
 }
 
@@ -442,11 +429,6 @@ pub fn run(args: &[String]) -> Result<String, String> {
         "accept" => accept(&rest(2)),
         "leave" => leave(&rest(2)),
         "view" => Ok(view().to_string()),
-        "sites" => match args.get(2).map(String::as_str) {
-            Some("open") => sites(true),
-            Some("block") => sites(false),
-            _ => Err("usage: thurea buddy sites open|block".into()),
-        },
         _ => Err(HELP.into()),
     }
 }

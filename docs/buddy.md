@@ -11,7 +11,7 @@ They never see what you looked at. It's opt-in: Thurea has no buddy until you ad
 |---|---|
 | Your browser locked after a search Thurea blocks, and for how long | The search, the site, the page title |
 | Protection stopped on one of your devices for 5 minutes (Thurea's own short reason, like "DNS is 8.8.8.8"), and when it came back | Screenshots, anything on your screen |
-| You loosened a rule: removed a buddy, unblocked sites, opened escort sites, turned SafeSearch off | Which apps you use, or for how long |
+| You loosened a rule: removed a buddy, unblocked sites, turned SafeSearch off | Which apps you use, or for how long |
 | Your devices were quiet for a day (Thurea off or removed, or just switched off) | Your location, your messages |
 
 Your own Thurea shows everything your buddy was told, under **Buddy → What *name* has been told**.
@@ -27,11 +27,6 @@ Removing a buddy tells them you did, so it's never a surprise.
 
 Your buddy pastes the invite in their Thurea, on any computer or phone: **Buddy → I'm someone's
 buddy** (or `thurea buddy accept CODE`). They don't need a household of their own.
-
-## Escort and hook-up advert sites
-
-Blocked on every account by default. An adult can open them for adults (Buddy → *Your rules*, or
-`thurea buddy sites open`); a buddy is told. Children's accounts and phones always block them.
 
 ## How it works (and why it costs nothing)
 

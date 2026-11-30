@@ -139,7 +139,6 @@ pub fn view(policy: &Policy) -> String {
     json!({
         "buddies": buddies,
         "watches": v["watches"],
-        "adult_services_open": policy.adult_services_open,
         "via": policy.relay.clone().filter(|r| !r.trim().is_empty()).unwrap_or_else(|| buddynet::DEFAULT_MAILBOX.to_string()),
         "now": now,
     })

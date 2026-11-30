@@ -29,11 +29,9 @@ async function familyRefresh() {
     }
   }
   await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: old, addRules: add });
-  // familyAdult: the helper answered, this is an adult's account, and an adult chose to open
-  // escort and hook-up advert sites (adult-services.js; off by default, and their buddy is
-  // told). No helper, no answer, or not opted in: those sites stay blocked.
-  const adult = !!(r && typeof r === "object" && "child" in r && !r.child && r.adult_services_open === true);
-  await chrome.storage.local.set({ familyChild: r && r.child ? r.child : null, familyAdult: adult });
+  // familyAdult stays false: escort and hook-up advert sites (adult-services.js) are blocked on
+  // every account, and there is no setting to open them.
+  await chrome.storage.local.set({ familyChild: r && r.child ? r.child : null, familyAdult: false });
 }
 
 // The popup's tray actions (set up a phone, family, re-apply): handed to Thurea's helper, which

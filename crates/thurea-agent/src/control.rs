@@ -609,10 +609,6 @@ fn act(v: &Value) -> Result<String, String> {
             let id = id_ok(s(v, "id"))?;
             if family_signs() { crate::buddies::remove(id) } else { elevated(&["buddy", "remove", id]) }
         }
-        "buddy-sites" => {
-            let open = v["open"] == true;
-            if family_signs() { crate::buddies::sites(open) } else { elevated(&["buddy", "sites", if open { "open" } else { "block" }]) }
-        }
         "buddy-accept" => crate::buddies::accept(s(v, "code")),
         "buddy-leave" => crate::buddies::leave(id_ok(s(v, "id"))?),
         _ => Err("unknown action".into()),

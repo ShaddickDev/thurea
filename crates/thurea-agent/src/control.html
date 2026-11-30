@@ -541,7 +541,7 @@ function buddyPage(s) {
   const hearList = h("div.card.list",
     row("lock", "Your browser locks", "After a search Thurea blocks, and for how long", null, { tone: "accent" }),
     row("shield", "Protection stops on one of your devices", "For more than 5 minutes, and when it comes back", null, { tone: "accent" }),
-    row("key", "You loosen a rule", "Removing a buddy, unblocking a site, opening escort sites", null, { tone: "accent" }),
+    row("key", "You loosen a rule", "Removing a buddy, unblocking a site, switching SafeSearch off", null, { tone: "accent" }),
     row("clock", "Your devices go quiet for a day", "Thurea off or removed, or simply switched off: they're asked to check in", null, { tone: "accent" }),
     row("check", "Never what you looked at", "No sites, searches, page titles, screenshots or app lists ever leave your device. You see everything they're told.", null, { tone: "good" }));
   if (!buddies.length) {
@@ -564,13 +564,6 @@ function buddyPage(s) {
     if (buddies.length < 8) list.append(row("plus", "Add another buddy", null, btn("Add", () => addBuddy(b))));
     out.push(list, h("h2", "What they hear"), hearList);
   }
-
-  out.push(h("h2", "Your rules"));
-  out.push(h("div.card.list", row("alert", "Escort and hook-up advert sites", b.adult_services_open ? "Open on adults' accounts. Children's are always blocked." : "Blocked on every account (the default). Children's are always blocked.",
-    sw(b.adult_services_open, "Open escort and hook-up advert sites", async (on) => {
-      if (on && !(await confirmDo("Open these sites?", buddies.length ? "Escort, massage and hook-up advert sites will open on adults' accounts. Your buddy is told you opened them." : "Escort, massage and hook-up advert sites will open on adults' accounts. Searches with porn in them still lock the browser.", "Open them", "danger"))) return { ok: false };
-      return act({ action: "buddy-sites", open: on });
-    }))));
 
   out.push(h("h2", "I'm someone's buddy"));
   if (watches.length) {

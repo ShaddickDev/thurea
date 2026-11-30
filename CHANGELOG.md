@@ -21,7 +21,7 @@ Each release's section below is used as its GitHub release notes (`release/publi
   `thurea buddy add NAME`) makes an invite to send them, as a code or a QR code.
 - The buddy hears only *that* something happened: the browser locked after a porn search (and
   for how long), protection stopped on one of the adult's devices for 5 minutes (and when it came
-  back), a rule was loosened (a buddy removed, a site unblocked, escort sites opened), or the
+  back), a rule was loosened (a buddy removed, a site unblocked, SafeSearch off), or the
   adult's devices went quiet for a day. Never a site, a search, a page title, a screenshot or an
   app list. The adult sees everything their buddy was told, on the same page.
 - Removing a buddy tells them, so it's never a surprise. With a family, only a parent can add or
@@ -33,18 +33,12 @@ Each release's section below is used as its GitHub release notes (`release/publi
   topic it can't link to anyone. It only ever holds scrambled data, for a few hours. A household
   with its own relay uses that instead. Each device resends until the buddy's device confirms,
   so a buddy whose phone was off still hears everything.
-- New `thurea buddy` commands: `add`, `invite`, `remove`, `accept`, `leave`, `sites`.
+- New `thurea buddy` commands: `add`, `invite`, `remove`, `accept`, `leave`.
 
-### Escort, massage and hook-up advert sites: blocked unless an adult opts in
-- They stay blocked on every account by default, as in 1.1.4. An adult can open them for adults'
-  accounts and phones (Buddy → *Your rules*, or `thurea buddy sites open`); their buddy, if they
-  have one, is told. Matched by name only (`policy/adult-services.txt`): Thurea never visits them.
-- When open, searches for them ("escorts in Leeds", "vivastreet massage") search normally and
-  don't start the browser lockout. A search with porn in it ("escort porn") is still blocked and
-  still locks the browser.
-- Children's accounts and children's phones always block them, as with VPNs. A browser that
-  can't ask Thurea whose account it is keeps blocking them too, and so does a site you marked
-  adult yourself.
+### Escort, massage and hook-up advert sites: always blocked
+- Blocked on every account and every phone, adults' included, with no setting anywhere to open
+  them. Searches for them count as porn searches. Matched by name only
+  (`policy/adult-services.txt`): Thurea never visits them.
 
 ### Every app has what the others have
 - Settings → Updates in the Thurea window (Windows and Linux) and in Omarea's bar panel, as on

@@ -172,26 +172,12 @@ public class PageActivity extends Activity {
         h.addView(Ui.divider(this));
         h.addView(Ui.row(this, "🛡", "Protection stops", "On one of your devices for 5 minutes, and when it's back", null));
         h.addView(Ui.divider(this));
-        h.addView(Ui.row(this, "🔑", "You loosen a rule", "Removing a buddy, unblocking a site, opening escort sites", null));
+        h.addView(Ui.row(this, "🔑", "You loosen a rule", "Removing a buddy, unblocking a site, switching SafeSearch off", null));
         h.addView(Ui.divider(this));
         h.addView(Ui.row(this, "⏰", "Your devices go quiet for a day", "They're asked to check in", null));
         h.addView(Ui.divider(this));
         h.addView(Ui.row(this, "✓", "Never what you looked at", "No sites, searches, screenshots or app lists leave your phone", null));
         col.addView(h);
-
-        if (joined) {
-            col.addView(Ui.section(this, "Your rules"));
-            LinearLayout r = Ui.list(this);
-            boolean open = v.optBoolean("adult_services_open");
-            r.addView(Ui.toggle(this, "⚠", "Escort and hook-up advert sites", open ? "Open on adults' devices. Children's are always blocked." : "Blocked (the default). Children's are always blocked.", open, on -> {
-                if (!on) { buddyDo(() -> Native.buddySites(false)); return; }
-                new AlertDialog.Builder(this, Ui.dialog()).setTitle("Open these sites?")
-                    .setMessage(nb > 0 ? "They'll open on adults' devices. Your buddy is told you opened them." : "They'll open on adults' devices. Porn searches still lock the browser.")
-                    .setPositiveButton("Open them", (d, w) -> buddyDo(() -> Native.buddySites(true)))
-                    .setNegativeButton("Cancel", (d, w) -> render()).setOnCancelListener(d -> render()).show();
-            }));
-            col.addView(r);
-        }
 
         col.addView(Ui.section(this, "I'm someone's buddy"));
         LinearLayout w = Ui.list(this);
