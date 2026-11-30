@@ -4,7 +4,7 @@
 //   * the tray icon shows whether this PC is protected (C:\ProgramData\Thurea\status.json,
 //     written every 5 minutes by the "Thurea" task);
 //   * the Thurea window: the logo draws itself, the verse of the day (NIV,
-//     Biblica, used by permission), protection status, settings and credits;
+//     Biblica, used by permission), protection status, settings (appearance, updates) and credits;
 //   * "Set up a phone": the Android setup QR code. A new or factory-reset phone scans it on its
 //     Welcome screen, downloads Thurea from this PC (checked by SHA-256) and makes Thurea its
 //     device owner. The download exists only while the window is open, at a random address;
@@ -94,12 +94,28 @@ namespace Thurea
             return true;   // verses and animation are on unless switched off
         }
 
-        public static void Set(string key, bool on)
+        /// A setting with named values (theme, accent): the saved one, or the first (the default).
+        public static string Choice(string key, string[] values)
+        {
+            try
+            {
+                var d = (Dictionary<string, object>)new JavaScriptSerializer().DeserializeObject(File.ReadAllText(Paths.PrefsFile));
+                object v;
+                if (d.TryGetValue(key, out v) && v is string && values.Contains((string)v)) return (string)v;
+            }
+            catch (Exception) { }
+            return values[0];
+        }
+
+        public static void Set(string key, bool on) { Save(key, on); }
+        public static void Set(string key, string value) { Save(key, value); }
+
+        static void Save(string key, object value)
         {
             var d = new Dictionary<string, object>();
             try { d = (Dictionary<string, object>)new JavaScriptSerializer().DeserializeObject(File.ReadAllText(Paths.PrefsFile)); }
             catch (Exception) { }
-            d[key] = on;
+            d[key] = value;
             Directory.CreateDirectory(Path.GetDirectoryName(Paths.PrefsFile));
             File.WriteAllText(Paths.PrefsFile, new JavaScriptSerializer().Serialize(d));
         }
@@ -375,13 +391,103 @@ namespace Thurea
         protected override void Dispose(bool disposing) { if (disposing) timer.Dispose(); base.Dispose(disposing); }
     }
 
-    // ── Colours of Thurea's windows (the same dark palette as the Android app) ──
+    // ── Colours of Thurea's windows: Settings → Appearance, shared with the Thurea window, the
+    //    extension and Android (prefs "theme" and "accent"; the palettes are control.html's) ──
 
     static class Theme
     {
-        public static readonly Color Bg = Color.FromArgb(0x11, 0x13, 0x18), Card = Color.FromArgb(0x1B, 0x1E, 0x26), Line = Color.FromArgb(0x2A, 0x2F, 0x3B);
-        public static readonly Color Text = Color.FromArgb(0xEC, 0xEE, 0xF2), Muted = Color.FromArgb(0x9A, 0xA0, 0xAA), Accent = Color.FromArgb(0x8C, 0xC8, 0xFF);
-        public static readonly Color Good = Color.FromArgb(0x5D, 0xD3, 0x9E), Warn = Color.FromArgb(0xFF, 0xB4, 0x54);
+        public static Color Bg, Card, Line, Text, Muted, Accent, AccentSoft, AccentInk, Good, Warn;
+        public static bool Dark, Expressive;
+
+        // Settings → Appearance: value, name, what it looks like.
+        public static readonly string[][] Themes =
+        {
+            new[] { "auto", "Auto", "Follows Windows' light or dark mode" },
+            new[] { "light", "Light", "Bright and clean" },
+            new[] { "dark", "Dark", "Easy on the eyes" },
+            new[] { "black", "Black", "True black for OLED" },
+            new[] { "expressive", "Material You Expressive", "Bold colour, rounder shapes" },
+        };
+        // Material You Expressive's accent, as an OKLCH hue (as control.html and Android).
+        public static readonly string[] Accents = { "blue", "green", "purple", "rose", "amber" };
+        static readonly int[] Hues = { 255, 150, 300, 5, 70 };
+
+        static Theme() { Load(); }
+
+        public static string Current() { return Prefs.Choice("theme", Themes.Select(t => t[0]).ToArray()); }
+        public static string CurrentAccent() { return Prefs.Choice("accent", Accents); }
+
+        /// Windows' "Choose your app mode": light unless it says dark.
+        public static bool SystemDark()
+        {
+            try
+            {
+                var v = Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1);
+                return v is int && (int)v == 0;
+            }
+            catch (Exception) { return false; }
+        }
+
+        /// Reads the chosen theme. Windows made after this use its colours.
+        public static void Load()
+        {
+            string theme = Current();
+            Expressive = theme == "expressive";
+            bool dark = theme == "dark" || theme == "black" || ((theme == "auto" || Expressive) && SystemDark());
+            Dark = dark;
+            if (Expressive) { Tonal(Hues[Array.IndexOf(Accents, CurrentAccent())], dark); return; }
+            if (theme == "black")
+                Set(0x000000, 0x0C0D10, 0x1F2228, 0xF2F3F5, 0x9AA0AA, 0x8AC8FF, 0x14263A, 0x04111F, 0x4ADE80, 0xFBBF24);
+            else if (dark)
+                Set(0x111318, 0x1B1E26, 0x2A2F3B, 0xECEEF2, 0x9AA0AA, 0x8CC8FF, 0x1C2433, 0x0B1B2B, 0x5DD39E, 0xFFB454);
+            else
+                Set(0xF4F5F8, 0xFFFFFF, 0xE3E6EC, 0x161A22, 0x5D6573, 0x2563EB, 0xE5EDFF, 0xFFFFFF, 0x15803D, 0xB45309);
+        }
+
+        static void Set(int bg, int card, int line, int text, int muted, int accent, int soft, int ink, int good, int warn)
+        {
+            Bg = Rgb(bg); Card = Rgb(card); Line = Rgb(line); Text = Rgb(text); Muted = Rgb(muted);
+            Accent = Rgb(accent); AccentSoft = Rgb(soft); AccentInk = Rgb(ink); Good = Rgb(good); Warn = Rgb(warn);
+        }
+
+        static Color Rgb(int x) { return Color.FromArgb((x >> 16) & 0xFF, (x >> 8) & 0xFF, x & 0xFF); }
+
+        // control.html's tonal(): every tone from one hue, at the lightness its role needs.
+        static void Tonal(int h, bool dark)
+        {
+            if (dark)
+            {
+                Bg = Oklch(14, .012, h); Card = Oklch(19, .018, h); Line = Oklch(31, .03, h); Text = Oklch(94, .01, h); Muted = Oklch(78, .03, h);
+                Accent = Oklch(82, .13, h); AccentSoft = Oklch(32, .07, h); AccentInk = Oklch(22, .06, h); Good = Oklch(80, .15, 150); Warn = Oklch(84, .14, 80);
+            }
+            else
+            {
+                Bg = Oklch(97.5, .008, h); Card = Oklch(99.5, .004, h); Line = Oklch(88, .025, h); Text = Oklch(20, .02, h); Muted = Oklch(42, .03, h);
+                Accent = Oklch(48, .17, h); AccentSoft = Oklch(91, .05, h); AccentInk = Color.White; Good = Oklch(50, .13, 150); Warn = Oklch(55, .13, 70);
+            }
+        }
+
+        /// CSS oklch(L% C H) in sRGB (clipped to the gamut, as browsers show it).
+        public static Color Oklch(double l, double c, double h)
+        {
+            double L = l / 100, a = c * Math.Cos(h * Math.PI / 180), b = c * Math.Sin(h * Math.PI / 180);
+            double l_ = L + 0.3963377774 * a + 0.2158037573 * b, m_ = L - 0.1055613458 * a - 0.0638541728 * b, s_ = L - 0.0894841775 * a - 1.2914855480 * b;
+            double lc = l_ * l_ * l_, mc = m_ * m_ * m_, sc = s_ * s_ * s_;
+            double r = 4.0767416621 * lc - 3.3077115913 * mc + 0.2309699292 * sc;
+            double g = -1.2684380046 * lc + 2.6097574011 * mc - 0.3413193965 * sc;
+            double bl = -0.0041960863 * lc - 0.7034186147 * mc + 1.7076147010 * sc;
+            return Color.FromArgb(Channel(r), Channel(g), Channel(bl));
+        }
+
+        static int Channel(double x)
+        {
+            x = Math.Max(0, Math.Min(1, x));
+            x = x <= 0.0031308 ? 12.92 * x : 1.055 * Math.Pow(x, 1 / 2.4) - 0.055;
+            return (int)Math.Round(x * 255);
+        }
+
+        /// Headings: bigger and bolder in Material You Expressive (design/tokens.json).
+        public static float Heading(float size) { return Expressive ? size * 1.2f : size; }
 
         public static Label Label(string text, float size, Color color, FontStyle style = FontStyle.Regular)
         {
@@ -390,17 +496,25 @@ namespace Thurea
 
         public static Button Button(string text, bool primary)
         {
-            var b = new Button { Text = text, FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI Semibold", 10f), Cursor = Cursors.Hand, Height = 38 };
+            var b = new Button { Text = text, FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI Semibold", 10f), Cursor = Cursors.Hand, Height = Expressive ? 42 : 38 };
             b.FlatAppearance.BorderColor = primary ? Accent : Line;
             b.FlatAppearance.BorderSize = 1;
             b.BackColor = primary ? Accent : Card;
-            b.ForeColor = primary ? Bg : Text;
+            b.ForeColor = primary ? AccentInk : Text;
             return b;
         }
 
         public static CheckBox Check(string text, bool on)
         {
             return new CheckBox { Text = text, Checked = on, ForeColor = Text, BackColor = Color.Transparent, Font = new Font("Segoe UI", 10f), AutoSize = true, Cursor = Cursors.Hand };
+        }
+
+        public static ComboBox Choice(string name, IEnumerable<string> items, int selected)
+        {
+            var c = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, BackColor = Card, ForeColor = Text, Font = new Font("Segoe UI", 10f), Cursor = Cursors.Hand, AccessibleName = name };
+            c.Items.AddRange(items.Cast<object>().ToArray());
+            c.SelectedIndex = Math.Max(0, selected);
+            return c;
         }
     }
 
@@ -439,7 +553,7 @@ namespace Thurea
 
             // Keep the native caption and window controls. Older Windows versions ignore any
             // attributes they do not support.
-            SetWindowAttribute(WindowAttribute.UseImmersiveDarkMode, 1);
+            SetWindowAttribute(WindowAttribute.UseImmersiveDarkMode, Theme.Dark ? 1 : 0);
             SetWindowAttribute(WindowAttribute.CornerPreference, RoundCorners);
             SetWindowAttribute(WindowAttribute.BorderColor, NoBorderColor);
             SetWindowAttribute(WindowAttribute.CaptionColor, ColorTranslator.ToWin32(BackColor));
@@ -491,6 +605,7 @@ namespace Thurea
             menu.Items.Add("Set up a phone...", null, delegate { ShowPhone(); });
             menu.Items.Add("Get Thurea on another device...", null, delegate { ShowShare(); });
             menu.Items.Add("Re-apply protection now", null, delegate { Reapply(); });
+            menu.Items.Add("Check for updates now", null, delegate { CheckForUpdate(); });
             menu.Opening += delegate { Refresh(); };
             icon.ContextMenuStrip = menu;
             icon.Icon = Logo.Icon(false, true);
@@ -502,8 +617,55 @@ namespace Thurea
             timer.Start();
             new Thread(() => { while (true) { openSignal.WaitOne(); try { ui.BeginInvoke((MethodInvoker)ShowMain); } catch (Exception) { } } }) { IsBackground = true }.Start();
             new Thread(() => { while (true) { keepSignal.WaitOne(); try { ui.BeginInvoke((MethodInvoker)delegate { ShowPhone(true); }); } catch (Exception) { } } }) { IsBackground = true }.Start();
+            // Auto and Expressive follow Windows' light or dark mode, as it changes.
+            Microsoft.Win32.SystemEvents.UserPreferenceChanged += OnSystemTheme;
             Refresh();
             if (openWindow) ShowMain();
+        }
+
+        void OnSystemTheme(object sender, Microsoft.Win32.UserPreferenceChangedEventArgs e)
+        {
+            if (e.Category != Microsoft.Win32.UserPreferenceCategory.General) return;
+            bool was = Theme.Dark;
+            Theme.Load();
+            if (Theme.Dark != was) try { ui.BeginInvoke((MethodInvoker)delegate { Restyle(false); }); } catch (Exception) { }
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) Microsoft.Win32.SystemEvents.UserPreferenceChanged -= OnSystemTheme;
+            base.Dispose(disposing);
+        }
+
+        /// The theme changed (Settings → Appearance): remake the Thurea window in it, where it was,
+        /// on Settings. The phone and share windows take it the next time they open.
+        public void Restyle() { Restyle(true); }
+
+        void Restyle(bool onSettings)
+        {
+            Theme.Load();
+            if (main == null || main.IsDisposed) return;
+            var old = main;
+            bool settingsOpen = onSettings || old.OnSettings;
+            main = new MainForm(this, settingsOpen) { StartPosition = FormStartPosition.Manual, Location = old.Location };
+            main.Render(Status.Read());
+            main.Show();
+            old.Close();
+            main.Activate();
+        }
+
+        /// Settings → Updates → Check now: runs the "Thurea Update" task (as Administrator; it also
+        /// runs by itself every 15 minutes). False if it couldn't start (the user said no).
+        public bool CheckForUpdate()
+        {
+            try
+            {
+                var p = new ProcessStartInfo("schtasks.exe", "/run /tn \"\\Thurea\\Thurea Update\"") { Verb = "runas", UseShellExecute = true, WindowStyle = ProcessWindowStyle.Hidden };
+                Process.Start(p).WaitForExit();
+                icon.ShowBalloonTip(5000, "Thurea", "Checking GitHub for a newer Thurea...", ToolTipIcon.Info);
+                return true;
+            }
+            catch (Exception) { return false; }
         }
 
         void Refresh()
@@ -625,13 +787,22 @@ namespace Thurea
         readonly Label verseText = Theme.Label("", 12f, Theme.Text, FontStyle.Italic);
         readonly Label verseRef = Theme.Label("", 9f, Theme.Muted);
         readonly Label about = Theme.Label("", 10f, Theme.Text);
+        readonly Label updateTitle = Theme.Label("", 10.5f, Theme.Text, FontStyle.Bold);
+        readonly Label updateNote = Theme.Label("", 9f, Theme.Muted);
+        readonly Button updateBtn = Theme.Button("Check now", false);
+        readonly System.Windows.Forms.Timer updateTimer = new System.Windows.Forms.Timer { Interval = 10000 };
+        int updateRereads;
         readonly FlowLayoutPanel home = CreatePage();
         readonly FlowLayoutPanel settings = CreatePage();
         readonly ToolTip hints = new ToolTip();
         readonly Button gear, back;
         const int W = 440;
 
-        public MainForm(TrayContext tray)
+        public MainForm(TrayContext tray) : this(tray, false) { }
+
+        // onSettings: open on Settings, without the opening animation (the window was remade
+        // because the theme changed).
+        public MainForm(TrayContext tray, bool onSettings)
         {
             this.tray = tray;
             Text = "Thurea";
@@ -643,7 +814,7 @@ namespace Thurea
             var head = new Panel { Width = W, Height = 80, Margin = Padding.Empty };
             logo.Bounds = new Rectangle(0, 4, 68, 68);
             head.Controls.Add(logo);
-            var title = Theme.Label("Thurea", 22f, Theme.Text, FontStyle.Bold);
+            var title = Theme.Label("Thurea", Theme.Heading(22f), Theme.Text, FontStyle.Bold);
             title.Bounds = new Rectangle(86, 2, 300, 36);
             head.Controls.Add(title);
             line.Bounds = new Rectangle(88, 39, W - 88, 22);
@@ -657,7 +828,7 @@ namespace Thurea
 
             // Verse of the day.
             verseCard.Width = W;
-            verseCard.BackColor = Color.FromArgb(0x1C, 0x24, 0x33);
+            verseCard.BackColor = Theme.AccentSoft;
             verseCard.Margin = new Padding(0, 10, 0, 6);
             var eyebrow = Theme.Label("VERSE OF THE DAY", 8.5f, Theme.Accent, FontStyle.Bold);
             eyebrow.Bounds = new Rectangle(18, 14, W - 36, 18);
@@ -680,12 +851,36 @@ namespace Thurea
             back = NavigationButton("\u2190", "Back to Thurea", 0);
             back.Click += delegate { ShowSettings(false); };
             settingsHeader.Controls.Add(back);
-            var settingsTitle = Theme.Label("Settings", 18f, Theme.Text, FontStyle.Bold);
+            var settingsTitle = Theme.Label("Settings", Theme.Heading(18f), Theme.Text, FontStyle.Bold);
             settingsTitle.Bounds = new Rectangle(48, 0, W - 48, 36);
             settingsHeader.Controls.Add(settingsTitle);
             settings.Controls.Add(settingsHeader);
             AddSetting("verses", "Verse of the day", "A Bible verse here each day (NIV)");
             AddSetting("animation", "Opening animation", "The Thurea logo draws itself when Thurea opens");
+
+            // Appearance: one drop-down for the theme (and Expressive's colour beside it), with a
+            // small preview, as in the Thurea window and on Android. Shared with them: prefs.json.
+            AddHeading("Appearance");
+            AddAppearance();
+
+            // Updates: as on Android and in the Thurea window. The "Thurea Update" task checks
+            // GitHub every 15 minutes (and at once when another device has a newer Thurea).
+            AddHeading("Updates");
+            updateTitle.Size = new Size(W, 22);
+            updateTitle.Margin = new Padding(0, 8, 0, 0);
+            settings.Controls.Add(updateTitle);
+            updateNote.Size = new Size(W, 36);
+            updateNote.Margin = new Padding(0, 0, 0, 2);
+            settings.Controls.Add(updateNote);
+            updateBtn.Width = 130;
+            updateBtn.Margin = new Padding(0, 2, 0, 2);
+            updateBtn.Click += delegate { CheckForUpdate(); };
+            settings.Controls.Add(updateBtn);
+            var updateHelp = Theme.Label("Needs Administrator, like re-applying protection.", 9f, Theme.Muted);
+            updateHelp.Size = new Size(W, 22);
+            updateHelp.Margin = new Padding(0, 0, 0, 4);
+            settings.Controls.Add(updateHelp);
+            updateTimer.Tick += delegate { RenderUpdate(); if (--updateRereads <= 0) updateTimer.Stop(); };
 
             // Protection: re-apply now instead of waiting for the 5-minute check.
             AddHeading("Protection");
@@ -732,7 +927,68 @@ namespace Thurea
             credits.LinkClicked += delegate { try { Process.Start("notepad.exe", "\"" + Paths.Credits + "\""); } catch (Exception) { } };
             settings.Controls.Add(credits);
 
-            Shown += delegate { if (Prefs.Get("animation")) logo.Play(); };
+            if (onSettings) { home.Visible = false; settings.Visible = true; Shown += delegate { FitPage(settings); }; }
+            else Shown += delegate { if (Prefs.Get("animation")) logo.Play(); };
+        }
+
+        void AddAppearance()
+        {
+            string current = Theme.Current();
+            int at = Array.FindIndex(Theme.Themes, t => t[0] == current);
+            var row = new Panel { Width = W, Height = 64, Margin = new Padding(0, 8, 0, 4) };
+            var preview = new ThemePreview { Bounds = new Rectangle(0, 4, 40, 40) };
+            row.Controls.Add(preview);
+            var name = Theme.Label("Theme", 10.5f, Theme.Text, FontStyle.Bold);
+            name.Bounds = new Rectangle(52, 2, W - 190 - 64, 22);
+            row.Controls.Add(name);
+            var what = Theme.Label(Theme.Themes[Math.Max(0, at)][2], 9f, Theme.Muted);
+            what.Bounds = new Rectangle(52, 24, W - 190 - 64, 36);
+            row.Controls.Add(what);
+            bool expressive = current == "expressive";
+            var theme = Theme.Choice("Theme", Theme.Themes.Select(t => t[1]), at);
+            theme.Bounds = new Rectangle(W - 190, 6, 190, 28);
+            hints.SetToolTip(theme, "Theme");
+            theme.SelectionChangeCommitted += delegate { Choose("theme", Theme.Themes[theme.SelectedIndex][0]); };
+            row.Controls.Add(theme);
+            if (expressive)
+            {
+                // Expressive's colour: the accent its tonal palette grows from.
+                string accent = Theme.CurrentAccent();
+                var colour = Theme.Choice("Colour", Theme.Accents.Select(a => char.ToUpperInvariant(a[0]) + a.Substring(1)), Array.IndexOf(Theme.Accents, accent));
+                colour.Bounds = new Rectangle(W - 190, 40, 190, 28);
+                hints.SetToolTip(colour, "Colour");
+                colour.SelectionChangeCommitted += delegate { Choose("accent", Theme.Accents[colour.SelectedIndex]); };
+                row.Controls.Add(colour);
+                row.Height = 76;
+            }
+            settings.Controls.Add(row);
+        }
+
+        // A new theme: save it (the Thurea window and the extension read the same file) and remake
+        // this window in it, still on Settings. After this event: the drop-down is still in use.
+        void Choose(string key, string value)
+        {
+            Prefs.Set(key, value);
+            BeginInvoke((MethodInvoker)delegate { tray.Restyle(); });
+        }
+
+        // The last check, as Thurea.ps1 -Update saved it (C:\ProgramData\Thurea\update.json).
+        void RenderUpdate()
+        {
+            var u = UpdateState.Read();
+            string have = Status.Read().Version;
+            updateTitle.Text = have != "" ? "Thurea " + have : "Thurea";
+            updateNote.Text = u.Checked == DateTime.MinValue
+                ? "Checks GitHub every 15 minutes, and at once when another of your devices has a newer Thurea"
+                : u.Note + "  \u00b7  " + UpdateState.Ago(u.Checked);
+        }
+
+        void CheckForUpdate()
+        {
+            if (!tray.CheckForUpdate()) return;
+            updateNote.Text = "Checking GitHub for a newer Thurea...";
+            updateRereads = 6;   // the result arrives within a minute: read it again every 10 seconds
+            updateTimer.Start();
         }
 
         static FlowLayoutPanel CreatePage()
@@ -786,6 +1042,8 @@ namespace Thurea
             ClientSize = new Size(W + 48, Math.Min(height, maxHeight));
         }
 
+        public bool OnSettings { get { return settings.Visible; } }
+
         void ShowSettings(bool show)
         {
             home.Visible = !show;
@@ -802,7 +1060,7 @@ namespace Thurea
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing) hints.Dispose();
+            if (disposing) { hints.Dispose(); updateTimer.Dispose(); }
             base.Dispose(disposing);
         }
 
@@ -827,7 +1085,76 @@ namespace Thurea
                 verseCard.Height = verseRef.Bottom + 16;
             }
 
+            RenderUpdate();
             if (home.Visible) FitPage(home);
+        }
+    }
+
+    // Settings → Appearance's preview: the chosen look's background, a card and its accent.
+    class ThemePreview : Control
+    {
+        public ThemePreview()
+        {
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.SupportsTransparentBackColor, true);
+            BackColor = Color.Transparent;
+            AccessibleRole = AccessibleRole.Graphic;
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            float r = Theme.Expressive ? 12 : 8, w = Width - 1, h = Height - 1;
+            using (var box = Rounded(0, 0, w, h, r))
+            using (var bg = new SolidBrush(Theme.Bg))
+            using (var line = new Pen(Theme.Line)) { g.FillPath(bg, box); g.DrawPath(line, box); }
+            using (var card = Rounded(6, h * 0.45f, w * 0.45f, h * 0.55f - 6, 3))
+            using (var b = new SolidBrush(Theme.Card)) g.FillPath(b, card);
+            using (var bar = Rounded(6 + w * 0.45f + 3, h * 0.45f, w - 12 - w * 0.45f - 3, h * 0.55f - 6, 3))
+            using (var b = new SolidBrush(Theme.AccentSoft)) g.FillPath(b, bar);
+            using (var b = new SolidBrush(Theme.Accent)) g.FillEllipse(b, w - 16, 6, 10, 10);
+        }
+
+        static GraphicsPath Rounded(float x, float y, float w, float h, float r)
+        {
+            var p = new GraphicsPath();
+            float d = Math.Min(r * 2, Math.Min(w, h));
+            p.AddArc(x, y, d, d, 180, 90);
+            p.AddArc(x + w - d, y, d, d, 270, 90);
+            p.AddArc(x + w - d, y + h - d, d, d, 0, 90);
+            p.AddArc(x, y + h - d, d, d, 90, 90);
+            p.CloseFigure();
+            return p;
+        }
+    }
+
+    // The last update check (written by Thurea.ps1 -Update; the Thurea window shows the same file).
+    class UpdateState
+    {
+        public static readonly string FilePath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Thurea", "update.json");
+        public DateTime Checked = DateTime.MinValue;
+        public string Note = "", Latest = "";
+
+        public static UpdateState Read()
+        {
+            var u = new UpdateState();
+            try
+            {
+                var d = (Dictionary<string, object>)new JavaScriptSerializer().DeserializeObject(File.ReadAllText(FilePath).TrimStart('\uFEFF'));
+                object v;
+                if (d.TryGetValue("checked", out v) && v != null) u.Checked = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddSeconds(Convert.ToDouble(v)).ToLocalTime();
+                if (d.TryGetValue("note", out v) && v != null) u.Note = v.ToString();
+                if (d.TryGetValue("latest", out v) && v != null) u.Latest = v.ToString();
+            }
+            catch (Exception) { }
+            return u;
+        }
+
+        // As the Thurea window says it: "just now", "5 min ago", "3 h ago", "2 d ago".
+        public static string Ago(DateTime t)
+        {
+            int m = (int)Math.Round((DateTime.Now - t).TotalMinutes);
+            return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 1440 ? (int)Math.Round(m / 60.0) + " h ago" : (int)Math.Round(m / 1440.0) + " d ago";
         }
     }
 
