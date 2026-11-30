@@ -1,5 +1,5 @@
 //! `thurea-tray`: Thurea's tray icon on Linux desktops other than Omarchy (KDE, GNOME with the
-//! AppIndicator extension, Xfce, Sway with a tray, Omarchy 3's Waybar...). On Omarchy 4 Omarea, the
+//! AppIndicator extension, Xfce, Sway with a tray, Omarchy 3's Waybar...). On Omarchy 4 Omurea, the
 //! Thurea shell plugin, does this job, so the tray exits at once there.
 //!
 //! The icon only shows whether this computer is protected. Everything else is in the one Thurea
@@ -24,7 +24,7 @@ fn thurea_json(args: &[&str]) -> serde_json::Value {
     thurea(args).and_then(|s| serde_json::from_str(&s).ok()).unwrap_or(serde_json::json!({}))
 }
 
-/// Omarchy 4 and later: omarchy-shell draws the bar, and Omarea (Thurea's shell plugin) is the
+/// Omarchy 4 and later: omarchy-shell draws the bar, and Omurea (Thurea's shell plugin) is the
 /// tray there. Omarchy 3 sets OMARCHY_PATH too, but its bar is Waybar, whose tray shows this one.
 fn on_omarchy() -> bool {
     use std::path::PathBuf;

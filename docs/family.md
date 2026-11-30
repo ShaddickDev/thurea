@@ -1,6 +1,6 @@
 # The parents' control center
 
-On Linux the control center is part of the one Thurea window (Omarea on Omarchy): Home, Family,
+On Linux the control center is part of the one Thurea window (Omurea on Omarchy): Home, Family,
 Phones, Downloads and Settings, with the household and the family set up from the Family page
 itself, no terminal needed. One control center for every platform Thurea runs on. On a computer it is a page served by
 `thurea` on that computer only; on a phone it is Thurea → Family. Both change the same signed
@@ -9,7 +9,7 @@ family policy, so whatever a parent does on one shows on the other within a minu
 | Where | How a parent opens it |
 |---|---|
 | Windows 10 / 11 | Tray icon → **Family…**, or the **Family** button in the Thurea window |
-| Arch / Omarchy | **Omarea** (app launcher, Omarchy menu, SUPER + CTRL + U, or the bar) → **Family** |
+| Arch / Omarchy | **Omurea** (app launcher, Omarchy menu, SUPER + CTRL + U, or the bar) → **Family** |
 | Debian / Ubuntu, Fedora and other desktops | **Thurea** in the app launcher, or the tray icon → **Family** |
 | Any desktop with Chrome, Edge, Chromium or Brave | The Thurea extension's tab → **Family** |
 | Any computer, from a terminal | `thurea control-center` (`--no-browser` prints the address instead) |
@@ -37,7 +37,7 @@ parent is typing or reading a dialog.
 `thurea control-center` is a launcher. It looks for a control center already running for this
 user (it asks it, rather than trusting a leftover file); if there is none it starts one in the
 background (`thurea control-center --serve`) and waits for it to answer. Then it opens a window
-and returns, so a tray, Omarea or the extension can open Family again at any time.
+and returns, so a tray, Omurea or the extension can open Family again at any time.
 
 The window is an app window of the first Chromium-family browser it finds: Edge (on every
 Windows 10 / 11), Chrome, Brave on Windows; `chromium`, `chromium-browser`,

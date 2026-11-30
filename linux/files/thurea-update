@@ -10,7 +10,7 @@ package manager installs it (pacman on Arch, apt on Debian / Ubuntu, dnf on Fedo
                          when another device in the household has a newer Thurea)
   thurea-update --check  only say whether an update is available
 
-Each result is saved to /var/lib/thurea/update.json for Thurea's window and Omarea
+Each result is saved to /var/lib/thurea/update.json for Thurea's window and Omurea
 (Settings → Updates), which can also start a check (polkit lets a signed-in user start
 thurea-update.service; nothing else).
 """

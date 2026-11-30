@@ -17,7 +17,7 @@ then marks each child's device from the household's device list.
   run out re-freeze the app by themselves.
 * **Adults' devices** keep exactly the protection they had; family rules never loosen them.
 
-* **Control center (every desktop):** Family in Omarea, the Linux tray, the Windows
+* **Control center (every desktop):** Family in Omurea, the Linux tray, the Windows
   tray or the browser extension's Thurea tab opens `thurea control-center`: an overview of what's
   waiting and each child's day, a page per child (screen time, Pause / Lock now / extra time,
   offline codes, what they may use, always-allowed apps, approvals), the household's devices,

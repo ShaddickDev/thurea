@@ -24,9 +24,9 @@
   <a href="docs/platforms.md"><b>Platforms</b></a>
 </p>
 
-| Omarea on Omarchy (Tokyo Night) | Thurea on Windows |
+| Omurea on Omarchy (Tokyo Night) | Thurea on Windows |
 |---|---|
-| ![The Omarea window on Omarchy: protection status, the verse of the day and everything in Thurea](docs/images/omarea-window.png) | ![The Thurea window on Windows: requests waiting, children's screen time and the household](docs/images/windows-window.png) |
+| ![The Omurea window on Omarchy: protection status, the verse of the day and everything in Thurea](docs/images/omurea-window.png) | ![The Thurea window on Windows: requests waiting, children's screen time and the household](docs/images/windows-window.png) |
 
 <p align="center"><sub>The real Thurea window, rendered from <code>thurea control-center</code> with a sample family.</sub></p>
 
@@ -97,7 +97,7 @@ you touch the key.
 <td valign="top">
 
 ### 🎨 Yours to look at
-One app on every desktop (Omarea on Omarchy). Themes: System (the default: your desktop's or phone's own), Light,
+One app on every desktop (Omurea on Omarchy). Themes: System (the default: your desktop's or phone's own), Light,
 Dark, true Black and Material You Expressive. A verse of the day (NIV) on the home screen.
 
 </td>
@@ -108,7 +108,7 @@ Dark, true Black and Material You Expressive. A verse of the day (NIV) on the ho
 
 **Publish a release, and every device has it in about 15 minutes.** No app store, no clicking.
 
-* Every Thurea checks GitHub every 15 minutes: Windows, Linux, Omarea, Android and the browser
+* Every Thurea checks GitHub every 15 minutes: Windows, Linux, Omurea, Android and the browser
   extension.
 * **One updated device updates the rest.** Devices say which version they run in their household
   heartbeat. As soon as one has the new release, the others check at once.
@@ -128,7 +128,7 @@ family is something you add afterwards.
 # Arch / Omarchy
 curl -LO https://github.com/ShaddickDev/thurea/releases/latest/download/thurea-linux.pkg.tar.zst
 sudo pacman -U thurea-linux.pkg.tar.zst
-omarea doctor      # on Omarchy: check that Omarea is fitted in
+omurea doctor      # on Omarchy: check that Omurea is fitted in
 
 # Debian / Ubuntu
 curl -LO https://github.com/ShaddickDev/thurea/releases/latest/download/thurea-linux.deb
@@ -151,7 +151,7 @@ right-click `Thurea\Install Thurea.cmd` → *Run as administrator*.)
 <details>
 <summary><b>🤖 Android</b></summary>
 
-On a computer with Thurea, open Thurea (Omarea on Omarchy) → **Phones** → **Keep my phone**
+On a computer with Thurea, open Thurea (Omurea on Omarchy) → **Phones** → **Keep my phone**
 (nothing erased) or **New or reset phone**, and scan the code.
 
 </details>
@@ -178,13 +178,13 @@ Every option and the full family setup: [docs/install.md](docs/install.md).
 
 | | |
 |---|---|
-| 📦 [Install in detail](docs/install.md) | Every platform, Omarea commands, family setup |
+| 📦 [Install in detail](docs/install.md) | Every platform, Omurea commands, family setup |
 | 🗺️ [What each platform does](docs/platforms.md) | Windows, Linux, Android, the extension |
 | 👨‍👩‍👧 [Parents and children](docs/parents-and-children.md) | Rules, screen time, children's accounts, your own relay |
 | 🏠 [Family control centre](docs/family.md) | The parents' window on every device |
 | 🤝 [Buddy](docs/buddy.md) | An opt-in buddy: what they hear, and what they never do |
-| 🖥️ [Desktop apps](docs/desktop-apps.md) | Omarea, the Linux tray, the Windows tray |
-| ⚡ [Omarea](docs/omarea.md) | Thurea made for Omarchy |
+| 🖥️ [Desktop apps](docs/desktop-apps.md) | Omurea, the Linux tray, the Windows tray |
+| ⚡ [Omurea](docs/omurea.md) | Thurea made for Omarchy |
 | 🪟 [Windows](docs/windows.md) | How it protects, games and anti-cheat, recovery |
 | 🚀 [Releasing](docs/releasing.md) | Updates, push to release, building, repository layout |
 | 🙏 [Credits](CREDITS.md) | Everything Thurea ships and its licences |

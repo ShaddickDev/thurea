@@ -28,17 +28,17 @@ sudo apt install ./thurea-linux.deb
 sudo dnf install https://github.com/ShaddickDev/thurea/releases/latest/download/thurea-linux.rpm
 ```
 
-**Omarea on Omarchy.** The package fits Omarea, Thurea's Omarchy app, into every Omarchy user's
-desktop by itself, as one app: **Omarea** in the app launcher and the Omarchy menu
+**Omurea on Omarchy.** The package fits Omurea, Thurea's Omarchy app, into every Omarchy user's
+desktop by itself, as one app: **Omurea** in the app launcher and the Omarchy menu
 (SUPER + SPACE), **SUPER + CTRL + U**, and the widget in the bar (Waybar on Omarchy 3) all open the
 same window, with status, Family, Phones, Downloads and Settings in it. Notifications when a child
-asks for something, and Omarchy's theme everywhere. Everything is in [docs/omarea.md](omarea.md).
+asks for something, and Omarchy's theme everywhere. Everything is in [docs/omurea.md](omurea.md).
 On other desktops the same window is **Thurea** in the app launcher (and the tray icon).
 
 ```sh
-omarea doctor      # check that every piece is in place
-omarea install     # put Omarea back (after taking it out of the bar, or on a new Omarchy install)
-omarea uninstall   # take it out of the desktop again (Thurea's protection stays exactly as it is)
+omurea doctor      # check that every piece is in place
+omurea install     # put Omurea back (after taking it out of the bar, or on a new Omarchy install)
+omurea uninstall   # take it out of the desktop again (Thurea's protection stays exactly as it is)
 omarchy plugin add https://github.com/ShaddickDev/thurea.git --enable   # the widget alone, from Omarchy's plugin manager
 ```
 
@@ -53,7 +53,7 @@ anti-cheat (Valorant's Vanguard, Easy Anti-Cheat, BattlEye) keep working: see
 
 **Android.** Thurea runs a phone as its device owner, so it goes on at setup:
 
-* *New or factory-reset phone:* on a computer with Thurea, open Thurea / Omarea → **Phones** →
+* *New or factory-reset phone:* on a computer with Thurea, open Thurea / Omurea → **Phones** →
   **New or reset phone** (or `thurea setup-phone`), tap the phone's first Welcome screen 6 times
   and scan the code.
 * *Phone already in use, nothing erased:* **Phones** → **Keep my phone** in the same window (or
@@ -76,7 +76,7 @@ Parents managing their children's devices.
 Install Thurea on every device first (above) — the parents' own devices included: parents get
 the adult protection, children get the stricter one, and one family links them.
 
-1. **One household.** On the first computer, open Thurea (Omarea on Omarchy) → **Family** →
+1. **One household.** On the first computer, open Thurea (Omurea on Omarchy) → **Family** →
    *Start our household*. On every other computer: **Family** → *We already have one*, and paste
    the pairing code from the first computer's **Settings** → *Household* → *Show the code*. Each
    asks for admin once, in a window. Phones set up from a computer in the household (**Phones**)

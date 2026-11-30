@@ -8,26 +8,26 @@ import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
 
-// Omarea: Thurea, made for Omarchy. In the bar: whether this computer is protected, the verse of
+// Omurea: Thurea, made for Omarchy. In the bar: whether this computer is protected, the verse of
 // the day, the family, phone setup by QR code, and Thurea's settings. Everything comes from the
 // `thurea` command (Thurea's Rust agent, /usr/bin/thurea), so the plugin itself holds no logic and
 // no secrets. Its colours, fonts and motion are Omarchy's (qs.Commons), so it follows every theme
 // switch on its own. Service.qml (the same plugin) sends the notifications.
 //
-// IPC (also what SUPER + CTRL + U and the Omarchy menu use, through `omarea`):
-//   omarchy-shell thurea.omarea toggle | open | close | setupPhone | keepPhone | settings |
+// IPC (also what SUPER + CTRL + U and the Omarchy menu use, through `omurea`):
+//   omarchy-shell thurea.omurea toggle | open | close | setupPhone | keepPhone | settings |
 //                               family | downloads | reapply | refresh | status
 Panel {
   id: root
-  moduleName: "thurea.omarea"
-  ipcTarget: "thurea.omarea"
+  moduleName: "thurea.omurea"
+  ipcTarget: "thurea.omurea"
   manageIpc: false
 
   Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
 
   readonly property string thureaBin: "thurea"
   // Settings → Appearance (prefs "theme" and "accent", shared with the Thurea window, the Windows
-  // tray and Android). System ("auto", the default) wears the Omarchy theme, as Omarea always has;
+  // tray and Android). System ("auto", the default) wears the Omarchy theme, as Omurea always has;
   // the others are Thurea's own palettes, the Thurea window's (control.html), for the panel only:
   // the bar icon keeps the bar's colours.
   readonly property var themes: ["auto", "light", "dark", "black", "expressive"]
@@ -65,7 +65,7 @@ Panel {
   property var status: ({ state: "unknown", line: "", checks: {} })
   property var verse: ({ ref: "", text: "", translation: "NIV", notice: "" })
   property var prefs: ({ verses: true, animation: true })
-  // From `thurea update-status`: the last update check ({checked, note, latest}). Omarea updates
+  // From `thurea update-status`: the last update check ({checked, note, latest}). Omurea updates
   // with Thurea: GitHub is checked every 15 minutes, and Settings → Check now checks at once.
   property var update: ({})
   property bool updateChecking: false
@@ -338,7 +338,7 @@ Panel {
               }
               PlainText {
                 Layout.fillWidth: true
-                text: root.status.version ? "Omarea · " + strings.t("status.version").arg(root.status.version) : "Omarea"
+                text: root.status.version ? "Omurea · " + strings.t("status.version").arg(root.status.version) : "Omurea"
                 color: root.dim
                 font.pixelSize: Style.font.caption
                 wrapMode: Text.WordWrap
