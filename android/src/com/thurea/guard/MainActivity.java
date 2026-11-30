@@ -19,6 +19,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        Ui.use(this);
         col = Ui.page(this, Ui.topBar(this, "Thurea", false, "⚙", () -> PageActivity.open(this, PageActivity.SETTINGS)));
         // The splash goes up first, so it's in the very first frame; home builds underneath it.
         if (b == null && animationOn()) splash();
@@ -84,7 +85,11 @@ public class MainActivity extends Activity {
     /** The screen on show, so a status saved in the background (a parent's change arriving) redraws it. */
     private static java.lang.ref.WeakReference<MainActivity> shown = new java.lang.ref.WeakReference<>(null);
 
-    @Override protected void onResume() { super.onResume(); shown = new java.lang.ref.WeakReference<>(this); render(); }
+    @Override protected void onResume() {
+        super.onResume();
+        if (Ui.stale(this)) { recreate(); return; }        // Settings → Appearance changed, or the phone's dark mode
+        shown = new java.lang.ref.WeakReference<>(this); render();
+    }
     @Override protected void onPause() { super.onPause(); if (shown.get() == this) shown.clear(); }
 
     /** A message passed on by Remote (e.g. the pin install that just started). */
@@ -116,14 +121,14 @@ public class MainActivity extends Activity {
         if (Verses.on(this)) col.addView(verseCard());
         if (note != null) {
             LinearLayout n = Ui.card(this);
-            n.setBackground(Ui.shape(0xFF1E2A3A, Ui.dp(this, 20), 0, 0));
+            n.setBackground(Ui.shape(Ui.TINT, Ui.radius(this), 0, 0));
             n.addView(Ui.text(this, note, 14, Ui.TEXT));
             n.setOnClickListener(v -> { note = null; render(); });
             col.addView(n);
         }
         if (!Setup.done(this) && (getSharedPreferences("setup", MODE_PRIVATE).getBoolean("qr", false) || !Setup.helperOn(this))) {
             LinearLayout f = Ui.card(this);
-            f.setBackground(Ui.ripple(0xFF1E2A3A, Ui.dp(this, 20)));
+            f.setBackground(Ui.ripple(Ui.TINT, Ui.radius(this)));
             f.addView(Ui.title(this, "Finish setup", 17));
             f.addView(Ui.text(this, Setup.helperOn(this) ? "Get the app stores — tap here" : "Switch on the Thurea helper — tap here", 14, Ui.MUTED), Ui.gapTop(this, 4));
             f.setOnClickListener(v -> PageActivity.open(this, PageActivity.SETUP));
@@ -150,9 +155,6 @@ public class MainActivity extends Activity {
             () -> PageActivity.open(this, PageActivity.LOGIN)));
         l.addView(Ui.divider(this));
         l.addView(Ui.row(this, "📌", "Pinned apps", pinSummary(), () -> PageActivity.open(this, PageActivity.PINS)));
-        l.addView(Ui.divider(this));
-        l.addView(Ui.row(this, "🛡", "YubiKey guide", "Add your key to Google, step by step",
-            () -> startActivity(new Intent(this, YubiKeyGuide.class))));
         col.addView(l);
     }
 
@@ -161,7 +163,7 @@ public class MainActivity extends Activity {
         int frozen = FamilyMode.frozenApps(this).size();
         int asked = fam.optJSONArray("asks") == null ? 0 : fam.optJSONArray("asks").length();
         LinearLayout c = Ui.card(this);
-        c.setBackground(Ui.ripple(0xFF1E2A3A, Ui.dp(this, 20)));
+        c.setBackground(Ui.ripple(Ui.TINT, Ui.radius(this)));
         c.addView(Ui.title(this, "Ask a parent", 17));
         String sub = frozen == 0 ? "Ask for a website or an app" : frozen + " app" + (frozen == 1 ? " needs" : "s need") + " a parent's OK";
         if (asked > 0) sub += " · " + asked + " asked, waiting";
@@ -173,10 +175,9 @@ public class MainActivity extends Activity {
     private View verseCard() {
         String[] v = Verses.today();
         LinearLayout c = Ui.card(this);
-        c.setBackground(Ui.shape(0xFF1C2433, Ui.dp(this, 20), Ui.dp(this, 1), 0xFF2E3F5C));
+        c.setBackground(Ui.shape(Ui.VERSE, Ui.radius(this), Ui.dp(this, 1), Ui.VERSE_LINE));
         c.setPadding(Ui.dp(this, 22), Ui.dp(this, 20), Ui.dp(this, 22), Ui.dp(this, 20));
-        TextView h = Ui.text(this, "VERSE OF THE DAY", 12, Ui.ACCENT);
-        h.setLetterSpacing(0.08f);
+        TextView h = Ui.role(this, "VERSE OF THE DAY", Tokens.CAPTION, Ui.ACCENT);
         c.addView(h);
         TextView t = Ui.text(this, "“" + v[1] + "”", 17, Ui.TEXT);
         t.setTypeface(Typeface.SERIF, Typeface.ITALIC);
@@ -191,7 +192,7 @@ public class MainActivity extends Activity {
     private View statusCard() {
         Status s = status(this);
         LinearLayout c = Ui.card(this);
-        c.setBackground(Ui.ripple(Ui.CARD, Ui.dp(this, 20)));
+        c.setBackground(Ui.ripple(Ui.CARD, Ui.radius(this)));
         c.setOrientation(LinearLayout.HORIZONTAL);
         c.setGravity(Gravity.CENTER_VERTICAL);
         int color = s.lines.isEmpty() ? Ui.MUTED : s.problems == 0 ? Ui.GOOD : Ui.WARN;
@@ -214,8 +215,7 @@ public class MainActivity extends Activity {
         LinearLayout tx = Ui.column(this);
         String summary = s.lines.isEmpty() ? "Checking protection…"
             : s.problems == 0 ? getString(R.string.protection_summary) : "Protection needs attention";
-        TextView head = Ui.title(this, summary, 22);
-        head.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+        TextView head = Ui.role(this, summary, Tokens.HEADLINE, Ui.TEXT);
         tx.addView(head);
         if (s.when > 0) tx.addView(Ui.text(this, "Checked " + android.text.format.DateUtils.getRelativeTimeSpanString(s.when)
             + (s.problems == 0 ? ". Tap for details." : ". Tap to see what's wrong."), 13, Ui.MUTED), Ui.gapTop(this, 2));

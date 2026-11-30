@@ -34,13 +34,14 @@ public class PageActivity extends Activity {
         super.onCreate(b);
         page = getIntent().getStringExtra("page");
         if (page == null) page = SETTINGS;
+        Ui.use(this);
         String title = SETTINGS.equals(page) ? "Settings" : STATUS.equals(page) ? "Protection status"
             : LOGIN.equals(page) ? "Accounts" : SETUP.equals(page) ? "Finish setup"
             : FAMILY.equals(page) ? "Family" : KIDS.equals(page) ? "Ask a parent" : "Pinned apps";
         col = Ui.page(this, Ui.topBar(this, title, true, null, null));
     }
 
-    @Override protected void onResume() { super.onResume(); render(); }
+    @Override protected void onResume() { super.onResume(); if (Ui.stale(this)) { recreate(); return; } render(); }
 
     private void render() {
         col.removeAllViews();
@@ -74,7 +75,7 @@ public class PageActivity extends Activity {
         e.setHint(hint);
         e.setText(preset);
         e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
-        new AlertDialog.Builder(this).setTitle(title).setView(e)
+        new AlertDialog.Builder(this, Ui.dialog()).setTitle(title).setView(e)
             .setPositiveButton("OK", (d, w) -> done.accept(e.getText().toString().trim()))
             .setNegativeButton("Cancel", null).show();
     }
@@ -457,6 +458,23 @@ public class PageActivity extends Activity {
             prefs.getBoolean("animation", true), on -> prefs.edit().putBoolean("animation", on).apply()));
         col.addView(d);
 
+        // Appearance: the same choices as the Thurea window on a computer. Applies at once.
+        col.addView(Ui.section(this, "Appearance"));
+        LinearLayout th = Ui.list(this);
+        String cur = Ui.theme(this);
+        for (int i = 0; i < Ui.THEMES.length; i++) {
+            String id = Ui.THEMES[i];
+            if (i > 0) th.addView(Ui.divider(this));
+            th.addView(Ui.row(this, id.equals(cur) ? "◉" : "○", Ui.THEME_NAMES[i],
+                Ui.THEME_SUBS[i] + ("expressive".equals(id) && android.os.Build.VERSION.SDK_INT < 31 ? " (Android 12+ for wallpaper colours)" : ""),
+                id.equals(cur) ? null : () -> {
+                    prefs.edit().putString("theme", id).apply();
+                    toast("Theme applied");
+                    recreate();
+                }));
+        }
+        col.addView(th);
+
         col.addView(Ui.section(this, "About"));
         LinearLayout a = Ui.card(this);
         String ver = "?";
@@ -474,7 +492,7 @@ public class PageActivity extends Activity {
         + "all downloaded from their authors' GitHub releases. Family DNS by Cloudflare for Families (children's phones: CleanBrowsing Family filter). Adult-site list by StevenBlack/hosts (MIT) "
         + "and The Block List Project (Unlicense). Rust crates serde, sha2, hmac, getrandom, jni, ed25519-dalek and chacha20poly1305 (MIT / Apache-2.0).";
 
-    private TextView fine(String s) { return Ui.text(this, s, 12, 0xFF7A808A); }
+    private TextView fine(String s) { return Ui.text(this, s, 12, Ui.FAINT); }
 
     // ── Protection status ──
 
@@ -606,9 +624,9 @@ public class PageActivity extends Activity {
         EditText in = new EditText(this);
         in.setHint(hint);
         in.setInputType(type);
-        in.setTextColor(Ui.TEXT); in.setHintTextColor(0xFF5D636E); in.setTextSize(16);
+        in.setTextColor(Ui.TEXT); in.setHintTextColor(Ui.FAINT); in.setTextSize(16);
         in.setSingleLine(true);
-        in.setBackground(Ui.shape(0xFF13161C, Ui.dp(this, 12), Ui.dp(this, 1), Ui.LINE));
+        in.setBackground(Ui.shape(Ui.FIELD, Ui.dp(this, Ui.shape(Tokens.CONTROL) + 2), Ui.dp(this, 1), Ui.LINE));
         in.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 14), Ui.dp(this, 12));
         return in;
     }
@@ -629,7 +647,7 @@ public class PageActivity extends Activity {
         r.setGravity(Gravity.CENTER_VERTICAL);
         r.setPadding(Ui.dp(this, 16), Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12));
         TextView av = Ui.title(this, a.label().substring(0, 1).toUpperCase(), 18);
-        av.setTextColor(0xFF0E1116);
+        av.setTextColor(Ui.ON_ACCENT);
         av.setGravity(Gravity.CENTER);
         av.setBackground(Ui.shape(Ui.ACCENT, 999, 0, 0));
         LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 40));
@@ -649,7 +667,7 @@ public class PageActivity extends Activity {
             k.setTextSize(16);
             r.addView(k);
         }
-        TextView x = Ui.iconButton(this, "✕", () -> new AlertDialog.Builder(this, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+        TextView x = Ui.iconButton(this, "✕", () -> new AlertDialog.Builder(this, Ui.dialog())
             .setTitle("Forget " + a.email + "?")
             .setMessage("Only removes it from Thurea's list. The account stays signed in.")
             .setPositiveButton("Forget", (d, w) -> { List<Accounts.Account> l = Accounts.list(this); l.remove(a); Accounts.save(this, l); render(); })
@@ -665,7 +683,7 @@ public class PageActivity extends Activity {
         boolean busy = Pins.busy(this);
         if (busy) {
             LinearLayout w = Ui.card(this);
-            w.setBackground(Ui.shape(0xFF1E2A3A, Ui.dp(this, 20), 0, 0));
+            w.setBackground(Ui.shape(Ui.TINT, Ui.radius(this), 0, 0));
             w.addView(Ui.title(this, "Working on it…", 16));
             w.addView(Ui.text(this, "Thurea is installing from its backup. This takes up to a minute.", 14, Ui.MUTED), Ui.gapTop(this, 4));
             col.addView(w);
@@ -683,7 +701,7 @@ public class PageActivity extends Activity {
             c.addView(top);
             if (problem != null) {
                 TextView w = Ui.text(this, "! " + Character.toUpperCase(problem.charAt(0)) + problem.substring(1) + ". Tap Repair to fix it.", 14, Ui.WARN);
-                w.setBackground(Ui.shape(0x26FFB454, Ui.dp(this, 12), 0, 0));
+                w.setBackground(Ui.shape((Ui.WARN & 0x00FFFFFF) | 0x26000000, Ui.dp(this, 12), 0, 0));
                 w.setPadding(Ui.dp(this, 12), Ui.dp(this, 10), Ui.dp(this, 12), Ui.dp(this, 10));
                 c.addView(w, Ui.gapTop(this, 12));
             } else {
@@ -699,7 +717,7 @@ public class PageActivity extends Activity {
             btns.addView(Ui.button(this, "Repair", problem != null, Ui.ACCENT, () -> confirmRepair(app)));
             LinearLayout.LayoutParams gap = new LinearLayout.LayoutParams(Ui.WRAP, Ui.WRAP);
             gap.leftMargin = Ui.dp(this, 10);
-            btns.addView(Ui.button(this, "Unpin", false, Ui.BAD, () -> new AlertDialog.Builder(this, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+            btns.addView(Ui.button(this, "Unpin", false, Ui.BAD, () -> new AlertDialog.Builder(this, Ui.dialog())
                 .setTitle("Unpin " + Pins.label(app) + "?")
                 .setMessage("The official " + Pins.label(app) + " comes back, with ads and Play Store updates. Downloads in the pinned app are removed."
                     + (Pins.hasBackup(this, app) ? "\n\nYou can pin it again from here later. No computer needed." : ""))
@@ -718,7 +736,7 @@ public class PageActivity extends Activity {
             if (!bk && !intro) {
                 intro = true;
                 LinearLayout n = Ui.card(this);
-                n.setBackground(Ui.shape(0xFF1E2A3A, Ui.dp(this, 20), 0, 0));
+                n.setBackground(Ui.shape(Ui.TINT, Ui.radius(this), 0, 0));
                 n.addView(Ui.title(this, "Patch apps (optional)", 16));
                 n.addView(Ui.text(this, "Ad-free versions are made on this phone from open-source patches (Morphe for YouTube, ReVanced for Twitch). "
                     + "You choose to patch them and are responsible for using them. Once a patched app is installed, Thurea pins it: "
@@ -858,7 +876,7 @@ public class PageActivity extends Activity {
 
         if (Setup.done(this)) {
             LinearLayout d = Ui.card(this);
-            d.setBackground(Ui.shape(0xFF1E3A2A, Ui.dp(this, 20), 0, 0));
+            d.setBackground(Ui.shape(Ui.GOOD_TINT, Ui.radius(this), 0, 0));
             d.addView(Ui.title(this, "✓ All set", 16));
             col.addView(d, 0);
         }
@@ -870,7 +888,7 @@ public class PageActivity extends Activity {
         if (!Pins.hasBackup(this, app)) { toast(Pins.repair(this, app)); return; }
         String have = Pins.installedVersion(this, Pins.prefs(this).getString(app + ".package", ""));
         boolean keepsData = have == null || have.equals(Pins.backupVersion(this, app));
-        new AlertDialog.Builder(this, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+        new AlertDialog.Builder(this, Ui.dialog())
             .setTitle("Repair " + Pins.label(app) + "?")
             .setMessage("Thurea reinstalls " + Pins.label(app) + " " + Pins.backupVersion(this, app) + " from its backup and locks it again."
                 + (keepsData ? " Your downloads and settings stay." : " The installed copy is a different version, so it's removed first (downloads in it are lost)."))
@@ -882,7 +900,7 @@ public class PageActivity extends Activity {
 
     private TextView pill(String s, int color) {
         TextView v = Ui.text(this, s, 13, color);
-        v.setBackground(Ui.shape(0xFF1C2433, 999, 0, 0));
+        v.setBackground(Ui.shape(Ui.TINT, 999, 0, 0));
         v.setPadding(Ui.dp(this, 10), Ui.dp(this, 3), Ui.dp(this, 10), Ui.dp(this, 3));
         return v;
     }
@@ -891,7 +909,7 @@ public class PageActivity extends Activity {
         LinearLayout row = new LinearLayout(this);
         for (String s : labels) {
             TextView t = Ui.text(this, s, 12, Ui.TEXT);
-            t.setBackground(Ui.shape(0xFF262B36, 999, 0, 0));
+            t.setBackground(Ui.shape(Ui.RAISED, 999, 0, 0));
             t.setPadding(Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 10), Ui.dp(this, 4));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.WRAP, Ui.WRAP);
             lp.rightMargin = Ui.dp(this, 6);

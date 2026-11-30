@@ -123,6 +123,7 @@ final class Patcher {
         prefs(app).edit().putLong("running", System.currentTimeMillis()).apply();
         try { run(app, bundle); }
         catch (Throwable t) {
+            android.util.Log.e("Thurea", "Couldn't patch Twitch", t);   // the whole trace, for adb logcat
             String why = t.getMessage() == null ? t.toString() : t.getMessage();
             status(app, "! Couldn't patch Twitch: " + why);
             Pins.notify(app, 4, "Couldn't patch Twitch", why + "\n\nYour current Twitch is untouched. Thurea tries again tomorrow.");
@@ -591,7 +592,9 @@ final class Patcher {
             if (!aapt.isFile()) throw new Exception("this Thurea build has no aapt2 for " + Build.SUPPORTED_ABIS[0]);
             Class<?> k = cl.loadClass("app.revanced.patcher.PatchingKt");
             Object getPatches = fn(2, a -> patches);
-            Object run = call(k, "patcher", apk, tmp, framework, aapt.getPath(), getPatches);
+            // patcher(apkFile, temporaryFilesPath, aaptBinaryPath: File?, frameworkFileDirectory: String?, getPatches).
+            // Both the File and the String fit either slot, so a swap still runs and only fails later inside apktool.
+            Object run = call(k, "patcher", apk, tmp, aapt, framework.getPath(), getPatches);
             List<String> failed = new ArrayList<>();
             Object onResult = fn(1, a -> {
                 try {
