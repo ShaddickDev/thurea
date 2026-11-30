@@ -9,6 +9,15 @@ use serde_json::{json, Value};
 use std::path::Path;
 
 const DEFAULT_BLOCKLIST: &str = include_str!("../../../policy/blocklist.txt");
+const ADULT_SERVICES: &str = include_str!("../../../policy/adult-services.txt");
+
+/// Escort, massage and paid hook-up advert sites (policy/adult-services.txt). Adults' devices and
+/// accounts may open them; children's are blocked from them (on a child's phone they join
+/// Chrome's URLBlocklist; the browser extension blocks them on a child's account). Matched by
+/// name only: Thurea never visits them.
+pub fn adult_services() -> Vec<String> {
+    ADULT_SERVICES.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')).map(String::from).collect()
+}
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Policy {
@@ -350,6 +359,23 @@ mod tests {
         assert_eq!(p.blocklist.len(), 1000);
         assert!(p.domains().is_blocked("www.pornhub.com"));
         assert_eq!(p.ipv4_servers(), ["1.1.1.3", "1.0.0.3"]);
+    }
+
+    #[test]
+    fn adult_services_are_domains_and_not_on_the_core_list() {
+        let list = adult_services();
+        assert!(list.iter().any(|d| d == "vivastreet.co.uk"));
+        for d in &list {
+            assert_eq!(normalize_host(d).as_deref(), Some(d.as_str()), "{d} is not a plain domain");
+        }
+        // The core blocklist applies to adults too, so these must never be on it.
+        let core = Policy::default().domains();
+        assert!(list.iter().all(|d| !core.is_blocked(d)), "an adult-service site is on policy/blocklist.txt");
+        // The extension keeps its own copy (extension/adult-services.js).
+        let js = include_str!("../../../extension/adult-services.js");
+        for d in &list {
+            assert!(js.contains(&format!("\"{d}\"")), "{d} is missing from extension/adult-services.js");
+        }
     }
 
     #[test]

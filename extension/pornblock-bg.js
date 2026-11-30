@@ -5,6 +5,8 @@
 //     links, sites you marked adult) → added to a learned block rule.
 //  3. Porn searches on search engines, Reddit and X → block page.
 //  4. SafeSearch forced on DuckDuckGo, Bing, Yahoo, Brave Search and Google.
+// On an adult's account, escort, massage and hook-up advert sites are let through and their
+// searches don't count (adult-services.js, "Adult services" below). Children's accounts: as above.
 const PORN_BLOCK = true;
 
 const PB_LEARNED_MAIN = 9800, PB_LEARNED_SUB = 9801;
@@ -39,11 +41,37 @@ chrome.storage.onChanged.addListener((c, area) => {
   if (area === "local" && (c.pornLearned || c.randomVault || c.adultSites)) queuePornLearned();
 });
 
+// ── Adult services ──
+// familyAdult (family.js): Thurea's helper says this profile is an adult's account. Then one allow
+// rule, above the porn lists (20) and below the lockout (5000), lets the adult-service sites
+// through; sites you marked adult yourself, or keep in your links, stay blocked. Anything else: no rule, blocked as before.
+const PB_SERVICES_ALLOW = 9971;
+let pbServices = false;
+const pbServiceOk = host => pbServices && thureaServices.isService(host);
+async function syncServices() {
+  const { familyAdult = false, adultSites = {} } = await chrome.storage.local.get(["familyAdult", "adultSites"]);
+  pbServices = familyAdult === true;
+  const mine = typeof vaultHosts === "function" ? await vaultHosts().catch(() => []) : [];
+  const marked = [...new Set([...Object.keys(adultSites).filter(h => adultSites[h] === true), ...mine]
+    .map(h => h.replace(/^www\./, "").toLowerCase()))].filter(h => /^[a-z0-9.-]+\.[a-z]{2,}$/.test(h));
+  await chrome.declarativeNetRequest.updateDynamicRules({
+    removeRuleIds: [PB_SERVICES_ALLOW],
+    addRules: pbServices ? [{ id: PB_SERVICES_ALLOW, priority: 25, action: { type: "allow" },
+      condition: { requestDomains: thureaServices.domains, ...(marked.length ? { excludedRequestDomains: marked } : {}),
+        resourceTypes: ["main_frame", ...PB_SUB_TYPES] } }] : []
+  });
+}
+chrome.storage.onChanged.addListener((c, area) => {
+  if (area === "local" && (c.familyAdult || c.adultSites || c.randomVault)) syncServices().catch(e => thureaError("adult services", e));
+});
+syncServices().catch(e => thureaError("adult services", e));
+
 // content.js found a porn page Thurea didn't know yet.
 chrome.runtime.onMessage.addListener((msg, sender) => {
   if (msg.type !== "porn:detected") return;
   const h = String(msg.host || "").replace(/^www\./, "").toLowerCase();
   if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(h) || PB_NEVER.test(h)) return;
+  if (pbServiceOk(h) && !["marked", "your links"].includes(msg.why)) return;
   chrome.storage.local.get({ pornLearned: {} }).then(({ pornLearned }) => {
     if (pornLearned[h]) return;
     pornLearned[h] = { why: String(msg.why || "").slice(0, 20) };
@@ -55,6 +83,7 @@ chrome.runtime.onMessage.addListener((msg, sender) => {
 // Switch a tab to the block page.
 chrome.runtime.onMessage.addListener((msg, sender) => {
   if (msg.type !== "porn:blockTab" || !sender.tab || sender.frameId !== 0) return;
+  if (pbServiceOk(String(msg.host || "")) && !["marked", "your links"].includes(msg.why)) return;
   chrome.tabs.update(sender.tab.id, { url: chrome.runtime.getURL("porn-block.html") + "#" + encodeURIComponent(String(msg.host || "").slice(0, 200)) }).catch(() => {});
 });
 
@@ -154,7 +183,7 @@ chrome.webRequest.onBeforeRequest.addListener(d => {
   let host = ""; try { host = new URL(d.url).hostname; } catch { return; }
   const social = pbHostIn(host, PB_SOCIAL_DOMAINS);
   if (!social && d.type !== "main_frame") return;
-  if (thureaAdult.classify(pbQueryOf(d.url)) !== "porn") return;
+  if (thureaAdult.classify(pbQueryOf(d.url), { services: pbServices }) !== "porn") return;
   lockStrike().catch(e => thureaError("lockout", e));
   if (d.type !== "main_frame") chrome.tabs.update(d.tabId, { url: chrome.runtime.getURL("porn-block.html") }).catch(() => {});
 }, { urls: [...PB_SOCIAL_DOMAINS, ...PB_ENGINE_DOMAINS].flatMap(h => [`*://${h}/*`, `*://*.${h}/*`]),
@@ -163,7 +192,7 @@ chrome.webRequest.onBeforeRequest.addListener(d => {
 // blur.js asks whether a search is adult ("porn", "topic" or "").
 chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
   if (msg.type !== "adult:classify" || typeof msg.text !== "string") return;
-  reply({ kind: thureaAdult.classify(msg.text.slice(0, 2000)) });
+  reply({ kind: thureaAdult.classify(msg.text.slice(0, 2000), { services: pbServices }) });
 });
 
 // ── Is this host an adult site? (for blur.js: images from / linking to adult sites) ──
@@ -177,7 +206,7 @@ const pbKnown = () => (pbSet ||= (async () => {
 chrome.storage.onChanged.addListener((c, area) => { if (area === "local" && (c.pornLearned || c.adultSites)) pbSet = null; });
 const pbIsAdult = (set, host) => {
   const h = host.replace(/^www\./, "");
-  if (PB_NEVER.test(h)) return false;
+  if (PB_NEVER.test(h) || pbServiceOk(h)) return false;
   if (VPN_ADULT_HOST.test(h)) return true;
   const parts = h.split(".");
   for (let i = 0; i < parts.length - 1; i++) if (set.has(parts.slice(i).join("."))) return true;

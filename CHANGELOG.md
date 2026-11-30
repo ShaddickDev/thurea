@@ -15,6 +15,17 @@ Each release's section below is used as its GitHub release notes (`release/publi
   straight away, instead of waiting for Chromium's check every few hours.
 - Omarea updates with Thurea as before, now every 15 minutes, and `omarea update` checks at once.
 
+### Adult accounts: escort, massage and hook-up advert sites open
+- On an adult's account, sites where individuals advertise escort, massage and paid hook-up
+  services (Vivastreet, AdultWork, Massage Republic, Tryst, Slixa, Eros: `policy/adult-services.txt`)
+  are no longer blocked. Thurea matches them by name only and never visits them.
+- Searches for them ("escorts in Leeds", "vivastreet massage", "hookup tonight") search normally
+  and don't start the browser lockout. A search with porn in it ("escort porn") is still blocked
+  and still locks the browser.
+- Children's accounts and children's phones keep blocking them, as with VPNs. A browser that
+  can't ask Thurea whose account it is keeps blocking them too, and so does a site you marked
+  adult yourself.
+
 ### Every app has what the others have
 - Settings → Updates in the Thurea window (Windows and Linux) and in Omarea's bar panel, as on
   Android: the version, the last check's result and **Check now**. On Linux any signed-in user may

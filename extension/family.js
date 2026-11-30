@@ -29,7 +29,10 @@ async function familyRefresh() {
     }
   }
   await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: old, addRules: add });
-  await chrome.storage.local.set({ familyChild: r && r.child ? r.child : null });
+  // familyAdult: the helper answered, and this is an adult's account (adult-services.js). No
+  // helper, or no answer, is not an adult's: those sites stay blocked.
+  const adult = !!(r && typeof r === "object" && "child" in r && !r.child);
+  await chrome.storage.local.set({ familyChild: r && r.child ? r.child : null, familyAdult: adult });
 }
 
 // The popup's tray actions (set up a phone, family, re-apply): handed to Thurea's helper, which

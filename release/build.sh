@@ -110,7 +110,14 @@ fi
 
 # ---- Shared block lists and policies ----
 { echo "# >>> thurea (Thurea blocker - managed by the system, do not edit)"
-  awk '{print "0.0.0.0 " $1; if (split($1, p, ".") == 2) print "0.0.0.0 www." $1}' "$R/extension/filters/porn-domains.txt"
+  # Adult-service advert sites (policy/adult-services.txt) are left out: the hosts file covers
+  # every account on the computer, and adults' accounts may open them. The extension still
+  # blocks them on children's accounts (porn-rules.json; no allow rule there).
+  awk 'NR == FNR { if ($1 !~ /^#/ && NF) svc[$1] = 1; next }
+       { d = $1; skip = 0; while (d ~ /\./) { if (d in svc) { skip = 1; break } sub(/^[^.]*\./, "", d) }
+         if (skip) next
+         print "0.0.0.0 " $1; if (split($1, p, ".") == 2) print "0.0.0.0 www." $1 }' \
+      "$R/policy/adult-services.txt" "$R/extension/filters/porn-domains.txt"
   for d in dns.google dns64.dns.google cloudflare-dns.com mozilla.cloudflare-dns.com chrome.cloudflare-dns.com \
            one.one.one.one 1dot1dot1dot1.cloudflare-dns.com security.cloudflare-dns.com dns.quad9.net dns9.quad9.net \
            dns10.quad9.net dns11.quad9.net dns12.quad9.net doh.opendns.com dns.opendns.com dns.adguard-dns.com \
@@ -120,9 +127,10 @@ fi
            doh.libredns.gr dns.switch.ch doh.ffmuc.net dns.digitale-gesellschaft.ch protective.joindns4.eu unfiltered.joindns4.eu; do
     echo "0.0.0.0 $d"; done
   echo "# <<< thurea"; } > "$C/hosts-block"
-python3 - "$ID" "$C" "$R/extension/filters/porn-domains.txt" "$R/release/release-key.pub.pem" "$GECKO" "$XPI_NAME" <<'PY'
+python3 - "$ID" "$C" "$R/extension/filters/porn-domains.txt" "$R/release/release-key.pub.pem" "$GECKO" "$XPI_NAME" "$R/policy/adult-services.txt" <<'PY'
 import base64, json, subprocess, sys
-ID, out, lst, pub, GECKO, XPI = sys.argv[1:7]
+ID, out, lst, pub, GECKO, XPI, svc_path = sys.argv[1:8]
+svc = [l.strip() for l in open(svc_path) if l.strip() and not l.startswith("#")]
 pol = {
   "ExtensionInstallForcelist": [f"{ID};http://127.0.0.1:8137/updates.xml"],
   "ExtensionSettings": {
@@ -138,7 +146,9 @@ pol = {
   "BrowserGuestModeEnabled": False
 }
 json.dump(pol, open(f"{out}/chromium-policy.json", "w"), indent=2)
+# Firefox's WebsiteFilter covers every account too: adult-service sites are left to the extension.
 known = [l.strip() for l in open(lst) if l.strip()]
+known = [d for d in known if not any(d == s or d.endswith("." + s) for s in svc)]
 top = [d for d in known if d.count(".") == 1][:3000]
 json.dump({"policies": {
   # The Thurea extension, force-installed from this computer's own update server. Its address

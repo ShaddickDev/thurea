@@ -34,6 +34,10 @@ pub fn restrictions(policy: &Policy, plan: &Value, doh_reachable: bool) -> Value
     let child = is_child(plan);
     let mut blocklist = policy.blocklist.clone();
     blocklist.extend(plan["blocked_sites"].as_array().into_iter().flatten().filter_map(Value::as_str).map(String::from));
+    // Escort, massage and hook-up advert sites: open on an adult's phone, blocked on a child's.
+    if child {
+        blocklist.extend(thurea_core::policy::adult_services());
+    }
     json!({
         "DnsOverHttpsMode": if doh_reachable { "secure" } else { "automatic" },
         "DnsOverHttpsTemplates": doh_template(&dns_host(policy, plan)),
@@ -63,6 +67,7 @@ mod tests {
         assert_eq!(r["ForceGoogleSafeSearch"], true);
         assert_eq!(r["IncognitoModeAvailability"], 1);
         assert_eq!(r["URLBlocklist"].as_array().unwrap().len(), p.blocklist.len());
+        assert!(!r["URLBlocklist"].as_array().unwrap().iter().any(|d| d == "vivastreet.co.uk"), "adults may open adult-service sites");
         assert_eq!(restrictions(&p, &json!({}), true)["DnsOverHttpsMode"], "secure");
     }
 
@@ -82,8 +87,10 @@ mod tests {
         assert_eq!(r["DnsOverHttpsTemplates"], "https://doh.cleanbrowsing.org/doh/family-filter/");
         assert_eq!(r["ForceYouTubeRestrict"], 2);
         let list: Vec<&str> = r["URLBlocklist"].as_array().unwrap().iter().filter_map(Value::as_str).collect();
-        assert_eq!(list.len(), p.blocklist.len() + 2);
-        assert!(list.ends_with(&["discord.com", "reddit.com"]));
+        let services = thurea_core::policy::adult_services();
+        assert_eq!(list.len(), p.blocklist.len() + 2 + services.len());
+        assert!(list[p.blocklist.len()..].starts_with(&["discord.com", "reddit.com"]));
+        assert!(services.iter().all(|d| list.contains(&d.as_str())), "a child's phone blocks adult-service sites");
         // A child's plan with no DNS of its own falls back to the household's.
         assert_eq!(dns_host(&p, &json!({"role": "child", "dns_host": ""})), p.family_dns.host);
         assert_eq!(restrictions(&p, &json!({"role": "child"}), true)["ForceYouTubeRestrict"], 2);

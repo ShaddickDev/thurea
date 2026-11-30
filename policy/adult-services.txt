@@ -1,0 +1,16 @@
+# Adult-service advertising sites: escorts, massage and paid hook-ups placed by individuals.
+# On an adult's account Thurea lets these through (block lists, the 18+ check, the search words
+# and the lockout). Children's accounts and children's phones keep blocking them.
+#
+# Domains only, one per line; subdomains are included. Thurea never visits or reads these sites:
+# they are matched by name. Keep extension/adult-services.js in step (a test checks).
+vivastreet.co.uk
+vivastreet.com
+vivastreet.ie
+vivastreet.it
+vivastreet.be
+adultwork.com
+massagerepublic.com
+tryst.link
+slixa.com
+eros.com

@@ -27,6 +27,12 @@ globalThis.thureaAdult ||= (() => {
     "masturbating|erection|erections|genital|genitals|vagina|vaginal|penis|clitoris|kink|kinky|horny|stripper|" +
     "strippers|striptease|swingers|nudist|nudity|sexdoll|sexdolls|seduce|seductive|seduction|aroused|arousal|" +
     "foreplay|condom|condoms");
+  // Looking for an escort, a massage or a paid hook-up: on an adult's account these words don't
+  // count (classify(text, { services: true })), so "escorts in Leeds" searches normally while
+  // "escort porn" is still porn. On a child's account they count as above.
+  const services = list("escort|escorts|escorting|hookup|hookups|hooker|hookers|massage|massages|masseuse|masseuses|" +
+    "vivastreet|adultwork");
+  const servicesRe = new RegExp(`(^|[^\\p{L}])(?:${services.join("|")})(?=[^\\p{L}]|$)`, "giu");
   const PORN = new Set(porn), PAIR = new Set(pair), HINT = new Set(hints), TOPIC = new Set(topic);
   const words = text => String(text || "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 
@@ -74,9 +80,10 @@ globalThis.thureaAdult ||= (() => {
     return KNOWN.find(w => re.test(w)) || tok;
   });
 
-  // "porn", "topic" or "" for a search.
-  const classify = raw => {
-    const text = unstar(String(raw || "").toLowerCase().replace(safeRe, "$1 "));
+  // "porn", "topic" or "" for a search. opts.services: an adult's account (see `services`).
+  const classify = (raw, opts) => {
+    let text = unstar(String(raw || "").toLowerCase().replace(safeRe, "$1 "));
+    if (opts && opts.services) text = text.replace(servicesRe, "$1 ");
     const w = words(text);
     const found = obscene(text);
     if (w.some(t => PORN.has(t)) || found.some(f => OB_PORN.has(f.word))) return "porn";
@@ -91,7 +98,7 @@ globalThis.thureaAdult ||= (() => {
   // A word with numbers or * among its letters, as a regex for the search rules ("d1ck", "p0rn",
   // "f*ck"; also innocent ones like "w3schools", which search-check.html lets through).
   const disguised = "[a-z0-9*]*[a-z][0-9*]+[a-z][a-z0-9*]*";
-  return { porn, pair, hints, topic, words, classify, disguised };
+  return { porn, pair, hints, topic, services, words, classify, disguised };
 })();
 
 // The same address with its search parameters made invisible to the search rules, which look
