@@ -35,12 +35,16 @@ Each release's section below is used as its GitHub release notes (`release/publi
   now**) and Settings → Appearance, and the tray menu has *Check for updates now*.
 
 ### Appearance: drop-downs
-- The theme is one drop-down (Auto, Light, Dark, Black, Material You Expressive) instead of five
-  large buttons, in the Thurea window and on Android. Expressive's colour is a second drop-down
+- The theme is one drop-down (System, Light, Dark, Black, Material You Expressive) instead of five
+  large buttons, in the Thurea window, the Windows tray app, Omarea and on Android. **System** (once
+  called Auto) is the default: it follows Windows', Android's or your Omarchy theme. Expressive's colour is a second drop-down
   beside it, and a small preview shows the chosen look.
 - The Windows tray app's window wears the theme too (it was always dark): the same drop-downs and
   preview, shared with the Thurea window. Auto and Expressive follow Windows' light or dark mode,
   and the window changes with it.
+- Omarea has the picker too, in its bar panel's settings. System wears the Omarchy theme as before;
+  the others colour the panel with Thurea's own palettes (Expressive is light or dark as the Omarchy
+  theme is). The bar icon keeps the bar's colours.
 
 ### Lab
 - The test lab always runs this checkout's Thurea: `lab/build-image.sh` rebuilds the binary (only
