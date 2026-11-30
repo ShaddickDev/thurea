@@ -2,7 +2,7 @@
 
 Each release's section below is used as its GitHub release notes (`release/publish.sh`).
 
-## Unreleased
+## 1.1.6
 
 ### The browser extension, overhauled
 - **A short toolbar button** about the page you're on: block ads here or pause them, what was
@@ -24,6 +24,13 @@ Each release's section below is used as its GitHub release notes (`release/publi
   open; they now open a fresh tab (Panic: a blank page).
 - The "Auto-confirm age prompts" switch is gone: Thurea never clicks through age prompts, so it did
   nothing.
+
+### Porn searches: JOI, CEI and countdown videos
+- Searches for JOI, CEI and gooning are blocked on every search engine and on Reddit, X, YouTube
+  and TikTok (searches made inside those pages too), and start the browser lockout.
+- Countdown-style videos are blocked by their combinations: "asmr countdown", "cum countdown",
+  "asmr edging", "jerk off instructions". ASMR, countdowns and edging on their own still search
+  normally ("asmr sleep", "countdown timer", "lawn edging").
 
 ## 1.1.5
 
@@ -57,13 +64,6 @@ Each release's section below is used as its GitHub release notes (`release/publi
   with its own relay uses that instead. Each device resends until the buddy's device confirms,
   so a buddy whose phone was off still hears everything.
 - New `thurea buddy` commands: `add`, `invite`, `remove`, `accept`, `leave`.
-
-### Porn searches: JOI, CEI and countdown videos
-- Searches for JOI, CEI and gooning are blocked on every search engine and on Reddit, X, YouTube
-  and TikTok (searches made inside those pages too), and start the browser lockout.
-- Countdown-style videos are blocked by their combinations: "asmr countdown", "cum countdown",
-  "asmr edging", "jerk off instructions". ASMR, countdowns and edging on their own still search
-  normally ("asmr sleep", "countdown timer", "lawn edging").
 
 ### Every app has what the others have
 - Settings → Updates in the Thurea window (Windows and Linux) and in Omarea's bar panel, as on
