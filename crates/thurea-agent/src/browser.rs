@@ -48,7 +48,7 @@ fn home() -> Value {
     })
 }
 
-/// Omarchy 4 and later, where omarchy-shell draws the bar and Omarea (Thurea's shell plugin) is
+/// Omarchy 4 and later, where omarchy-shell draws the bar and Omurea (Thurea's shell plugin) is
 /// the tray. Omarchy 3 (Waybar) also sets OMARCHY_PATH but has no shell: thurea-tray serves it.
 pub(crate) fn on_omarchy() -> bool {
     if cfg!(windows) {
