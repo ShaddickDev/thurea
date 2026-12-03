@@ -2,10 +2,12 @@
 
 Each release's section below is used as its GitHub release notes (`release/publish.sh`).
 
-## 1.1.7
+## 1.1.8
 
 ### Maintenance
 - Fixes and small improvements.
+
+## 1.1.7
 
 ### Maintenance
 - Fixes and small improvements.
