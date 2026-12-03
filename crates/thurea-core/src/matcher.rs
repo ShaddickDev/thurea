@@ -1,10 +1,12 @@
-//! Blocklist matching. A rule "example.com" blocks example.com and every subdomain of it.
+//! Blocklist matching. A rule "example.com" blocks example.com and every subdomain of it. An
+//! exception ("id.example.com") lets that name and its subdomains through whatever rule covers it.
 
 use std::collections::HashSet;
 
 #[derive(Clone, Debug, Default)]
 pub struct DomainSet {
     rules: HashSet<String>,
+    except: HashSet<String>,
 }
 
 impl DomainSet {
@@ -13,7 +15,17 @@ impl DomainSet {
         I: IntoIterator<Item = S>,
         S: AsRef<str>,
     {
-        DomainSet { rules: rules.into_iter().filter_map(|r| normalize_host(r.as_ref())).collect() }
+        DomainSet { rules: rules.into_iter().filter_map(|r| normalize_host(r.as_ref())).collect(), except: HashSet::new() }
+    }
+
+    /// The same set, never blocking these names (or their subdomains).
+    pub fn except<I, S>(mut self, names: I) -> Self
+    where
+        I: IntoIterator<Item = S>,
+        S: AsRef<str>,
+    {
+        self.except.extend(names.into_iter().filter_map(|r| normalize_host(r.as_ref())));
+        self
     }
 
     pub fn len(&self) -> usize {
@@ -27,6 +39,16 @@ impl DomainSet {
     /// The rule that blocks this host or URL, if any.
     pub fn matching_rule(&self, input: &str) -> Option<&str> {
         let host = normalize_host(input)?;
+        let mut rest = host.as_str();
+        loop {
+            if self.except.contains(rest) {
+                return None;
+            }
+            match rest.find('.') {
+                Some(i) => rest = &rest[i + 1..],
+                None => break,
+            }
+        }
         let mut rest = host.as_str();
         loop {
             if let Some(r) = self.rules.get(rest) {
@@ -85,6 +107,18 @@ mod tests {
         assert!(!set.is_blocked("pornhub.com.example.org"));
         assert!(!set.is_blocked("example.com"));
         assert_eq!(set.matching_rule("a.b.pornhub.com"), Some("pornhub.com"));
+    }
+
+    #[test]
+    fn exceptions_win_over_rules() {
+        let set = DomainSet::new(["onlyfans.com"]).except(["id2.onlyfans.com"]);
+        assert!(!set.is_blocked("id2.onlyfans.com"));
+        assert!(!set.is_blocked("https://id2.onlyfans.com/sl/abc"));
+        assert!(!set.is_blocked("a.id2.onlyfans.com"));
+        assert!(set.is_blocked("onlyfans.com"));
+        assert!(set.is_blocked("id3.onlyfans.com"));
+        assert!(set.is_blocked("id2.onlyfans.com.onlyfans.com"));
+        assert_eq!(set.len(), 1);
     }
 
     #[test]

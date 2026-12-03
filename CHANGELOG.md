@@ -2,7 +2,10 @@
 
 Each release's section below is used as its GitHub release notes (`release/publish.sh`).
 
-## Unreleased
+## 1.1.7
+
+### Maintenance
+- Fixes and small improvements.
 
 ### Omarea is now Omurea
 - Thurea's Omarchy app has a new name: **Omurea**. The command is `omurea`, the bar widget is

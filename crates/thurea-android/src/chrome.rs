@@ -44,6 +44,10 @@ pub fn restrictions(policy: &Policy, plan: &Value, doh_reachable: bool) -> Value
         "ForceYouTubeRestrict": if child { plan["youtube_restrict"].as_u64().unwrap_or(2) } else { 1 },
         "IncognitoModeAvailability": 1,
         "URLBlocklist": blocklist,
+        // Identity and age verification pages (often opened from a QR code): never blocked, on
+        // any phone. Chrome lets these through whatever URLBlocklist says (onlyfans.com stays
+        // blocked; id2.onlyfans.com, its ID check, doesn't).
+        "URLAllowlist": thurea_core::policy::identity_verification(),
     })
 }
 
@@ -68,6 +72,9 @@ mod tests {
         assert_eq!(r["URLBlocklist"].as_array().unwrap().len(), p.blocklist.len() + services.len());
         assert!(r["URLBlocklist"].as_array().unwrap().iter().any(|d| d == "vivastreet.co.uk"), "adult-service sites are always blocked");
         assert_eq!(restrictions(&p, &json!({}), true)["DnsOverHttpsMode"], "secure");
+        let allow = r["URLAllowlist"].as_array().unwrap();
+        assert!(allow.iter().any(|d| d == "id2.onlyfans.com"), "ID checks are never blocked");
+        assert!(!allow.iter().any(|d| d == "onlyfans.com"));
     }
 
     #[test]
@@ -90,6 +97,7 @@ mod tests {
         assert_eq!(list.len(), p.blocklist.len() + 2 + services.len());
         assert!(list[p.blocklist.len()..].starts_with(&["discord.com", "reddit.com"]));
         assert!(services.iter().all(|d| list.contains(&d.as_str())), "a child's phone blocks adult-service sites");
+        assert_eq!(r["URLAllowlist"], json!(thurea_core::policy::identity_verification()), "ID checks work on a child's phone too");
         // A child's plan with no DNS of its own falls back to the household's.
         assert_eq!(dns_host(&p, &json!({"role": "child", "dns_host": ""})), p.family_dns.host);
         assert_eq!(restrictions(&p, &json!({"role": "child"}), true)["ForceYouTubeRestrict"], 2);

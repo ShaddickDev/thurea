@@ -127,10 +127,11 @@ fi
            doh.libredns.gr dns.switch.ch doh.ffmuc.net dns.digitale-gesellschaft.ch protective.joindns4.eu unfiltered.joindns4.eu; do
     echo "0.0.0.0 $d"; done
   echo "# <<< thurea"; } > "$C/hosts-block"
-python3 - "$ID" "$C" "$R/extension/filters/porn-domains.txt" "$R/release/release-key.pub.pem" "$GECKO" "$XPI_NAME" "$R/policy/adult-services.txt" <<'PY'
+python3 - "$ID" "$C" "$R/extension/filters/porn-domains.txt" "$R/release/release-key.pub.pem" "$GECKO" "$XPI_NAME" "$R/policy/adult-services.txt" "$R/policy/identity-verification.txt" <<'PY'
 import base64, json, subprocess, sys
-ID, out, lst, pub, GECKO, XPI, svc_path = sys.argv[1:8]
+ID, out, lst, pub, GECKO, XPI, svc_path, idv_path = sys.argv[1:9]
 svc = [l.strip() for l in open(svc_path) if l.strip() and not l.startswith("#")]
+idv = [l.strip() for l in open(idv_path) if l.strip() and not l.startswith("#")]
 pol = {
   "ExtensionInstallForcelist": [f"{ID};http://127.0.0.1:8137/updates.xml"],
   "ExtensionSettings": {
@@ -143,7 +144,8 @@ pol = {
   "DnsOverHttpsMode": "secure",
   "DnsOverHttpsTemplates": "https://family.cloudflare-dns.com/dns-query",
   "IncognitoModeAvailability": 1,
-  "BrowserGuestModeEnabled": False
+  "BrowserGuestModeEnabled": False,
+  "URLAllowlist": idv
 }
 json.dump(pol, open(f"{out}/chromium-policy.json", "w"), indent=2)
 # Firefox's WebsiteFilter covers every account too: adult-service sites are left to the extension.
@@ -160,7 +162,9 @@ json.dump({"policies": {
   "Preferences": {"xpinstall.signatures.required": {"Value": False, "Status": "locked"}},
   "DNSOverHTTPS": {"Enabled": True, "ProviderURL": "https://family.cloudflare-dns.com/dns-query", "Locked": True, "Fallback": False},
   "DisablePrivateBrowsing": True,
-  "WebsiteFilter": {"Block": [f"*://*.{d}/*" for d in top] + [f"*://{d}/*" for d in top]}
+  "WebsiteFilter": {"Block": [f"*://*.{d}/*" for d in top] + [f"*://{d}/*" for d in top],
+                    # Identity and age verification pages: never blocked (policy/identity-verification.txt).
+                    "Exceptions": [f"*://{d}/*" for d in idv] + [f"*://*.{d}/*" for d in idv]}
 }}, open(f"{out}/firefox-policies.json", "w"))
 # Release public key: PEM (Linux, openssl), modulus/exponent (Windows), SPKI (Android).
 import shutil; shutil.copy(pub, f"{out}/release-key.pub.pem")

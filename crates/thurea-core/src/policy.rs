@@ -10,12 +10,24 @@ use std::path::Path;
 
 const DEFAULT_BLOCKLIST: &str = include_str!("../../../policy/blocklist.txt");
 const ADULT_SERVICES: &str = include_str!("../../../policy/adult-services.txt");
+const IDENTITY_VERIFICATION: &str = include_str!("../../../policy/identity-verification.txt");
+
+fn list(text: &str) -> Vec<String> {
+    text.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')).map(String::from).collect()
+}
 
 /// Escort, massage and paid hook-up advert sites (policy/adult-services.txt). On a phone they
 /// join Chrome's URLBlocklist; in the browser extension see pornblock-bg.js. Matched by name only: Thurea never
 /// visits them.
 pub fn adult_services() -> Vec<String> {
-    ADULT_SERVICES.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')).map(String::from).collect()
+    list(ADULT_SERVICES)
+}
+
+/// Identity and age verification pages (policy/identity-verification.txt): never blocked, on any
+/// device or account. They go on Chrome's URLAllowlist and Firefox's WebsiteFilter exceptions,
+/// and [`Policy::domains`] lets them through. In the browser extension see pornblock-bg.js.
+pub fn identity_verification() -> Vec<String> {
+    list(IDENTITY_VERIFICATION)
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -93,7 +105,7 @@ impl Default for Policy {
                 host: "family.cloudflare-dns.com".into(),
                 servers: strs(&["1.1.1.3", "1.0.0.3", "2606:4700:4700::1113", "2606:4700:4700::1003"]),
             },
-            blocklist: DEFAULT_BLOCKLIST.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')).map(String::from).collect(),
+            blocklist: list(DEFAULT_BLOCKLIST),
             browser: BrowserRules { safe_search: true, youtube_restrict: 1, block_private_windows: true },
             android: AndroidRules {
                 browsers: strs(&[
@@ -267,8 +279,9 @@ impl Policy {
         crypto::hex(&crypto::sha256(&canonical)[..8])
     }
 
+    /// The block list, with identity verification pages always let through.
     pub fn domains(&self) -> DomainSet {
-        DomainSet::new(&self.blocklist)
+        DomainSet::new(&self.blocklist).except(identity_verification())
     }
 
     pub fn doh_template(&self) -> String {
@@ -321,17 +334,18 @@ impl Policy {
             "TorDisabled": true,
             "BrowserGuestModeEnabled": !self.browser.block_private_windows,
             "URLBlocklist": self.blocklist,
+            "URLAllowlist": identity_verification(),
         })
     }
 
     /// Firefox enterprise policy (policies.json).
     pub fn firefox_policy(&self) -> Value {
-        let block: Vec<String> = self.blocklist.iter().flat_map(|d| [format!("*://{d}/*"), format!("*://*.{d}/*")]).collect();
+        let block = firefox_patterns(&self.blocklist);
         json!({
             "policies": {
                 "DNSOverHTTPS": { "Enabled": true, "ProviderURL": self.doh_template(), "Locked": true, "Fallback": false },
                 "DisablePrivateBrowsing": self.browser.block_private_windows,
-                "WebsiteFilter": { "Block": block },
+                "WebsiteFilter": { "Block": block, "Exceptions": firefox_patterns(&identity_verification()) },
                 "BlockAboutConfig": true,
                 "SearchSuggestEnabled": false,
             }
@@ -348,6 +362,11 @@ impl Policy {
         }
         s
     }
+}
+
+/// Firefox WebsiteFilter match patterns for these domains and their subdomains.
+fn firefox_patterns(domains: &[String]) -> Vec<String> {
+    domains.iter().flat_map(|d| [format!("*://{d}/*"), format!("*://*.{d}/*")]).collect()
 }
 
 /// The DNS-over-HTTPS address for a family DNS, from its DNS-over-TLS host name. CleanBrowsing
@@ -405,6 +424,33 @@ mod tests {
         let js = include_str!("../../../extension/adult-services.js");
         for d in &list {
             assert!(js.contains(&format!("\"{d}\"")), "{d} is missing from extension/adult-services.js");
+        }
+    }
+
+    #[test]
+    fn identity_verification_is_never_blocked() {
+        let list = identity_verification();
+        assert!(list.iter().any(|d| d == "id2.onlyfans.com"));
+        for d in &list {
+            assert_eq!(normalize_host(d).as_deref(), Some(d.as_str()), "{d} is not a plain domain");
+        }
+        let p = Policy::default();
+        let set = p.domains();
+        assert!(list.iter().all(|d| !set.is_blocked(d)));
+        assert!(!set.is_blocked("https://id2.onlyfans.com/sl/LvQuA3"));
+        // Only the verification address: the site that asked for the check stays blocked.
+        assert!(set.is_blocked("onlyfans.com") && set.is_blocked("www.onlyfans.com"));
+        assert_eq!(p.chromium_policy()["URLAllowlist"], json!(list));
+        let exceptions = &p.firefox_policy()["policies"]["WebsiteFilter"]["Exceptions"];
+        assert!(exceptions.as_array().unwrap().iter().any(|e| e == "*://id2.onlyfans.com/*"));
+        // A parent blocking a verification page by hand doesn't change that.
+        let mut q = p.clone();
+        q.block("yoti.com").unwrap();
+        assert!(!q.domains().is_blocked("age.yoti.com"));
+        // The extension keeps its own copy (extension/identity-verification.js).
+        let js = include_str!("../../../extension/identity-verification.js");
+        for d in &list {
+            assert!(js.contains(&format!("\"{d}\"")), "{d} is missing from extension/identity-verification.js");
         }
     }
 
