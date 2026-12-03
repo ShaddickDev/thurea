@@ -4,6 +4,9 @@ Each release's section below is used as its GitHub release notes (`release/publi
 
 ## Unreleased
 
+### Maintenance
+- Fixes and small improvements.
+
 ### Omarea is now Omurea
 - Thurea's Omarchy app has a new name: **Omurea**. The command is `omurea`, the bar widget is
   `thurea.omurea`, and the menu entry, key (SUPER + CTRL + U), launcher entry and notifications

@@ -6,6 +6,8 @@ if (/^https?:$/.test(location.protocol)) thureaBlur();
 function thureaBlur() {
   // Never on YouTube or Twitch (pages, players and embeds).
   if (/(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com|twitch\.tv|ttvnw\.net|jtvnw\.net)$/i.test(location.hostname)) return;
+  // Nor on ID and age checks (identity-verification.js): their QR codes and document photos must stay readable.
+  if (globalThis.thureaVerify && thureaVerify.isVerify(location.hostname)) return;
   const html = document.documentElement;
   const alive = () => { try { return !!(chrome.runtime && chrome.runtime.id); } catch { return false; } };
   const ask = msg => { try { return alive() ? chrome.runtime.sendMessage(msg) : Promise.resolve(null); } catch { return Promise.resolve(null); } };
@@ -33,7 +35,7 @@ function thureaBlur() {
     hosts.forEach((h, i) => { known.set(h, adult.has(h)); if (adult.has(h)) lists[i].forEach(mark); });
   };
   const consider = (el, host) => {
-    if (!host || host === location.hostname) return;
+    if (!host || host === location.hostname || (globalThis.thureaVerify && thureaVerify.isVerify(host))) return;
     if (known.has(host)) { if (known.get(host)) mark(el); return; }
     if (PORN_WORD.test(host)) { known.set(host, true); mark(el); return; }
     if (!waiting.has(host)) waiting.set(host, []);

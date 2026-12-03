@@ -1,0 +1,30 @@
+# Identity and age verification: the pages a site sends you to (often by a QR code on another
+# device) to prove who you are or how old you are. Never blocked, on any account or device, by
+# any of Thurea's layers: block lists, the 18+ check, image blur, Chrome's and Firefox's managed
+# block lists. The site that asked for the check stays blocked as before: list only the
+# verification address itself (for example id2.onlyfans.com, not onlyfans.com).
+#
+# Domains only, one per line; subdomains are included. Keep extension/identity-verification.js
+# in step (tests check).
+
+# Sites' own verification links
+id2.onlyfans.com
+
+# Verification providers
+yoti.com
+ondato.com
+veriff.com
+veriff.me
+onfido.com
+jumio.com
+netverify.com
+withpersona.com
+sumsub.com
+incode.com
+idnow.io
+idnow.de
+au10tix.com
+verifymy.io
+agechecked.com
+idenfy.com
+shuftipro.com

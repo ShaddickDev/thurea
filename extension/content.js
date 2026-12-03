@@ -80,7 +80,11 @@
   const ADULT_HOST = /(porn|xxx|hentai|nsfw|(^|[.\-\d])sex|xvideos|xhamster|xnxx|redtube|tube8|spankbang|eporner|motherless|rule34|chaturbate|stripchat|camsoda|bongacams|livejasmin|brazzers|erome|thisvid|txxx|beeg|drtuber|nuvid|tnaflix|empflix|hclips|upornia|noodlemagazine|daftsex|4tube|fapello|redgifs|imagefap|cam4|myfreecams|camwhores|f95zone|hanime|nhentai|boundhub|xfemaledom|punishbang|fistingplanet|blowjobit|pisshamster|youjizz|drtuber|porndig|bdsm|femdom|fetish)/i;
   let adultOverride;                        // true/false from the popup, undefined = automatic
   const strict = () => html.dataset.thureaStrict === "1" && !html.dataset.thureaOff;
+  // ID and age checks (identity-verification.js) always work as the site made them: never
+  // adult-site mode, never the block page (an age check is an 18+ gate).
+  const VERIFY_PAGE = !!(globalThis.thureaVerify && thureaVerify.isVerify(location.hostname));
   const setStrict = on => {
+    if (on && VERIFY_PAGE) return;
     if (on) html.dataset.thureaStrict = "1"; else delete html.dataset.thureaStrict;
   };
   // Never treated as adult, whatever they link to.
@@ -99,6 +103,7 @@
   const SELF_MARKED = new Set(["marked", "your links"]);
   function blockHere(why, checked) {
     if (pornBlocked || NEVER_ADULT.test(location.hostname) || NOT_PORN.test(location.hostname) || !/^https?:$/.test(location.protocol)) return;
+    if (VERIFY_PAGE) return;
     if (!checked && !SELF_MARKED.has(why) && globalThis.thureaServices && thureaServices.isService(location.hostname)) {
       try {
         chrome.storage.local.get({ familyAdult: false, vpnState: {} })

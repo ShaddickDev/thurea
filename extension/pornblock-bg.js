@@ -7,6 +7,8 @@
 //  4. SafeSearch forced on DuckDuckGo, Bing, Yahoo, Brave Search and Google.
 // On an adult's account, escort, massage and hook-up advert sites are let through and their
 // searches don't count (adult-services.js, "Adult services" below). Children's accounts: as above.
+// Identity and age verification pages (identity-verification.js) are never blocked, on any
+// account ("Identity verification" below).
 const PORN_BLOCK = true;
 
 const PB_LEARNED_MAIN = 9800, PB_LEARNED_SUB = 9801;
@@ -22,7 +24,7 @@ async function pornLearnedHosts() {
   const fromOld = Object.keys(adultDomains).filter(d => VPN_ADULT_HOST.test(d));          // only obviously-porn addresses
   const marked = Object.keys(adultSites).filter(h => adultSites[h] === true);
   return [...new Set([...Object.keys(pornLearned), ...fromOld, ...marked, ...mine].map(h => h.replace(/^www\./, "").toLowerCase()))]
-    .filter(h => /^[a-z0-9.-]+\.[a-z]{2,}$/.test(h) && !PB_NEVER.test(h));
+    .filter(h => /^[a-z0-9.-]+\.[a-z]{2,}$/.test(h) && !PB_NEVER.test(h) && !thureaVerify.isVerify(h));
 }
 let pbTimer = 0;
 async function syncPornLearned() {
@@ -66,11 +68,32 @@ chrome.storage.onChanged.addListener((c, area) => {
 });
 syncServices().catch(e => thureaError("adult services", e));
 
+// ── Identity verification ──
+// A site's ID or age check (often opened from a QR code) must always load, on every account:
+// one allow rule above the porn lists (20-25), a child's family rules (90) and the VPN guard
+// (1000). Only the lockout (5000) is above it, and that ends on its own within minutes.
+const PB_VERIFY_ALLOW = 9972;
+async function syncVerify() {
+  await chrome.declarativeNetRequest.updateDynamicRules({
+    removeRuleIds: [PB_VERIFY_ALLOW],
+    addRules: [{ id: PB_VERIFY_ALLOW, priority: 4000, action: { type: "allow" },
+      condition: { requestDomains: thureaVerify.domains, resourceTypes: ["main_frame", ...PB_SUB_TYPES] } }]
+  });
+}
+syncVerify().catch(e => thureaError("identity verification", e));
+// Forget verification pages learned as porn by older versions (an age check shows an 18+ gate).
+chrome.storage.local.get({ pornLearned: {} }).then(({ pornLearned }) => {
+  const wrong = Object.keys(pornLearned).filter(h => thureaVerify.isVerify(h));
+  if (!wrong.length) return;
+  wrong.forEach(h => delete pornLearned[h]);
+  return chrome.storage.local.set({ pornLearned });
+}).catch(e => thureaError("identity verification", e));
+
 // content.js found a porn page Thurea didn't know yet.
 chrome.runtime.onMessage.addListener((msg, sender) => {
   if (msg.type !== "porn:detected") return;
   const h = String(msg.host || "").replace(/^www\./, "").toLowerCase();
-  if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(h) || PB_NEVER.test(h)) return;
+  if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(h) || PB_NEVER.test(h) || thureaVerify.isVerify(h)) return;
   if (pbServiceOk(h) && !["marked", "your links"].includes(msg.why)) return;
   chrome.storage.local.get({ pornLearned: {} }).then(({ pornLearned }) => {
     if (pornLearned[h]) return;
@@ -83,6 +106,7 @@ chrome.runtime.onMessage.addListener((msg, sender) => {
 // Switch a tab to the block page.
 chrome.runtime.onMessage.addListener((msg, sender) => {
   if (msg.type !== "porn:blockTab" || !sender.tab || sender.frameId !== 0) return;
+  if (thureaVerify.isVerify(String(msg.host || ""))) return;
   if (pbServiceOk(String(msg.host || "")) && !["marked", "your links"].includes(msg.why)) return;
   chrome.tabs.update(sender.tab.id, { url: chrome.runtime.getURL("porn-block.html") + "#" + encodeURIComponent(String(msg.host || "").slice(0, 200)) }).catch(() => {});
 });
@@ -206,7 +230,7 @@ const pbKnown = () => (pbSet ||= (async () => {
 chrome.storage.onChanged.addListener((c, area) => { if (area === "local" && (c.pornLearned || c.adultSites)) pbSet = null; });
 const pbIsAdult = (set, host) => {
   const h = host.replace(/^www\./, "");
-  if (PB_NEVER.test(h) || pbServiceOk(h)) return false;
+  if (PB_NEVER.test(h) || pbServiceOk(h) || thureaVerify.isVerify(h)) return false;
   if (VPN_ADULT_HOST.test(h)) return true;
   const parts = h.split(".");
   for (let i = 0; i < parts.length - 1; i++) if (set.has(parts.slice(i).join("."))) return true;
