@@ -10,11 +10,19 @@ fn is_child(plan: &Value) -> bool {
     plan["role"] == "child"
 }
 
+/// Cloudflare's malware-only resolver (1.1.1.2), the counterpart of its family one (1.1.1.3).
+pub const ADULT_DNS_HOST: &str = "security.cloudflare-dns.com";
+
 /// The family DNS host: a child's from its plan (CleanBrowsing's Family filter, which also
-/// forces YouTube Restricted Mode in every app), otherwise the household policy's.
+/// forces YouTube Restricted Mode in every app), otherwise the household policy's. An adult's
+/// phone swaps Cloudflare's family resolver for its malware-only one: the family resolver
+/// answers every onlyfans.com name with 0.0.0.0, so ID checks such as id2.onlyfans.com
+/// (policy/identity-verification.txt) were refused. Porn stays blocked on adults' phones by
+/// Chrome's URLBlocklist and Google's safe-sites filter.
 pub fn dns_host(policy: &Policy, plan: &Value) -> String {
     match plan["dns_host"].as_str() {
         Some(h) if is_child(plan) && !h.is_empty() => h.to_string(),
+        _ if !is_child(plan) && policy.family_dns.host == "family.cloudflare-dns.com" => ADULT_DNS_HOST.to_string(),
         _ => policy.family_dns.host.clone(),
     }
 }
@@ -60,11 +68,15 @@ mod tests {
         let p = Policy::default();
         let plan = json!({"role": "adult", "dns_host": "ignored.example"});
         let d = dns(&p, &plan);
-        assert_eq!(d["host"], p.family_dns.host.as_str());
-        assert_eq!(d["doh_host"], p.family_dns.host.as_str());
+        assert_eq!(d["host"], ADULT_DNS_HOST, "an adult's phone uses the malware-only resolver");
+        assert_eq!(d["doh_host"], ADULT_DNS_HOST);
         let r = restrictions(&p, &plan, false);
         assert_eq!(r["DnsOverHttpsMode"], "automatic");
-        assert_eq!(r["DnsOverHttpsTemplates"], p.doh_template());
+        assert_eq!(r["DnsOverHttpsTemplates"], "https://security.cloudflare-dns.com/dns-query");
+        // A household that picked another DNS keeps it.
+        let mut other = p.clone();
+        other.family_dns.host = "family-filter-dns.cleanbrowsing.org".into();
+        assert_eq!(dns_host(&other, &plan), "family-filter-dns.cleanbrowsing.org");
         assert_eq!(r["ForceYouTubeRestrict"], 1);
         assert_eq!(r["ForceGoogleSafeSearch"], true);
         assert_eq!(r["IncognitoModeAvailability"], 1);
