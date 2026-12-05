@@ -52,7 +52,7 @@ const TOPIC: &str = concat!("sexual|sexuality|sexually|intercourse|orgasm|orgasm
     "strippers|striptease|swingers|nudist|nudity|sexdoll|sexdolls|seduce|seductive|seduction|aroused|arousal|",
     "foreplay|condom|condoms");
 // Looking for an escort, a massage or a paid hook-up: don't count on an adult's device.
-const SERVICES: &str = "escort|escorts|escorting|hookup|hookups|hooker|hookers|massage|massages|masseuse|masseuses|vivastreet|adultwork";
+const SERVICES: &str = "escort|escorts|escorting|hookup|hookups|hooker|hookers|massage|massages|masseuse|masseuses|vivastreet";
 // "<this>porn" is SFW: Reddit's SFW Porn Network, r/unixporn, #foodporn. One word only.
 const SAFE_PORN: &str = concat!("food|earth|unix|city|sky|space|water|fire|village|winter|autumn|weather|botanical|lake|",
     "mushroom|abandoned|architecture|infrastructure|machine|military|rural|road|house|room|design|exposure|",

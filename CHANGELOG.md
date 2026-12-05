@@ -22,6 +22,8 @@ Each release's section below is used as its GitHub release notes (`release/publi
   the box and sends the app home. The text is only checked on the phone, never kept or sent.
 - Adult accounts and single adults get the same: only escort and massage searches pass there,
   "escort porn" never does.
+- **AdultWork is blocked again on every account**: besides adverts it sells porn clips and webcam
+  shows. Vivastreet, Massage Republic, Tryst, Slixa and Eros stay open for adults.
 
 ## 1.1.8
 

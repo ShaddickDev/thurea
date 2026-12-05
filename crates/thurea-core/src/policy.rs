@@ -393,8 +393,10 @@ mod tests {
     fn default_policy_is_valid_and_matches_android_list() {
         let p = Policy::default();
         p.validate().unwrap();
-        assert_eq!(p.blocklist.len(), 1000);
+        assert_eq!(p.blocklist.len(), 1001);
         assert!(p.domains().is_blocked("www.pornhub.com"));
+        // AdultWork sells porn clips and webcam shows as well as adverts: blocked on every account.
+        assert!(p.domains().is_blocked("www.adultwork.com"));
         assert_eq!(p.ipv4_servers(), ["1.1.1.3", "1.0.0.3"]);
     }
 

@@ -34,7 +34,7 @@ globalThis.thureaAdult ||= (() => {
   // count (classify(text, { services: true })), so "escorts in Leeds" searches normally while
   // "escort porn" is still porn. On a child's account they count as above.
   const services = list("escort|escorts|escorting|hookup|hookups|hooker|hookers|massage|massages|masseuse|masseuses|" +
-    "vivastreet|adultwork");
+    "vivastreet");
   const servicesRe = new RegExp(`(^|[^\\p{L}])(?:${services.join("|")})(?=[^\\p{L}]|$)`, "giu");
   // Countdown-style instruction videos (JOI/CEI): "asmr countdown", "cum countdown", "asmr edging".
   const COMBO_ONLY = new Set(list("asmr|countdown|countdowns|edging|jerk"));
