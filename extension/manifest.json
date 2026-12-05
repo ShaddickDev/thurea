@@ -382,6 +382,17 @@
         "youtube-safe.js"
       ],
       "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "lib/obscenity.min.js",
+        "adult-words.js",
+        "search-guard.js"
+      ],
+      "run_at": "document_start"
     }
   ],
   "action": {

@@ -2,6 +2,27 @@
 
 Each release's section below is used as its GitHub release notes (`release/publish.sh`).
 
+## 1.1.9
+
+### Porn searches: blocked everywhere, on every account
+- **"porn" inside a word is porn**: "pornstar", "hotporn", "pornvideos", "pornography", "xxxvideos",
+  "hentaihaven", and spaced-out or disguised spellings ("p o r n", "p0rn", "pr0n"). These slipped
+  through before because only whole words counted.
+- **SFW compounds still pass**: foodporn, unixporn, earthporn, cityporn, mapporn and the rest of
+  Reddit's SFW Porn Network, as one word or as r/… and #…. Names stay fixed as before (Shaddick,
+  Moby Dick, Sussex…).
+- **The block page on every site**: a porn search on Google, Bing or DuckDuckGo now gets the
+  block page instead of Google AI Mode (adult-health topics still open in AI Mode).
+- **Grok and other apps' sites**: Grok, Instagram, Facebook, Threads, Tumblr, Pinterest, Bluesky,
+  Twitch, Kick, Discord, ChatGPT, Gemini, Perplexity and more are checked like Reddit and X.
+- **Typed into a page**: porn typed into any page's own search or prompt box (Grok's prompt, X's
+  and Reddit's search, any site's box) is emptied, blocked and starts the browser lockout. X's
+  in-app search is also read from its own requests. Password boxes are never read.
+- **In the phone's apps**: porn typed into any app on Android (X, Grok, Reddit, TikTok…) empties
+  the box and sends the app home. The text is only checked on the phone, never kept or sent.
+- Adult accounts and single adults get the same: only escort and massage searches pass there,
+  "escort porn" never does.
+
 ## 1.1.8
 
 ### Maintenance
