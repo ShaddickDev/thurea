@@ -843,6 +843,15 @@ pub extern "system" fn Java_com_thurea_guard_Native_isBlocked<'l>(mut env: JNIEn
     jbool(is_blocked(&s))
 }
 
+/// Text typed into an app (X, Grok, Reddit, any search or chat box): "porn", "topic" or "".
+/// `services`: an adult's phone (escort and massage searches pass); `finished`: read the last word too.
+#[no_mangle]
+pub extern "system" fn Java_com_thurea_guard_Native_adultText<'l>(mut env: JNIEnv<'l>, _: JClass<'l>, text: JString<'l>, services: jboolean, finished: jboolean) -> jstring {
+    let t = jstr(&mut env, &text);
+    let kind = thurea_core::words::classify_typing(&t, services != 0, finished != 0);
+    out(&mut env, kind.as_str().to_string())
+}
+
 #[no_mangle]
 pub extern "system" fn Java_com_thurea_guard_Native_vpnFree<'l>(_: JNIEnv<'l>, _: JClass<'l>) -> jboolean {
     jbool(vpn_free())

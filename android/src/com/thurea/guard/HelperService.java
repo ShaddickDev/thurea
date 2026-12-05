@@ -29,7 +29,11 @@ import java.util.regex.Pattern;
  *  • covers "Sponsored" cards in the home feed, search results and under videos;
  *  • swipes past sponsored Shorts.
  * Used for the official YouTube app when it isn't pinned (the pinned one has ads removed inside it).
- * Only YouTube is watched (see res/xml/helper_service.xml); nothing is read from other apps.
+ *
+ * Porn typed into any app (X, Grok, Reddit, TikTok, any search or chat box): the box is emptied
+ * and the app is sent home, on every phone (an adult's too). The text is read only to decide that
+ * (thurea_core::words, the same list as the browser) and never kept or sent anywhere. Password
+ * boxes are never read. Otherwise only YouTube's screen is read.
  * Policy.apply() switches the service on and back on if it's turned off.
  */
 public class HelperService extends AccessibilityService {
@@ -239,9 +243,56 @@ public class HelperService extends AccessibilityService {
         return null;
     }
 
+    // ── Porn typed into an app ──
+    private AccessibilityNodeInfo typedNode;
+    private String typedText = "";
+    private long lastTypedBlock;
+    private final Runnable typedPause = () -> checkTyped(true);
+
+    private void typed(AccessibilityEvent e, String from) {
+        if (from.isEmpty() || from.equals(getPackageName()) || e.isPassword()) return;
+        AccessibilityNodeInfo src = e.getSource();
+        if (src != null && (src.isPassword() || (android.os.Build.VERSION.SDK_INT >= 26 && src.isShowingHintText()))) return;
+        CharSequence t = src != null && src.getText() != null ? src.getText()
+            : e.getText() != null && !e.getText().isEmpty() ? e.getText().get(0) : null;
+        if (t == null) return;
+        typedNode = src;
+        typedText = t.toString();
+        h.removeCallbacks(typedPause);
+        // Finished words at once ("free porn "); the whole text after a short pause, which is
+        // also when a search is sent with the keyboard's search key.
+        if (!checkTyped(false)) h.postDelayed(typedPause, 700);
+    }
+
+    private boolean checkTyped(boolean finished) {
+        String text = typedText;
+        if (text == null || text.trim().isEmpty()) return false;
+        // Escort and massage searches pass on an adult's phone; porn is blocked on every phone.
+        boolean services = !FamilyMode.prefs(this).getBoolean("child", false);
+        String kind;
+        try { kind = Native.adultText(text.length() > 2000 ? text.substring(0, 2000) : text, services, finished); }
+        catch (Throwable ignored) { return false; }
+        if (!"porn".equals(kind)) return false;
+        typedText = "";
+        AccessibilityNodeInfo n = typedNode;
+        if (n != null) {
+            android.os.Bundle b = new android.os.Bundle();
+            b.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "");
+            try { n.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b); } catch (Exception ignored) {}
+        }
+        performGlobalAction(GLOBAL_ACTION_HOME);
+        long now = SystemClock.elapsedRealtime();
+        if (now - lastTypedBlock > 3000) {
+            lastTypedBlock = now;
+            android.widget.Toast.makeText(this, "Thurea blocked a porn search.", android.widget.Toast.LENGTH_LONG).show();
+        }
+        return true;
+    }
+
     @Override public void onAccessibilityEvent(AccessibilityEvent e) {
         if (e == null) return;
         String from = e.getPackageName() == null ? "" : e.getPackageName().toString();
+        if (e.getEventType() == AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED) { typed(e, from); return; }
         // Screen time on a child's phone: which app is in front.
         if (e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && FamilyMode.prefs(this).getBoolean("child", false))
             ScreenTime.foreground(this, from);

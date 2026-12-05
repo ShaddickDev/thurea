@@ -19,6 +19,9 @@ final class Native {
     static native String init(String filesDir);
     static native String policyJson();
     static native boolean isBlocked(String site);
+    /** Text typed into an app: "porn", "topic" or "" (thurea_core::words). services: an adult's
+     *  phone (escort and massage searches pass). finished: the last word counts too. */
+    static native String adultText(String text, boolean services, boolean finished);
     /** Is the VPN rule off? True on every phone but a child's: any VPN may run. */
     static native boolean vpnFree();
     /** "free" (not a child's phone), "ok", "unknown" (no DNS reported yet) or "bad:<server>". */

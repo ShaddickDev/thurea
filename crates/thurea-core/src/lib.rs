@@ -17,6 +17,7 @@
 //! * [`buddynet`] — carries buddy alerts over the relay (one small UDP socket).
 //! * [`bend`]    — bulk audits on the Bend/HVM parallel runtime, with an exact Rust re-check.
 //! * [`verses`]  — verse of the day (NIV), the same on every device.
+//! * [`words`]   — is this text a porn search? (apps on the phone; the browser has its own copy)
 
 pub mod bend;
 pub mod buddy;
@@ -33,6 +34,7 @@ pub mod relay;
 pub mod screen;
 pub mod status;
 pub mod verses;
+pub mod words;
 
 pub use matcher::DomainSet;
 pub use mesh::{Event, Mesh};

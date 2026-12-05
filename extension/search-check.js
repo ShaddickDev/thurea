@@ -1,7 +1,7 @@
 // A search containing a word that is only sometimes adult ("dick", "cum", "tits", "escort"...)
 // lands here first (pornblock-bg.js). The whole search decides where it goes:
-//  - porn in context ("fuck dick", "big tits")  → block page (Reddit, X, YouTube, TikTok)
-//                                                  or Google AI Mode (search engines), as for porn words
+//  - porn in context ("fuck dick", "big tits"), or "porn" inside a word ("pornstar") → block page
+//  - an adult topic ("sexual health") on a search engine → Google AI Mode
 //  - a name or an ordinary search ("Moby Dick", "cum laude", "Luke Shaddick") → the search itself,
 //    with that word's last letter percent-encoded ("dic%6B") so the same rule doesn't catch it again.
 //    Sites decode it back to the same search; SafeSearch is still forced on.
@@ -14,10 +14,11 @@
   const query = KEYS.map(k => url.searchParams.get(k)).filter(Boolean).join(" ");
   const decide = services => {
     const kind = thureaAdult.classify(query, { services });
-    const social = /(^|\.)(reddit\.com|x\.com|twitter\.com|youtube\.com|tiktok\.com)$/i.test(url.hostname);
-    if (kind === "porn" || (kind === "topic" && !social)) {
-      location.replace(social ? chrome.runtime.getURL("porn-block.html")
-        : "https://www.google.com/search?q=" + encodeURIComponent(query) + "&udm=50&safe=active");
+    const social = !/(^|\.)(google\.[a-z.]+|bing\.com|duckduckgo\.com|yahoo\.com|brave\.com|startpage\.com|ecosia\.org|yandex\.[a-z]+|qwant\.com)$/i.test(url.hostname);
+    // Porn: the block page, on every site. An adult topic on a search engine: Google AI Mode.
+    if (kind === "porn") { location.replace(chrome.runtime.getURL("porn-block.html")); return; }
+    if (kind === "topic" && !social) {
+      location.replace("https://www.google.com/search?q=" + encodeURIComponent(query) + "&udm=50&safe=active");
       return;
     }
     location.replace(thureaAdultPass(target));
