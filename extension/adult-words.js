@@ -34,7 +34,7 @@ globalThis.thureaAdult ||= (() => {
   // count (classify(text, { services: true })), so "escorts in Leeds" searches normally while
   // "escort porn" is still porn. On a child's account they count as above.
   const services = list("escort|escorts|escorting|hookup|hookups|hooker|hookers|massage|massages|masseuse|masseuses|" +
-    "vivastreet|adultwork");
+    "vivastreet");
   const servicesRe = new RegExp(`(^|[^\\p{L}])(?:${services.join("|")})(?=[^\\p{L}]|$)`, "giu");
   // Countdown-style instruction videos (JOI/CEI): "asmr countdown", "cum countdown", "asmr edging".
   const COMBO_ONLY = new Set(list("asmr|countdown|countdowns|edging|jerk"));
@@ -44,8 +44,35 @@ globalThis.thureaAdult ||= (() => {
     [list("edging"), list("cum|stroke|stroking|jerk|instruction|instructions|challenge|game")],
     [list("jerk"), list("off|instruction|instructions")],
   ];
+  // Porn sites and words that are porn wherever they are inside a word ("xvideosfree",
+  // "hentaihaven", "freeonlyfans"), and words that start one ("xxxvideos", "sexvideo").
+  const STRONG_IN = list("pornhub|xvideo|xnxx|xhamster|redtube|youporn|spankbang|onlyfans|fansly|hentai|chaturbate|" +
+    "stripchat|brazzers|bangbros|rule34|camgirl|camsex|blowjob|handjob|cumshot|creampie|bukkake|gangbang|deepthroat");
+  const STRONG_START = list("xxx|sexvid|sexcam|sextape|sexchat|freesex|livesex|nudepic|nudevid|nsfw");
   const PORN = new Set(porn), PAIR = new Set(pair.filter(w => !COMBO_ONLY.has(w))), HINT = new Set(hints), TOPIC = new Set(topic);
   const words = text => String(text || "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+
+  // "porn" inside another word ("pornstar", "hotporn", "pornography", "pr0nvids") is porn too,
+  // except these SFW communities and hashtags, where "porn" only means "beautiful pictures of"
+  // (Reddit's SFW Porn Network, r/unixporn, #foodporn). Only as one word: "food porn" with a
+  // space is still porn. Keep crates/thurea-core/src/words.rs in step (a test checks).
+  const SAFE_PORN = list("food|earth|unix|city|sky|space|water|fire|village|winter|autumn|weather|botanical|lake|" +
+    "mushroom|abandoned|architecture|infrastructure|machine|military|rural|road|house|room|design|exposure|" +
+    "cabin|car|book|map|history|macro|tech|desk|ruin|sea|geology|destruction|aerial|bridge|castle|" +
+    "desert|forest|garden|glacier|mountain|volcano|storm|cloud|sunset|astro|plant|tree|flower|bird|" +
+    "interior|furniture|tool|cable|wiring|data|label|typography|album|poster|" +
+    "retro|rail|train|transit|ship|boat|plane|aviation|bike|knife|pen|keyboard|terminal|code|linux|server|" +
+    "homelab|network|battlestation|lego|craft|wood|metal|stone|paper|neon|urban|skyline|powerwashing|cleaning|" +
+    "organizing|quotes|science|coffee|tea|wine|beer|cocktail|bread|cake|pizza|burger|sushi|steak|bbq|cheese|" +
+    "dessert|breakfast|travel|aurora|galaxy|nebula|planet|rocket|fossil|spreadsheet|music|guitar|" +
+    "synth|vinyl|productivity");
+  // Real words and names that only look like the above: Pornic and Pornichet (towns in France),
+  // XXXTentacion (a rapper).
+  const SAFE_WORDS = list("pornic|pornichet|xxxtentacion");
+  const safeWordRe = new RegExp(`(^|[^\\p{L}])(?:${SAFE_WORDS.join("|")})(?=[^\\p{L}]|$)`, "giu");
+  const safePornRe = new RegExp(`(^|[^\\p{L}])(?:${SAFE_PORN.join("|")})porn(?=[^\\p{L}]|$)`, "giu");
+  // Leetspeak inside a word: "p0rn", "pr0n", "p()rn", "porn" with dots or stars between the letters.
+  const pornish = tok => /p+[o0]+r+n+|p+r+0+n+/.test(tok);
 
   // Names and ordinary phrases that contain a context word: taken out of the search before it is
   // read, so "Moby Dick video" stays a book search.
@@ -93,8 +120,11 @@ globalThis.thureaAdult ||= (() => {
 
   // "porn", "topic" or "" for a search. opts.services: an adult's account (see `services`).
   const classify = (raw, opts) => {
-    let text = unstar(String(raw || "").toLowerCase().replace(safeRe, "$1 "));
+    let text = unstar(String(raw || "").toLowerCase().replace(safeRe, "$1 ").replace(safePornRe, "$1 ").replace(safeWordRe, "$1 "));
     if (opts && opts.services) text = text.replace(servicesRe, "$1 ");
+    // "porn" anywhere in a word, and spaced or dotted out ("p o r n", "p.o.r.n").
+    if (words(text).some(pornish) || /(^|[^\p{L}])p[\s._*-]+[o0][\s._*-]+r[\s._*-]+n(?=[^\p{L}]|$)/u.test(text)) return "porn";
+    if (words(text).some(t => STRONG_IN.some(s => t.includes(s)) || STRONG_START.some(s => t.startsWith(s)))) return "porn";
     const w = words(text.replace(/\bcount[\s+-]+down(s?)\b/g, "countdown$1"));
     const found = obscene(text);
     if (w.some(t => PORN.has(t)) || found.some(f => OB_PORN.has(f.word))) return "porn";
@@ -110,7 +140,9 @@ globalThis.thureaAdult ||= (() => {
   // A word with numbers or * among its letters, as a regex for the search rules ("d1ck", "p0rn",
   // "f*ck"; also innocent ones like "w3schools", which search-check.html lets through).
   const disguised = "[a-z0-9*]*[a-z][0-9*]+[a-z][a-z0-9*]*";
-  return { porn, pair, hints, topic, services, words, classify, disguised };
+  return { porn, pair, hints, topic, services, safePorn: SAFE_PORN, safeWords: SAFE_WORDS, strongIn: STRONG_IN, strongStart: STRONG_START,
+    compound: ["porn", ...STRONG_IN, ...STRONG_START],
+    words, classify, disguised };
 })();
 
 // The same address with its search parameters made invisible to the search rules, which look
@@ -119,7 +151,8 @@ globalThis.thureaAdult ||= (() => {
 // ("moby+dick" → "moby+dic%6B", "w3schools" → "w%33schools"). The site reads the same search.
 // Used by search-check.js.
 globalThis.thureaAdultPass ||= address => {
-  const words = new RegExp(thureaAdult.pair.map(w => w.replace(/[a-z]/g, "$&+")).join("|"), "gi");
+  // Context words, and "porn" inside the SFW compounds ("unixporn") the compound rule would catch.
+  const words = new RegExp([...thureaAdult.pair, ...thureaAdult.compound].map(w => w.replace(/[a-z]/g, "$&+")).join("|"), "gi");
   const hex = c => "%" + c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0");
   const hide = w => w.slice(0, -1) + hex(w.slice(-1));
   return address.replace(/([?&](?:q|p|query|text|search_query)=)([^&#]*)/gi, (_, key, value) => key + value

@@ -123,26 +123,3 @@ async function syncAllowNav() {
 syncAllowNav().catch(e => thureaError("allow nav", e));
 chrome.storage.onChanged.addListener((c, area) => { if (area === "local" && c.allowNav) syncAllowNav().catch(e => thureaError("allow nav", e)); });
 
-// ── Adult searches go to DuckDuckGo, not Google ──
-// A Google search containing adult words is redirected (before Google sees it)
-// to the same search on DuckDuckGo with safe search off, so it never lands in
-// your Google account's history. Other searches are untouched.
-const SEARCH_WORDS = (VPN_HOST_WORDS + "|porno?|xxx|sex|sexy|nude|nudes|naked|onlyfans|fansly|milf|nsfw|hentai|boobs|tits|"
-  + "pussy|fuck|fucking|cock|dick|blowjob|anal|cumshot|creampie|camgirl|nsfw|bdsm|femdom|fetish|escort").split("|");
-async function syncSearchRedirect() {
-  const existing = (await chrome.declarativeNetRequest.getDynamicRules()).filter(r => r.id >= 9600 && r.id < 9650).map(r => r.id);
-  // Adult words only at the start of a word ("sussex" stays on Google).
-  const build = words => `^https://(?:www\\.)?google\\.[a-z.]+/search\\?(?:[^#]*&)?q=([^&#]*\\b(?:${words.join("|")})[^&#]*)`;
-  // Small fixed chunks: Chromium's 2 KB compiled-regex limit isn't checked by isRegexSupported.
-  const words = [...new Set(SEARCH_WORDS)], chunks = [];
-  for (let i = 0; i < words.length; i += 5) chunks.push(build(words.slice(i, i + 5)));
-  await chrome.declarativeNetRequest.updateDynamicRules({
-    removeRuleIds: existing,
-    addRules: chunks.map((regexFilter, i) => ({
-      id: 9600 + i, priority: 4,
-      action: { type: "redirect", redirect: { regexSubstitution: "https://duckduckgo.com/?q=\\1&kp=-2" } },
-      condition: { regexFilter, isUrlFilterCaseSensitive: false, resourceTypes: ["main_frame"] }
-    }))
-  });
-}
-// Replaced by the porn blocker (pornblock-bg.js blocks porn searches instead).

@@ -18,7 +18,7 @@ test("same list as policy/adult-services.txt", () => {
 
 test("sites are matched by name, subdomains included", () => {
   for (const h of ["vivastreet.co.uk", "www.vivastreet.co.uk", "WWW.VIVASTREET.CO.UK", "london.vivastreet.co.uk",
-    "adultwork.com", "www.massagerepublic.com", "tryst.link"])
+    "www.massagerepublic.com", "tryst.link"])
     assert.ok(isService(h), h);
   for (const h of ["notvivastreet.co.uk", "vivastreet.co.uk.evil.com", "pornhub.com", "eros.com.example", "google.com", ""])
     assert.ok(!isService(h), h);
@@ -26,7 +26,7 @@ test("sites are matched by name, subdomains included", () => {
 
 test("an adult's service searches search normally", () => {
   for (const q of ["escorts in Leeds", "escort girls Manchester", "vivastreet escorts", "massage near me",
-    "hookup tonight", "hot massage", "adultwork escorts", "independent escort", "hookers london"])
+    "hookup tonight", "hot massage", "independent escort", "hookers london"])
     assert.strictEqual(classify(q, { services: true }), "", q);
 });
 
@@ -40,4 +40,10 @@ test("a child's account (or no answer) still counts service searches", () => {
     assert.strictEqual(classify(q), "porn", q);
     assert.strictEqual(classify(q, { services: false }), "porn", q);
   }
+});
+
+test("AdultWork is not let through: it sells porn clips and webcam shows as well as adverts", () => {
+  assert.ok(!isService("adultwork.com") && !isService("www.adultwork.com"));
+  const core = fs.readFileSync(path.join(__dirname, "../../policy/blocklist.txt"), "utf8").split("\n");
+  assert.ok(core.includes("adultwork.com"), "adultwork.com is on the core blocklist (every account)");
 });

@@ -3,7 +3,9 @@
 //  1. porn-rules.json: ~64k known porn domains → block page (static ruleset).
 //  2. Sites Thurea detects itself (address, adult rating label, 18+ gate, your private
 //     links, sites you marked adult) → added to a learned block rule.
-//  3. Porn searches on search engines, Reddit and X → block page.
+//  3. Porn searches on search engines, Reddit, X, Grok and the other social and AI sites → block
+//     page, also "porn" inside a longer word ("pornstar"; SFW ones like "foodporn" pass), and
+//     porn typed into any page's own search or prompt box (search-guard.js).
 //  4. SafeSearch forced on DuckDuckGo, Bing, Yahoo, Brave Search and Google.
 // On an adult's account, escort, massage and hook-up advert sites are let through and their
 // searches don't count (adult-services.js, "Adult services" below). Children's accounts: as above.
@@ -120,7 +122,12 @@ const PB_ENGINE_DOMAINS = ["google.com", "google.co.uk", "google.ch", "google.de
   "google.com.au", "google.es", "google.it", "google.at", "google.be", "google.se", "google.no", "google.dk", "google.pl", "google.pt",
   "bing.com", "duckduckgo.com", "search.yahoo.com", "search.brave.com", "startpage.com", "ecosia.org", "yandex.com", "yandex.ru", "qwant.com"];
 // Social and video sites: a porn search gets the block page.
-const PB_SOCIAL_DOMAINS = ["reddit.com", "x.com", "twitter.com", "youtube.com", "tiktok.com"];
+// Grok and the other AI chats, and the big social apps' websites, count as social sites: a porn
+// search or prompt there gets the block page, made from the address or inside the page.
+const PB_SOCIAL_DOMAINS = ["reddit.com", "x.com", "twitter.com", "youtube.com", "tiktok.com", "grok.com", "x.ai",
+  "instagram.com", "facebook.com", "threads.net", "threads.com", "tumblr.com", "pinterest.com", "pinterest.co.uk",
+  "bsky.app", "twitch.tv", "kick.com", "discord.com", "telegram.org", "snapchat.com", "chatgpt.com",
+  "gemini.google.com", "perplexity.ai", "character.ai", "poe.com", "meta.ai", "copilot.microsoft.com"];
 const PB_AI_ALLOW = 9658;                                  // the AI Mode page itself is left alone (no loop)
 const PB_SOCIAL_FIRST = 9700, PB_SOCIAL_LAST = 9759;
 const PB_PAIR_FIRST = 9760, PB_PAIR_LAST = 9799;           // context and disguised words → search-check.html
@@ -128,10 +135,13 @@ const PB_PAIR_FIRST = 9760, PB_PAIR_LAST = 9799;           // context and disgui
 const pbStretch = list => list.map(w => w.replace(/[a-z]/g, "$&+"));
 const PB_QUERY_KEYS = ["q", "p", "query", "text", "search_query"];
 const PB_ENGINE_FIRST = 9860, PB_ENGINE_LAST = 9959;
+const PB_ANY_FIRST = 9600, PB_ANY_LAST = 9649;            // porn inside a longer word → search-check.html
 // A word counts only as a whole word in the query (q=, p=, query=, text=, search_query=).
 const pbRegex = words => `[?&](?:q|p|query|text|search_query)=(?:[^&#]*(?:\\+|%20|%22|%2b|-))?(?:${words.join("|")})(?:[+&#-]|%20|%22|%2b|%3f|%21|$)`;
 // Same, matching the whole address so it can be handed to search-check.html.
 const pbWhole = words => `^https?://[^?#]*\\?(?:[^#]*&)?(?:q|p|query|text|search_query)=(?:[^&#]*(?:\\+|%20|%22|%2b|-))?(?:${words.join("|")})(?:[+&#-]|%20|%22|%2b|%3f|%21|$).*$`;
+// A word anywhere in the query, also inside a longer word, matching the whole address.
+const pbInside = words => `^https?://[^?#]*\\?(?:[^#]*&)?(?:q|p|query|text|search_query)=[^&#]*(?:${words.join("|")}).*$`;
 // Same, capturing the whole query so it can be handed to AI Mode.
 // (Matches the whole address: Chromium replaces only the matched part.)
 const pbCapture = words => `^https?://[^?#]*\\?(?:[^#]*&)?(?:q|p|query|text)=((?:[^&#]*(?:\\+|%20|%22|%2b|-))?(?:${words.join("|")})(?:(?:[+-]|%20|%22|%2b|%3f|%21)[^&#]*)?)(?:[&#].*)?$`;
@@ -146,7 +156,11 @@ async function syncPornSearch() {
     condition: { regexFilter: pbCapture(words), isUrlFilterCaseSensitive: false, requestDomains: PB_ENGINE_DOMAINS, resourceTypes: ["main_frame"] } });
   const socialRule = (words, id) => ({ id, priority: 21,
     action: { type: "redirect", redirect: { extensionPath: "/porn-block.html" } },
-    condition: { regexFilter: pbRegex(words), isUrlFilterCaseSensitive: false, requestDomains: PB_SOCIAL_DOMAINS, resourceTypes: ["main_frame", "sub_frame", "xmlhttprequest"] } });
+    condition: { regexFilter: pbRegex(words), isUrlFilterCaseSensitive: false, requestDomains: [...PB_ENGINE_DOMAINS, ...PB_SOCIAL_DOMAINS], resourceTypes: ["main_frame", "sub_frame", "xmlhttprequest"] } });
+  const anyRule = (words, id) => ({ id, priority: 21,
+    action: { type: "redirect", redirect: { regexSubstitution: chrome.runtime.getURL("search-check.html") + "#\\0" } },
+    condition: { regexFilter: pbInside(words), isUrlFilterCaseSensitive: false,
+      requestDomains: [...PB_ENGINE_DOMAINS, ...PB_SOCIAL_DOMAINS], resourceTypes: ["main_frame"] } });
   // A search with a context word is checked as a whole first (search-check.js decides).
   const pairRule = (words, id) => ({ id, priority: 21,
     action: { type: "redirect", redirect: { regexSubstitution: chrome.runtime.getURL("search-check.html") + "#\\0" } },
@@ -164,8 +178,13 @@ async function syncPornSearch() {
       }
     }
   };
-  await install(chunk(pbStretch([...PB_WORDS, ...PB_TOPIC_WORDS]), 2), engineRule, PB_ENGINE_FIRST, PB_ENGINE_LAST);
+  // Porn words: the block page everywhere, search engines included. Adult-health and other topic
+  // words: Google AI Mode on the search engines.
+  await install(chunk(pbStretch(PB_TOPIC_WORDS), 2), engineRule, PB_ENGINE_FIRST, PB_ENGINE_LAST);
   await install(chunk(pbStretch(PB_WORDS), 2), socialRule, PB_SOCIAL_FIRST, PB_SOCIAL_LAST);
+  // "porn" (and porn sites' names) inside a longer word: "pornstar", "hotporn", "hentaihaven".
+  // search-check.html lets the SFW ones ("foodporn", "unixporn") through.
+  await install(chunk(pbStretch(thureaAdult.compound), 4), anyRule, PB_ANY_FIRST, PB_ANY_LAST);
   // Context words, and any word with numbers or * among its letters ("d1ck", "p0rn", "f*ck"):
   // search-check.html reads those with obscenity, which knows the disguised spellings.
   await install([[thureaAdult.disguised], ...chunk(pbStretch(PB_PAIR_WORDS), 2)], pairRule, PB_PAIR_FIRST, PB_PAIR_LAST);
@@ -197,9 +216,17 @@ syncPornSearch().catch(e => thureaError("porn search", e));
 // any rule above redirects it): a porn search starts the lockout (lockout-bg.js). Searches made
 // inside Reddit, X and YouTube pages (no page load, so search-check.html never sees them) also
 // send the tab to the block page. Typing suggestions on the search engines are not counted.
+// Also X's in-app search (GraphQL SearchTimeline: variables={"rawQuery": ...}) and other apps'
+// JSON parameters with a query in them.
+const PB_JSON_KEYS = ["rawQuery", "query", "q", "searchQuery", "search_query", "text", "keyword", "term"];
 const pbQueryOf = url => {
-  try { const p = new URL(url).searchParams; return PB_QUERY_KEYS.map(k => p.get(k)).filter(Boolean).join(" "); }
-  catch { return ""; }
+  try {
+    const p = new URL(url).searchParams;
+    const out = [...PB_QUERY_KEYS, "keyword", "term", "search", "searchQuery"].map(k => p.get(k)).filter(Boolean);
+    const vars = p.get("variables");
+    if (vars) { try { const v = JSON.parse(vars); for (const k of PB_JSON_KEYS) if (typeof v[k] === "string") out.push(v[k]); } catch {} }
+    return out.join(" ");
+  } catch { return ""; }
 };
 const pbHostIn = (host, list) => list.some(d => host === d || host.endsWith("." + d));
 chrome.webRequest.onBeforeRequest.addListener(d => {
@@ -212,6 +239,19 @@ chrome.webRequest.onBeforeRequest.addListener(d => {
   if (d.type !== "main_frame") chrome.tabs.update(d.tabId, { url: chrome.runtime.getURL("porn-block.html") }).catch(() => {});
 }, { urls: [...PB_SOCIAL_DOMAINS, ...PB_ENGINE_DOMAINS].flatMap(h => [`*://${h}/*`, `*://*.${h}/*`]),
      types: ["main_frame", "xmlhttprequest", "sub_frame"] });
+
+// search-guard.js: porn typed into a page (Grok's prompt, X's or Reddit's own search box, any
+// site's search or text box). The box is already emptied; this locks and shows the block page.
+chrome.runtime.onMessage.addListener((msg, sender) => {
+  if (msg.type !== "porn:typed" || !sender.tab) return;
+  lockStrike().catch(e => thureaError("lockout", e));
+  chrome.tabs.update(sender.tab.id, { url: chrome.runtime.getURL("porn-block.html") }).catch(() => {});
+});
+// search-guard.js asks whether escort and massage searches are let through (an adult's account).
+chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
+  if (msg.type !== "adult:services") return;
+  reply({ services: pbServices });
+});
 
 // blur.js asks whether a search is adult ("porn", "topic" or "").
 chrome.runtime.onMessage.addListener((msg, _sender, reply) => {

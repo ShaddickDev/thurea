@@ -4,7 +4,7 @@
 // reads these sites.
 globalThis.thureaServices ||= (() => {
   const domains = ["vivastreet.co.uk", "vivastreet.com", "vivastreet.ie", "vivastreet.it", "vivastreet.be",
-    "adultwork.com", "massagerepublic.com", "tryst.link", "slixa.com", "eros.com"];
+    "massagerepublic.com", "tryst.link", "slixa.com", "eros.com"];
   const isService = host => {
     const h = String(host || "").toLowerCase().replace(/^www\./, "").replace(/\.$/, "");
     return domains.some(d => h === d || h.endsWith("." + d));
