@@ -32,6 +32,13 @@ if [ -n "$LAST" ] && git -C "$R" diff --quiet "$LAST" "$SHA" -- . ':(exclude)*.m
 fi
 
 python3 "$R/release/check-public.py" --commits "$SHA"
+# Nothing may loosen the filtering since the last release (AGENTS.md), checked with that
+# release's own copy of the guard.
+if [ -n "$LAST" ]; then
+  G=$(mktemp); git -C "$R" show "$LAST:release/filter-guard.py" > "$G" 2>/dev/null || git -C "$R" show "$SHA:release/filter-guard.py" > "$G"
+  (cd "$R" && python3 -I "$G" "$LAST" "$SHA") || { rm -f "$G"; notify "Release stopped: filtering loosened since $LAST"; exit 1; }
+  rm -f "$G"
+fi
 
 # Version: the commit's release/VERSION if it's newer than every release so far, else the newest
 # release + 0.0.1 (carrying at ten). "Released so far" = git tags, GitHub's latest release, and local dist-X.Y.Z builds.

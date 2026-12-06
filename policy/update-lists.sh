@@ -36,7 +36,9 @@ sb = clean(l.split()[1] for l in open(f"{t}/sb") if l.startswith("0.0.0.0 ") and
 bp = clean(l.split()[-1] for l in open(f"{t}/bp") if l.strip() and not l.startswith("#"))
 cur_path = f"{r}/extension/filters/porn-domains.txt"
 cur = clean(open(cur_path)) if __import__("os").path.exists(cur_path) else set()
-final = sorted(sb | (cur & bp))
+# A site already on the list stays on it, even if a source drops it: Thurea's filters only get
+# stricter (AGENTS.md; release/filter-guard.py fails a build that loses one).
+final = sorted(sb | cur)
 assert len(final) > 50000, f"only {len(final)} domains: a source probably failed"
 open(cur_path, "w").write("\n".join(final) + "\n")
 sub = ["sub_frame", "media", "image", "xmlhttprequest", "script", "stylesheet", "font", "object", "ping", "websocket", "other"]

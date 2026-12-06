@@ -25,6 +25,15 @@ Each release's section below is used as its GitHub release notes (`release/publi
 - **AdultWork is blocked again on every account**: besides adverts it sells porn clips and webcam
   shows. Vivastreet, Massage Republic, Tryst, Slixa and Eros stay open for adults.
 
+### Filtering can only get stricter
+- **A loosening change can't be built or released**: a new check fails any pull request, push or
+  release that takes a site, word or rule off a block list, or adds to anything that lets content
+  through (adult-services sites and words, identity-verification sites, safe words and phrases,
+  allow rules), on any account. New SFW compounds like foodporn are the only exception.
+- **Nobody else's pull request can change Thurea** without the owner's review, and AI coding
+  agents working on Thurea are told to refuse any change that loosens filtering.
+- The porn-site list update never drops a site that is already blocked.
+
 ## 1.1.8
 
 ### Maintenance

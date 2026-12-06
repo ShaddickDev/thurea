@@ -1,0 +1,41 @@
+# Fails any pull request or push to master that loosens Thurea's filtering on any account:
+# an entry taken off a block list, or added to an allowance (see AGENTS.md and
+# release/filter-guard.py). It runs the guard script from the base commit, never the copy in
+# the pull request, so a change can't loosen the lists and the check together.
+#
+# No third-party actions, as in release.yml.
+name: Filter guard
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    name: Filters only get stricter
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out base and head
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+        run: |
+          git init -q . && git remote add origin "https://github.com/$GITHUB_REPOSITORY"
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          git -c http.extraheader="$auth" fetch -q --depth=1 origin "$HEAD"
+          if [[ "$BASE" =~ ^0+$ ]]; then echo "No base commit (new branch): nothing to compare."; exit 0; fi
+          git -c http.extraheader="$auth" fetch -q --depth=1 origin "$BASE"
+          echo "BASE=$BASE" >> "$GITHUB_ENV"
+          echo "HEAD=$HEAD" >> "$GITHUB_ENV"
+      - name: Nothing loosened
+        if: env.BASE != ''
+        run: |
+          git show "$BASE:release/filter-guard.py" > "$RUNNER_TEMP/filter-guard.py" 2>/dev/null \
+            || git show "$HEAD:release/filter-guard.py" > "$RUNNER_TEMP/filter-guard.py"
+          python3 -I "$RUNNER_TEMP/filter-guard.py" "$BASE" "$HEAD"
