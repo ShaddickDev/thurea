@@ -1,7 +1,7 @@
 // node --test extension/tests/*.test.js
 // Porn searches are blocked everywhere and on every account (an adult's included): "porn" inside
 // a longer word, spaced out or disguised, on search engines, social sites, Grok and other AI chats,
-// and typed into a page's own search or prompt box. SFW compounds like foodporn and unixporn pass.
+// and typed into a page's own search or prompt box. SFW compounds like foodporn and unixporn are let through.
 const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("node:fs");

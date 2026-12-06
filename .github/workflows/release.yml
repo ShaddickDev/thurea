@@ -2,7 +2,8 @@
 #
 #   Release:  Actions → Release → Run workflow (on master), or push a tag vX.Y.Z that matches
 #             release/VERSION. The run then waits for ShaddickDev to approve the "release"
-#             environment before it can read the signing keys.
+#             environment before it can read the signing keys. A release that loosens the
+#             filtering since the last release fails before anything is built (filter-guard.py).
 #   Pull requests that touch the release scripts, android/, crates/ or windows/ run "Test build": the same build with
 #             throwaway keys and no secrets, and nothing is published.
 #
@@ -89,6 +90,20 @@ jobs:
           git checkout -q --detach FETCH_HEAD
       - name: Set up the build tools
         run: release/ci/setup-arch.sh
+      # Before anything is built or signed: nothing may loosen the filtering since the last
+      # release (AGENTS.md). Uses the guard script from that release, not from this commit.
+      - name: Filters only got stricter since the last release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          version=$(cat release/VERSION)
+          last=$(git -c http.extraheader="$auth" ls-remote --tags --refs origin 'refs/tags/v*' \
+            | sed 's#.*refs/tags/##' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | grep -vx "v$version" | sort -V | tail -1)
+          git -c http.extraheader="$auth" fetch -q --depth=1 origin "refs/tags/$last:refs/tags/$last"
+          git show "$last:release/filter-guard.py" > /tmp/filter-guard.py 2>/dev/null \
+            || git show HEAD:release/filter-guard.py > /tmp/filter-guard.py
+          python3 -I /tmp/filter-guard.py "$last" HEAD
       - name: Build, sign and publish
         env:
           GH_TOKEN: ${{ github.token }}

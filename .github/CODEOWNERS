@@ -1,3 +1,27 @@
-# Changes to the release workflow and scripts need the owner's review.
-/.github/ @ShaddickDev
-/release/ @ShaddickDev
+# Every file needs the owner's review: the master ruleset requires a code owner's approval, so
+# nobody else's pull request can change Thurea without ShaddickDev's sign-off. Filtering only
+# ever gets stricter (AGENTS.md); release/filter-guard.py checks it on every pull request.
+*                                     @ShaddickDev
+
+# Named for clarity: the filter lists, the code that applies them, the guard and the rules.
+/policy/                              @ShaddickDev
+/extension/filters/                   @ShaddickDev
+/extension/*rules*.json               @ShaddickDev
+/extension/adult-*.js                 @ShaddickDev
+/extension/identity-verification.js   @ShaddickDev
+/extension/porn*                      @ShaddickDev
+/extension/search-*                   @ShaddickDev
+/extension/family*                    @ShaddickDev
+/extension/lockout-bg.js              @ShaddickDev
+/extension/vpnguard.js                @ShaddickDev
+/extension/manifest.json              @ShaddickDev
+/extension/managed_schema.json        @ShaddickDev
+/crates/                              @ShaddickDev
+/android/                             @ShaddickDev
+/windows/                             @ShaddickDev
+/linux/                               @ShaddickDev
+/AGENTS.md                            @ShaddickDev
+/CLAUDE.md                            @ShaddickDev
+/GEMINI.md                            @ShaddickDev
+/.github/                             @ShaddickDev
+/release/                             @ShaddickDev
