@@ -55,14 +55,18 @@ final class Morphe {
 
     static boolean running(Context c) { return System.currentTimeMillis() - prefs(c).getLong("running", 0) < 3600_000L; }
 
-    static String status(Context c) { return prefs(c).getString("status", ""); }
+    /** The last status line for `app` ("youtube" or "music"), for its card on the Pinned apps screen. */
+    static String status(Context c, String app) { return prefs(c).getString("status." + app, ""); }
 
-    private static void status(Context c, String s) { prefs(c).edit().putString("status", s).putLong("at", System.currentTimeMillis()).apply(); }
+    /** Each app keeps its own line, so YouTube's card never shows YouTube Music's error (or the reverse). */
+    private static void status(Context c, String app, String s) {
+        prefs(c).edit().putString("status." + app, s).putLong("at", System.currentTimeMillis()).remove("status").apply();
+    }
 
     /** Patches `app` and pins it, in the background. `apk`: a YouTube APK to use, or null to fetch it. */
     static void patch(Context c, String app, File apk) {
         Context a = c.getApplicationContext();
-        if (running(a) || Patcher.running(a)) { status(a, "Already patching…"); return; }
+        if (running(a) || Patcher.running(a)) { status(a, app, "Already patching…"); return; }
         prefs(a).edit().putBoolean("auto." + app, true).apply();
         PatchService.startMorphe(a, new String[]{ app }, apk);
     }
@@ -94,15 +98,23 @@ final class Morphe {
         if (apps.isEmpty()) return;
         SharedPreferences p = prefs(c);
         long now = System.currentTimeMillis();
-        if (now - p.getLong("tried", 0) < 20 * 3600_000L) return;
+        // A new Thurea may fix what failed (a changed patcher API, say): try at once, not tomorrow.
+        String build = build(c);
+        if (now - p.getLong("tried", 0) < 20 * 3600_000L && build.equals(p.getString("tried.build", ""))) return;
         String tag;
         try { tag = new JSONObject(Native.morpheRelease("patches", Patcher.text(API + "patches", MB), "")).optString("tag"); }
         catch (Exception e) { return; }      // offline (or the job ran without network): try again in 15 minutes, not tomorrow
         if (tag.isEmpty()) return;
-        p.edit().putLong("tried", now).apply();
+        p.edit().putLong("tried", now).putString("tried.build", build).apply();
         List<String> due = new ArrayList<>();
         for (String a : apps) if (!ours(c, a) || !tag.equals(p.getString(a + ".patches", ""))) due.add(a);
         if (!due.isEmpty()) PatchService.startMorphe(c, due.toArray(new String[0]), null);
+    }
+
+    /** This Thurea's version, so an update retries patching straight away. */
+    private static String build(Context c) {
+        try { return String.valueOf(c.getPackageManager().getPackageInfo(c.getPackageName(), 0).getLongVersionCode()); }
+        catch (Exception e) { return ""; }
     }
 
     /** Runs the job on this thread (PatchService): each app in turn. */
@@ -114,7 +126,7 @@ final class Morphe {
                 try { run(c, app, apk); }
                 catch (Throwable t) {
                     String why = t.getMessage() == null ? t.toString() : t.getMessage();
-                    status(c, "! Couldn't patch " + Pins.label(app) + ": " + why);
+                    status(c, app, "! Couldn't patch " + Pins.label(app) + ": " + why);
                     Pins.notify(c, 5, "Couldn't patch " + Pins.label(app), why + "\n\nYour current " + Pins.label(app) + " is untouched. Thurea tries again tomorrow.");
                 }
             }
@@ -129,7 +141,7 @@ final class Morphe {
         String label = Pins.label(app);
         File w = work(c); w.mkdirs();
 
-        status(c, "Checking Morphe's patches…");
+        status(c, app, "Checking Morphe's patches…");
         JSONObject rel = new JSONObject(Native.morpheRelease("patches", Patcher.text(API + "patches", MB), ""));
         if (!rel.has("tag")) throw new Exception("Morphe's patches release couldn't be read");
         String tag = rel.getString("tag");
@@ -140,7 +152,7 @@ final class Morphe {
             if (!why.isEmpty()) { mpp.delete(); throw new Exception(mpp.getName() + ": " + why); }
         }
 
-        status(c, "Checking Morphe's patcher…");
+        status(c, app, "Checking Morphe's patcher…");
         JSONObject mgr = new JSONObject(Native.morpheRelease("manager", Patcher.text(API + "manager", MB), ""));
         if (!mgr.has("tag")) throw new Exception("Morphe Manager's release couldn't be read");
         File mApk = new File(w, "manager-" + mgr.getString("tag") + ".apk");
@@ -152,7 +164,7 @@ final class Morphe {
         prune(w, mpp, mApk);
         Mo mo = new Mo(c, mApk);
 
-        status(c, "Loading Morphe's patches " + tag + "…");
+        status(c, app, "Loading Morphe's patches " + tag + "…");
         Set<Object> chosen = mo.patchesFor(mpp, official(app));
         JSONArray targets = mo.targets(chosen, official(app));
         String version = null;
@@ -161,19 +173,19 @@ final class Morphe {
             if (ours(c, app)) have.put("patches", prefs(c).getString(app + ".patches", "")).put("version", Pins.installedVersion(c, patched(app)));
             JSONObject plan = new JSONObject(Native.morphePlan(app, have.toString(), tag, targets.toString()));
             if ("error".equals(plan.optString("action"))) throw new Exception(plan.optString("note"));
-            if (given == null && "current".equals(plan.optString("action"))) { status(c, "✓ " + plan.optString("note")); return; }
+            if (given == null && "current".equals(plan.optString("action"))) { status(c, app, "✓ " + plan.optString("note")); return; }
             version = plan.optString("version");
         }
 
         File apk = given;
         if (apk == null) {
             if (version == null) throw new Exception("Morphe's patches don't name a " + label + " version to download");
-            status(c, "Downloading " + label + " " + version + " from APKMirror…");
+            status(c, app, "Downloading " + label + " " + version + " from APKMirror…");
             apk = new File(w, app + "-" + version + ".apk");
             apkmirror(app, version, apk);
         }
 
-        status(c, "Checking the " + label + " download…");
+        status(c, app, "Checking the " + label + " download…");
         PackageInfo pi = c.getPackageManager().getPackageArchiveInfo(apk.getPath(), 0);
         if (pi == null || !official(app).equals(pi.packageName)) { if (given == null) apk.delete(); throw new Exception("the download isn't " + label); }
         if (!Native.morpheGenuine(app, mo.rv.verifiedCerts(c, apk))) { if (given == null) apk.delete(); throw new Exception(label + " isn't signed by Google — not used"); }
@@ -184,13 +196,13 @@ final class Morphe {
             if (!supported) throw new Exception("Morphe's patches " + tag + " don't support " + label + " " + got);
         }
 
-        status(c, "Patching " + label + " " + got + " (this takes a few minutes)…");
+        status(c, app, "Patching " + label + " " + got + " (this takes a few minutes)…");
         File unsigned = new File(w, app + "-patched-unsigned.apk");
         List<String> failed = mo.patch(c, apk, chosen, unsigned);
         if (given == null) apk.delete();
         if (!failed.isEmpty()) { unsigned.delete(); throw new Exception("patches failed: " + String.join("; ", failed)); }
 
-        status(c, "Signing " + label + "…");
+        status(c, app, "Signing " + label + "…");
         Pins.dir(c).mkdirs();
         File signed = new File(Pins.dir(c), app + "-patched.apk");
         mo.sign(c, unsigned, signed);
@@ -198,11 +210,11 @@ final class Morphe {
 
         File microg = null;
         if (!Pins.installed(c, Pins.MICROG)) {
-            status(c, "Downloading MicroG-RE (Google sign-in)…");
+            status(c, app, "Downloading MicroG-RE (Google sign-in)…");
             microg = microg(c);
         }
 
-        status(c, "Installing patched " + label + " " + got + "…");
+        status(c, app, "Installing patched " + label + " " + got + "…");
         install(c, app, signed, got, tag, microg);
     }
 
@@ -273,7 +285,7 @@ final class Morphe {
         e.putString("queue", "microg," + app).putString("log", "").commit();
         prefs(c).edit().putString(app + ".patches", tag).putString(app + ".version", version).apply();
         Pins.next(c);
-        status(c, "✓ Patched " + Pins.label(app) + " " + version + " with Morphe's patches " + tag
+        status(c, app, "✓ Patched " + Pins.label(app) + " " + version + " with Morphe's patches " + tag
             + (fresh ? " (the old copy was replaced, so open it and sign in once)" : ""));
     }
 
@@ -292,8 +304,8 @@ final class Morphe {
 
     /**
      * The patcher (app.morphe.patcher), its Kotlin runtime, coroutines and apksig, from Manager's
-     * APK in a class loader of their own, driven by reflection. Written against Morphe Patcher 2.6
-     * (Manager 2.8.0); if a later Manager changes this API, patching stops with an error and the
+     * APK in a class loader of their own, driven by reflection. Written against Morphe Patcher 2.8.2
+     * (Manager 2.10.2); if a later Manager changes this API, patching stops with an error and the
      * pinned app stays as it is.
      */
     static final class Mo {
@@ -366,12 +378,7 @@ final class Morphe {
             for (String abi : Build.SUPPORTED_ABIS)
                 for (Object a : archK.getEnumConstants()) if (abi.equals(rv.call(a, "getArch"))) keep.add(a);
             Class<?> cfgK = cl.loadClass("app.morphe.patcher.PatcherConfig");
-            Constructor<?> ctor = null;
-            for (Constructor<?> k : cfgK.getConstructors()) if (k.getParameterTypes().length == 12) ctor = k;
-            if (ctor == null) throw new Exception("Morphe's patcher has no PatcherConfig it knows — this Thurea needs an update");
-            // As Morphe Manager does: defaults (0x8|0x10|0x40|0x80|0x100|0x200) for the bytecode mode,
-            // dex verifier, patcher version, validation, progress and OBB files.
-            Object cfg = ctor.newInstance(apk, tmp, keep, null, null, ws, null, false, null, null, 0x3D8, null);
+            Object cfg = config(cfgK, apk, tmp, keep, ws);
             Object patcher = cl.loadClass("app.morphe.patcher.Patcher").getConstructor(cfgK).newInstance(cfg);
             List<String> failed = new ArrayList<>();
             try {
@@ -390,6 +397,62 @@ final class Morphe {
                 Patcher.wipe(tmp); Patcher.wipe(ws);
             }
             return failed;
+        }
+
+        /**
+         * A PatcherConfig as Morphe Manager makes one: the APK, temporary files, the ABIs to keep and
+         * the file workspace, with Kotlin's defaults for everything else (dex verifier, patcher
+         * version, validation, progress, OBB files, and whatever a later patcher adds).
+         *
+         * Uses Kotlin's default-arguments constructor (…, int mask, DefaultConstructorMarker) and
+         * fills it by type, not by position: Files in order (APK, temporary files, workspace) and the
+         * Set of ABIs; every other parameter is left to its default. Patcher 2.6 had 10 parameters,
+         * 2.8 has 9 (the bytecode mode went), so a fixed count breaks with each release.
+         */
+        Object config(Class<?> cfgK, File apk, File tmp, Set<Object> keep, File ws) throws Exception {
+            Class<?> marker = cl.loadClass("kotlin.jvm.internal.DefaultConstructorMarker");
+            Constructor<?> ctor = null;
+            for (Constructor<?> k : cfgK.getDeclaredConstructors()) {
+                Class<?>[] t = k.getParameterTypes();
+                if (t.length >= 3 && t[t.length - 1] == marker && t[t.length - 2] == int.class) ctor = k;
+            }
+            if (ctor == null) throw new Exception("Morphe's patcher has no PatcherConfig it knows — this Thurea needs an update");
+            Class<?>[] t = ctor.getParameterTypes();
+            int n = t.length - 2;
+            if (n > 31) throw new Exception("Morphe's patcher has a PatcherConfig it doesn't know — this Thurea needs an update");
+            File[] files = { apk, tmp, ws };
+            int f = 0, mask = 0;
+            boolean set = false;
+            Object[] args = new Object[t.length];
+            for (int i = 0; i < n; i++) {
+                if (t[i] == File.class && f < files.length) { args[i] = files[f++]; continue; }
+                if (t[i] == Set.class && !set) { args[i] = keep; set = true; continue; }
+                mask |= 1 << i;
+                args[i] = zero(t[i]);
+            }
+            if (f != files.length || !set) throw new Exception("Morphe's patcher has a PatcherConfig it doesn't know — this Thurea needs an update");
+            args[n] = mask;
+            args[n + 1] = null;
+            ctor.setAccessible(true);
+            try { return ctor.newInstance(args); }
+            catch (java.lang.reflect.InvocationTargetException e) {
+                Throwable c = e.getCause() == null ? e : e.getCause();
+                if (c instanceof Exception) throw (Exception) c;
+                throw new Exception(c);
+            }
+        }
+
+        /** A placeholder for a parameter Kotlin fills with its default (the mask bit tells it to). */
+        static Object zero(Class<?> t) {
+            if (!t.isPrimitive()) return null;
+            if (t == boolean.class) return false;
+            if (t == char.class) return (char) 0;
+            if (t == byte.class) return (byte) 0;
+            if (t == short.class) return (short) 0;
+            if (t == int.class) return 0;
+            if (t == long.class) return 0L;
+            if (t == float.class) return 0f;
+            return 0d;
         }
 
         Object utils() throws Exception { return cl.loadClass("app.morphe.patcher.apk.ApkUtils").getField("INSTANCE").get(null); }
