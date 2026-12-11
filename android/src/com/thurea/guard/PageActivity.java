@@ -878,7 +878,7 @@ public class PageActivity extends Activity {
                 .setNegativeButton("Keep", null).show()), gap);
             btns.setEnabled(!busy);
             c.addView(btns, Ui.gapTop(this, 14));
-            if ("twitch".equals(app)) twitchStatus(c); else if (Morphe.ours(this, app) || Morphe.running(this)) morpheStatus(c);
+            if ("twitch".equals(app)) twitchStatus(c); else morpheStatus(c, app);
             col.addView(c);
         }
         // Not pinned: one tap to pin from the phone's backup; otherwise patch it yourself (optional).
@@ -930,7 +930,7 @@ public class PageActivity extends Activity {
                     blp.width = Ui.WRAP;
                     c.addView(Ui.button(this, "Patch " + Pins.label(app), true, Ui.ACCENT, () -> { Morphe.patch(this, app, null); render(); }), blp);
                 }
-                morpheStatus(c);
+                morpheStatus(c, app);
             }
             col.addView(c);
         }
@@ -947,8 +947,9 @@ public class PageActivity extends Activity {
     }
 
     /** What the on-phone Morphe patcher is doing, or last did (shared by YouTube and YouTube Music). */
-    private void morpheStatus(LinearLayout c) {
-        String st = Morphe.status(this);
+    /** `app`'s own Morphe status line: each YouTube card shows only what happened to that app. */
+    private void morpheStatus(LinearLayout c, String app) {
+        String st = Morphe.status(this, app);
         if (st.isEmpty()) return;
         c.addView(Ui.text(this, st, 13, st.startsWith("!") ? Ui.WARN : Ui.MUTED), Ui.gapTop(this, 10));
         if (Morphe.running(this)) col.postDelayed(() -> { if (!isFinishing()) render(); }, 2000);
