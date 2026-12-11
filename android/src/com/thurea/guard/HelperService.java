@@ -476,8 +476,17 @@ public class HelperService extends AccessibilityService {
         return lp;
     }
 
+    /**
+     * The whole screen, in the coordinates the covers use. A service's display metrics leave out the
+     * system bars and, on foldables and tablets, can be another screen's size; the window
+     * manager knows the real one (Android 11+).
+     */
     private Rect screen() {
-        android.util.DisplayMetrics m = getResources().getDisplayMetrics();
+        if (android.os.Build.VERSION.SDK_INT >= 30 && wm != null) {
+            try { return new Rect(wm.getMaximumWindowMetrics().getBounds()); } catch (Exception ignored) {}
+        }
+        android.util.DisplayMetrics m = new android.util.DisplayMetrics();
+        try { getSystemService(WindowManager.class).getDefaultDisplay().getRealMetrics(m); } catch (Exception e) { m = getResources().getDisplayMetrics(); }
         return new Rect(0, 0, m.widthPixels, m.heightPixels);
     }
 

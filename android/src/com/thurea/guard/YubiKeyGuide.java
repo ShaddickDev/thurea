@@ -54,13 +54,19 @@ public class YubiKeyGuide extends Activity {
         if (signingIn(getIntent())) { finish(); return; }
         box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(48, 96, 48, 48);
+        box.setPadding(Ui.dp(this, 18), Ui.dp(this, 24), Ui.dp(this, 18), Ui.dp(this, 18));
         Ui.use(this);
         box.setBackgroundColor(Ui.BG);
         getWindow().setStatusBarColor(Ui.BG);
         getWindow().setNavigationBarColor(Ui.BG);
+        getWindow().getDecorView().setBackgroundColor(Ui.BG);
         Ui.lightBars(this);
         ScrollView sv = new ScrollView(this); sv.addView(box);
+        sv.setBackgroundColor(Ui.BG);
+        // Clear of the status bar and the camera cutout (Android 15 draws every app edge to edge),
+        // and centred on tablets and unfolded phones.
+        Ui.padForInsets(sv, 0, 0, 0, 0);
+        Ui.readableWidth(sv, box);
         setContentView(sv);
         seen(getIntent());
     }

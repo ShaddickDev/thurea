@@ -117,7 +117,7 @@ final class Native {
     /** who: "manager" | "youtube" | "music". */
     static native boolean morpheGenuine(String who, String certsJson);
     static native String morphePlan(String app, String haveJson, String patchesTag, String targetsJson);
-    /** step: "release" (a = version) | "variant" (a = page, b = version, c = ABIs JSON). */
+    /** step: "release" (a = version) | "variant" (a = page, b = version, c = Morphe.phone(): ABIs, Android API level, screen density). */
     static native String morpheApkmirror(String step, String app, String a, String b, String c);
     /** Is version a newer than b? Number by number ("1.0.10" is newer than "1.0.9"). */
     static native boolean newerVersion(String a, String b);

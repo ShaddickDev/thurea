@@ -231,18 +231,23 @@ pub fn apkmirror_release(name: &str, version: &str) -> String {
 }
 
 /// From the release page of `app` `version`: the plain APK (not a bundle) that fits this phone.
-/// `abis`: the phone's ABIs, a JSON array, best first. Among the variants for one of those ABIs
-/// (or "universal"/"noarch"), the first ABI wins, then "nodpi" (all screen sizes) over a range.
-/// Only the variants table is read. "" if there is none.
-pub fn apkmirror_variant(name: &str, html: &str, version: &str, abis: &str) -> String {
+/// `phone`: the phone's ABIs, best first, as a JSON array, or `{"abis", "sdk", "dpi"}` with its
+/// Android API level and screen density too. A variant that needs a newer Android than the phone
+/// has is never picked (it wouldn't install). Among the rest, for one of those ABIs (or
+/// "universal"/"noarch"), the first ABI wins, then "nodpi" (all screen sizes), then a density
+/// range that holds the phone's, then any other. Only the variants table is read. "" if there is none.
+pub fn apkmirror_variant(name: &str, html: &str, version: &str, phone: &str) -> String {
     let Some(app) = app(name) else { return String::new() };
     let Some(start) = html.find("variants-table") else { return String::new() };
     let table = &html[start..];
     let table = &table[..table.find("listWidget").unwrap_or(table.len())];
-    let abis: Vec<String> = serde_json::from_str(abis).unwrap_or_default();
+    let phone: Value = serde_json::from_str(phone).unwrap_or_default();
+    let list = if phone.is_array() { &phone } else { &phone["abis"] };
+    let abis: Vec<String> = list.as_array().into_iter().flatten().filter_map(|a| a.as_str().map(String::from)).collect();
+    let (sdk, dpi_now) = (phone["sdk"].as_u64().unwrap_or(0), phone["dpi"].as_u64().unwrap_or(0));
     let s = slug(app, version);
     let prefix = format!("{}{s}-release/{s}", app.pages);
-    let mut best: Option<((usize, bool), String)> = None;
+    let mut best: Option<((usize, u8), String)> = None;
     for row in table.split("class=\"table-row").skip(1) {
         if !row.contains("<span class=\"apkm-badge\">APK</span>") {
             continue;    // a bundle
@@ -256,12 +261,55 @@ pub fn apkmirror_variant(name: &str, html: &str, version: &str, abis: &str) -> S
             None if *arch == "universal" || *arch == "noarch" => abis.len(),
             None => continue,
         };
-        let key = (rank, *dpi != "nodpi");
+        if sdk > 0 && cells.get(1).and_then(|m| min_sdk(m)).is_some_and(|need| need > sdk) {
+            continue;    // needs a newer Android than this phone's
+        }
+        let fit = if *dpi == "nodpi" {
+            0
+        } else if dpi_now == 0 || dpi_range(dpi).is_some_and(|(lo, hi)| (lo..=hi).contains(&dpi_now)) {
+            1
+        } else {
+            2
+        };
+        let key = (rank, fit);
         if best.as_ref().is_none_or(|(k, _)| key < *k) {
             best = Some((key, format!("{APKMIRROR}{href}")));
         }
     }
     best.map(|(_, h)| h).unwrap_or_default()
+}
+
+/// APKMirror's "Android 8.0+", "Android 12L+": the API level it needs (None if it can't be read).
+fn min_sdk(cell: &str) -> Option<u64> {
+    let v = cell.strip_prefix("Android ")?.strip_suffix('+')?;
+    Some(match v {
+        "5.0" => 21,
+        "5.1" => 22,
+        "6.0" => 23,
+        "7.0" => 24,
+        "7.1" => 25,
+        "8.0" => 26,
+        "8.1" => 27,
+        "9.0" | "9" => 28,
+        "12L" => 32,
+        _ => {
+            let major: u64 = v.split('.').next()?.parse().ok()?;
+            match major {
+                10..=12 => major + 19,
+                13.. => major + 20,
+                _ => return None,
+            }
+        }
+    })
+}
+
+/// APKMirror's "120-480dpi" or "480dpi": the densities a variant is for.
+fn dpi_range(cell: &str) -> Option<(u64, u64)> {
+    let d = cell.strip_suffix("dpi")?;
+    match d.split_once('-') {
+        Some((lo, hi)) => Some((lo.parse().ok()?, hi.parse().ok()?)),
+        None => d.parse().ok().map(|n| (n, n)),
+    }
 }
 
 // ── Which version ──
@@ -456,6 +504,11 @@ mod tests {
         assert_eq!(apkmirror_variant("music", music, "9.30.53", arm64), format!("{m}-4-android-apk-download/"));
         assert_eq!(apkmirror_variant("music", music, "9.30.53", arm32), format!("{m}-5-android-apk-download/"));
         assert_eq!(apkmirror_variant("music", music, "9.30.53", r#"["x86_64"]"#), "");
+        // With the phone's Android and screen: YouTube's APK needs Android 10.
+        let phone = |sdk: u32, dpi: u32| format!(r#"{{"abis":["arm64-v8a","armeabi-v7a"],"sdk":{sdk},"dpi":{dpi}}}"#);
+        assert_eq!(apkmirror_variant("youtube", yt, "21.30.216", &phone(29, 420)), yt_apk);
+        assert_eq!(apkmirror_variant("youtube", yt, "21.30.216", &phone(28, 420)), "");
+        assert_eq!(apkmirror_variant("music", music, "9.30.53", &phone(35, 560)), format!("{m}-4-android-apk-download/"));
         // Then the download pages, as for Twitch (plain APKs add &forcebaseapk=true).
         let key = apkmirror_key_page(include_str!("../testdata/apkmirror-youtube-variant.html"), yt_apk);
         assert_eq!(key, format!("{yt_apk}download/?key=46f75f4441cd4bd5ce433d0ce8ba76065547b160&forcebaseapk=true"));
@@ -463,6 +516,40 @@ mod tests {
             apkmirror_file(include_str!("../testdata/apkmirror-youtube-key.html")),
             "https://www.apkmirror.com/wp-content/themes/APKMirror/download.php?id=15211465&key=4e7dfd4f398295d1b8ff33231c4c4372324bcc04&forcebaseapk=true"
         );
+    }
+
+    #[test]
+    fn apkmirror_fits_the_phone() {
+        let rel = "/apk/google-inc/youtube/youtube-21-30-216-release/youtube-21-30-216";
+        let row = |n: u32, arch: &str, min: &str, dpi: &str| {
+            format!(
+                "<div class=\"table-row\"><a href=\"{rel}-{n}-android-apk-download/\">x</a><span class=\"apkm-badge\">APK</span>\
+                 <div class=\"pad dowrap\">{arch}</div><div class=\"pad dowrap\">{min}</div><div class=\"pad dowrap\">{dpi}</div></div>"
+            )
+        };
+        let html = format!(
+            "<div class=\"variants-table\">{}{}{}{}</div><div class=\"listWidget\">",
+            row(1, "arm64-v8a", "Android 12L+", "nodpi"),
+            row(2, "arm64-v8a", "Android 10+", "480-640dpi"),
+            row(3, "arm64-v8a", "Android 10+", "120-480dpi"),
+            row(4, "universal", "Android 15+", "nodpi"),
+        );
+        let get = |sdk: u32, dpi: u32| {
+            let v = apkmirror_variant("youtube", &html, "21.30.216", &format!(r#"{{"abis":["arm64-v8a"],"sdk":{sdk},"dpi":{dpi}}}"#));
+            v.trim_end_matches("-android-apk-download/").rsplit('-').next().unwrap_or("").to_string()
+        };
+        assert_eq!(get(33, 420), "1");     // Android 13: the one for every screen
+        assert_eq!(get(29, 420), "3");     // Android 10: not the 12L one; the range with 420dpi
+        assert_eq!(get(29, 560), "2");
+        assert_eq!(get(29, 0), "2");       // density unknown: any range, first found
+        assert_eq!(get(26, 420), "");      // Android 8: nothing installs
+        assert_eq!(min_sdk("Android 8.0+"), Some(26));
+        assert_eq!(min_sdk("Android 12L+"), Some(32));
+        assert_eq!(min_sdk("Android 12+"), Some(31));
+        assert_eq!(min_sdk("Android 16+"), Some(36));
+        assert_eq!(dpi_range("120-480dpi"), Some((120, 480)));
+        assert_eq!(dpi_range("480dpi"), Some((480, 480)));
+        assert_eq!(dpi_range("nodpi"), None);
     }
 
     #[test]

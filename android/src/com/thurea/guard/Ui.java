@@ -153,10 +153,7 @@ final class Ui {
         LinearLayout root = new LinearLayout(a);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(BG);
-        root.setOnApplyWindowInsetsListener((v, in) -> {
-            v.setPadding(in.getSystemWindowInsetLeft(), in.getSystemWindowInsetTop(), in.getSystemWindowInsetRight(), in.getSystemWindowInsetBottom());
-            return in;
-        });
+        padForInsets(root, 0, 0, 0, 0);
         root.addView(topBar);
         ScrollView sv = new ScrollView(a);
         sv.setFillViewport(true);
@@ -164,8 +161,57 @@ final class Ui {
         col.setPadding(dp(a, 16), dp(a, 4), dp(a, 16), dp(a, 28));
         sv.addView(col);
         root.addView(sv, new LinearLayout.LayoutParams(MATCH, 0, 1));
+        readableWidth(sv, col, topBar);
         a.setContentView(root);
         return col;
+    }
+
+    /** The widest a column of cards gets: on tablets, foldables and phones turned sideways it sits in the middle. */
+    static final int MAX_WIDTH_DP = 640;
+
+    /**
+     * Keeps the views in `keep` (cards, and the top bar above them) at most MAX_WIDTH_DP wide and
+     * centred, as `frame` changes size (turning the phone, unfolding it, split screen, a resized window).
+     */
+    static void readableWidth(View frame, View... keep) {
+        int[][] base = new int[keep.length][];
+        for (int i = 0; i < keep.length; i++) base[i] = new int[]{ keep[i].getPaddingLeft(), keep[i].getPaddingRight() };
+        int[] last = { -1 };
+        frame.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            int extra = Math.max(0, (r - l - dp(v.getContext(), MAX_WIDTH_DP)) / 2);
+            if (extra == last[0]) return;
+            last[0] = extra;
+            // After this layout pass: changing padding during one is ignored on some versions.
+            v.post(() -> {
+                for (int i = 0; i < keep.length; i++)
+                    keep[i].setPadding(base[i][0] + extra, keep[i].getPaddingTop(), base[i][1] + extra, keep[i].getPaddingBottom());
+            });
+        });
+    }
+
+    /**
+     * Pads `v` by the system bars, the keyboard and the camera cutout (Android 15 draws every app
+     * edge to edge, and a phone on its side has the cutout at the left or right), plus `l t r b` px.
+     */
+    static void padForInsets(View v, int l, int t, int r, int b) {
+        v.setOnApplyWindowInsetsListener((x, in) -> {
+            int il, it, ir, ib;
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                android.graphics.Insets s = in.getInsets(android.view.WindowInsets.Type.systemBars()
+                    | android.view.WindowInsets.Type.displayCutout() | android.view.WindowInsets.Type.ime());
+                il = s.left; it = s.top; ir = s.right; ib = s.bottom;
+            } else {
+                il = in.getSystemWindowInsetLeft(); it = in.getSystemWindowInsetTop();
+                ir = in.getSystemWindowInsetRight(); ib = in.getSystemWindowInsetBottom();
+                android.view.DisplayCutout cut = in.getDisplayCutout();
+                if (cut != null) {
+                    il = Math.max(il, cut.getSafeInsetLeft()); it = Math.max(it, cut.getSafeInsetTop());
+                    ir = Math.max(ir, cut.getSafeInsetRight()); ib = Math.max(ib, cut.getSafeInsetBottom());
+                }
+            }
+            x.setPadding(l + il, t + it, r + ir, b + ib);
+            return in;
+        });
     }
 
     /** Title bar: optional back arrow, title, optional action icon on the right. */
