@@ -61,6 +61,20 @@ final class Patcher {
 
     static File work(Context c) { return new File(c.getFilesDir(), "patcher"); }
 
+    /** About what a patch run needs on disk at its peak: the download, the patched and the signed app, the patcher's own files. */
+    static final long ROOM = 600 * MB;
+
+    /**
+     * Stops before downloading anything when the phone hasn't the room to patch (phones with 16 or
+     * 32 GB fill up), with a message that says so, rather than failing halfway with a write error.
+     */
+    static void needRoom(File w, String what) throws Exception {
+        long free = w.getUsableSpace();
+        if (free > 0 && free < ROOM)
+            throw new Exception("this phone has " + free / MB + " MB of storage free, and patching " + what + " needs about "
+                + ROOM / MB + " MB. Free up some space (Settings → Storage)");
+    }
+
     /** Patching now? (A run killed halfway counts as over after an hour.) */
     static boolean running(Context c) {
         return System.currentTimeMillis() - prefs(c).getLong("running", 0) < 3600_000L;
@@ -136,6 +150,7 @@ final class Patcher {
         if (!Policy.isOwner(c)) throw new Exception("Thurea isn't the device owner");
         if (Pins.busy(c)) throw new Exception("pinned apps are being installed; try again in a minute");
         File w = work(c); w.mkdirs();
+        needRoom(w, "Twitch");
         String keys = "";
         try { keys = text(API + "patches/keys", MB); } catch (Exception ignored) {}   // the built-in key then
 
@@ -345,10 +360,14 @@ final class Patcher {
         for (String a : new String[]{ "arm64_v8a", "armeabi_v7a", "armeabi", "x86", "x86_64", "mips", "mips64" }) abis.add(a);
         Set<String> dpis = new HashSet<>();
         for (String d : new String[]{ "ldpi", "mdpi", "tvdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi", "nodpi" }) dpis.add(d);
+        // The best ABI the bundle has a split for: a 64-bit phone that also runs 32-bit code takes
+        // armeabi_v7a when there's no arm64_v8a split, rather than every ABI.
+        Set<String> names = new HashSet<>();
+        for (File f : apks) names.add(split(f));
         String abi = Build.SUPPORTED_ABIS[0].replace('-', '_');
+        for (String a : Build.SUPPORTED_ABIS) if (names.contains(a.replace('-', '_'))) { abi = a.replace('-', '_'); break; }
         String dpi = density(android.content.res.Resources.getSystem().getDisplayMetrics().densityDpi);
-        boolean haveAbi = false, haveDpi = false;
-        for (File f : apks) { String s = split(f); haveAbi |= s.equals(abi); haveDpi |= s.equals(dpi); }
+        boolean haveAbi = names.contains(abi), haveDpi = names.contains(dpi);
         List<File> out = new ArrayList<>();
         for (File f : apks) {
             String s = split(f);

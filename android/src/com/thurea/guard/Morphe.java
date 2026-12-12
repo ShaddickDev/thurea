@@ -140,6 +140,7 @@ final class Morphe {
         waitForPins(c);
         String label = Pins.label(app);
         File w = work(c); w.mkdirs();
+        Patcher.needRoom(w, label);
 
         status(c, app, "Checking Morphe's patches…");
         JSONObject rel = new JSONObject(Native.morpheRelease("patches", Patcher.text(API + "patches", MB), ""));
@@ -247,13 +248,24 @@ final class Morphe {
     }
 
     /**
+     * This phone for APKMirror's variants, as JSON: its ABIs (best first), Android API level and
+     * screen density, so the APK picked installs here and has the right-sized pictures.
+     */
+    static String phone() {
+        try {
+            return new JSONObject().put("abis", new JSONArray(abis())).put("sdk", Build.VERSION.SDK_INT)
+                .put("dpi", android.content.res.Resources.getSystem().getDisplayMetrics().densityDpi).toString();
+        } catch (Exception e) { return abis(); }
+    }
+
+    /**
      * Downloads `app` `version` from APKMirror: the plain APK (not a bundle) for this phone, following
      * its pages. What it gets isn't trusted: it must be signed by Google (run()).
      */
     static void apkmirror(String app, String version, File into) throws Exception {
         String label = Pins.label(app);
         String rel = Native.morpheApkmirror("release", app, version, "", "");
-        String variant = Native.morpheApkmirror("variant", app, Patcher.text(rel, 4 * MB), version, abis());
+        String variant = Native.morpheApkmirror("variant", app, Patcher.text(rel, 4 * MB), version, phone());
         if (variant.isEmpty()) throw new Exception("APKMirror has no APK of " + label + " " + version + " for this phone");
         String key = Native.apkmirror("key", Patcher.text(variant, 4 * MB), variant);
         if (key.isEmpty()) throw new Exception("APKMirror's page for " + label + " " + version + " has changed — this Thurea needs an update");

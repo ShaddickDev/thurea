@@ -1194,7 +1194,7 @@ pub extern "system" fn Java_com_thurea_guard_Native_morphePlan<'l>(mut env: JNIE
 }
 
 /// APKMirror steps for `app`: "release" (a = version) or "variant" (a = page, b = version,
-/// c = the phone's ABIs as JSON). The download pages after that are as for Twitch (`apkmirror`).
+/// c = the phone as JSON: `{"abis", "sdk", "dpi"}`, or just its ABIs). The download pages after that are as for Twitch (`apkmirror`).
 #[no_mangle]
 pub extern "system" fn Java_com_thurea_guard_Native_morpheApkmirror<'l>(mut env: JNIEnv<'l>, _: JClass<'l>, step: JString<'l>, app: JString<'l>, a: JString<'l>, b: JString<'l>, c: JString<'l>) -> jstring {
     let (s, p, x, y, z) = (jstr(&mut env, &step), jstr(&mut env, &app), jstr(&mut env, &a), jstr(&mut env, &b), jstr(&mut env, &c));
