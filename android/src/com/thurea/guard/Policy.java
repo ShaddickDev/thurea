@@ -152,6 +152,7 @@ final class Policy {
                 usb ? PackageManager.COMPONENT_ENABLED_STATE_DEFAULT : PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP);
         } catch (Exception ignored) {}
         r.append(helperService(c)).append('\n');
+        r.append(Pins.unstick(c));
         r.append(Pins.adopt(c));
         r.append(Pins.takeOver(c));
         r.append(Pins.enforce(c));

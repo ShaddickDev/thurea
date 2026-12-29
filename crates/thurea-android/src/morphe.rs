@@ -312,6 +312,40 @@ fn dpi_range(cell: &str) -> Option<(u64, u64)> {
     }
 }
 
+// ── When Morphe's newest doesn't work ──
+
+/// The patches and Manager (patcher) versions to try, in order: `[{"patches","manager"}]`.
+///
+/// `patches`, `manager`: Morphe's newest ("" if they couldn't be read). `good_*`: the last pair
+/// that made a working build here, still on the phone ("" if none). `skip`: a patches release that
+/// made a build that didn't work. `ours`: this phone has a patched app from Thurea already; then
+/// older patches have nothing to add, and the app simply stays as it is.
+pub fn attempts(patches: &str, manager: &str, good_patches: &str, good_manager: &str, skip: &str, ours: bool) -> Value {
+    let mut out: Vec<(&str, &str)> = Vec::new();
+    let mut add = |p, m| {
+        if plain(p) && plain(m) && p != skip && !out.contains(&(p, m)) {
+            out.push((p, m));
+        }
+    };
+    add(patches, manager);
+    add(patches, good_manager);
+    if !ours {
+        add(good_patches, good_manager);
+    }
+    out.iter().map(|(p, m)| json!({"patches": p, "manager": m})).collect()
+}
+
+/// A patched app keeps crashing, `days` after it was installed. In its first week the build is to
+/// blame: "back" to the previous one, or to the "official" app if there is none. After that
+/// something else is likelier, and going back loses downloads: "tell" the owner.
+pub fn crashed(days: i64, has_previous: bool) -> &'static str {
+    match (days, has_previous) {
+        (0..=6, true) => "back",
+        (0..=6, false) => "official",
+        _ => "tell",
+    }
+}
+
 // ── Which version ──
 
 /// What to do about patched `app`.
@@ -454,6 +488,35 @@ mod tests {
         // Patches aren't a Manager, nor the other way round.
         assert_eq!(manager_release(&patches.to_string()), json!({}));
         assert_eq!(patches_release(&manager.to_string()), json!({}));
+    }
+
+    #[test]
+    fn what_to_try() {
+        let pairs = |v: Value| -> Vec<String> { v.as_array().unwrap().iter().map(|t| format!("{}+{}", t["patches"].as_str().unwrap(), t["manager"].as_str().unwrap())).collect() };
+        // Nothing has worked here yet: only the newest.
+        assert_eq!(pairs(attempts("2.5.0", "2.11.0", "", "", "", false)), ["2.5.0+2.11.0"]);
+        // A new patcher may be what broke: the newest patches with the old one, then the old pair.
+        assert_eq!(pairs(attempts("2.5.0", "2.11.0", "2.4.0", "2.10.2", "", false)), ["2.5.0+2.11.0", "2.5.0+2.10.2", "2.4.0+2.10.2"]);
+        // With a patched app in place, older patches aren't an update.
+        assert_eq!(pairs(attempts("2.5.0", "2.11.0", "2.4.0", "2.10.2", "", true)), ["2.5.0+2.11.0", "2.5.0+2.10.2"]);
+        // The same versions aren't tried twice.
+        assert_eq!(pairs(attempts("2.5.0", "2.10.2", "2.5.0", "2.10.2", "", false)), ["2.5.0+2.10.2"]);
+        // Patches that made a crashing build are left out.
+        assert_eq!(pairs(attempts("2.5.0", "2.11.0", "2.4.0", "2.10.2", "2.5.0", false)), ["2.4.0+2.10.2"]);
+        assert!(pairs(attempts("2.5.0", "2.11.0", "", "", "2.5.0", false)).is_empty());
+        // Morphe can't be reached: what worked before.
+        assert_eq!(pairs(attempts("", "", "2.4.0", "2.10.2", "", false)), ["2.4.0+2.10.2"]);
+        assert!(pairs(attempts("", "", "2.4.0", "2.10.2", "", true)).is_empty());
+    }
+
+    #[test]
+    fn crashes() {
+        assert_eq!(crashed(0, true), "back");
+        assert_eq!(crashed(6, true), "back");
+        assert_eq!(crashed(0, false), "official");
+        assert_eq!(crashed(7, true), "tell");
+        assert_eq!(crashed(30, false), "tell");
+        assert_eq!(crashed(-1, true), "tell");      // the clock was changed
     }
 
     #[test]
