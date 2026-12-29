@@ -21,7 +21,8 @@ import java.util.Set;
 
 /**
  * The phone's protection. Only works while Thurea is the device owner.
- * Factory reset and safe mode are deliberately left available for recovery.
+ * Safe mode is off on every phone (it starts without the Thurea helper). Factory reset is deliberately
+ * left available for recovery, except on a child's phone (FamilyMode).
  */
 final class Policy {
     static final String CHROME = "com.android.chrome";
@@ -121,7 +122,9 @@ final class Policy {
         // A work profile, private space or cloned app would be a second phone inside this one, with
         // its own unwatched apps (each restriction exists only on newer Androids, hence the names).
         // Resetting the network settings would undo the family DNS until the next check.
-        for (String x : new String[]{ UserManager.DISALLOW_ADD_USER, "no_add_managed_profile", "no_add_private_profile",
+        // Safe mode would start the phone without Thurea's helper. (After FamilyMode.enforce, which
+        // lifts it with the other child-only restrictions when a phone stops being a child's.)
+        for (String x : new String[]{ UserManager.DISALLOW_SAFE_BOOT, UserManager.DISALLOW_ADD_USER, "no_add_managed_profile", "no_add_private_profile",
                 "no_add_clone_profile", UserManager.DISALLOW_NETWORK_RESET }) {
             try { dpm.addUserRestriction(a, x); } catch (Exception ignored) {}
         }

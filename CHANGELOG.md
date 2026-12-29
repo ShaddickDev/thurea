@@ -21,7 +21,8 @@ Each release's section below is used as its GitHub release notes (`release/publi
   unpacked in a home folder. Masking, replacing or overriding Thurea's services is undone, and the
   update check now also puts the protection back.
 - **Android**: no work profile, private space or cloned apps (a second phone inside the phone), and
-  no network reset, on every phone.
+  no network reset, on every phone. Safe mode, which starts the phone without Thurea's helper, is now
+  off on adults' phones too; factory reset stays available there for recovery.
 
 ### Porn searches: blocked everywhere, on every account
 - **"porn" inside a word is porn**: "pornstar", "hotporn", "pornvideos", "pornography", "xxxvideos",
