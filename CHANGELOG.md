@@ -34,6 +34,20 @@ Each release's section below is used as its GitHub release notes (`release/publi
   agents working on Thurea are told to refuse any change that loosens filtering.
 - The porn-site list update never drops a site that is already blocked.
 
+### A child's device stays a child's
+- **When something goes wrong on a child's phone, it stays in child mode.** A damaged file, or
+  Thurea's 15-minute check starting before the family's rules were read, could make the phone look
+  like an adult's: blocked apps opened, factory reset and safe mode came back, and new apps no longer
+  waited for a parent. Now only the family's rules can lift child mode. If they can't be read,
+  everything that is closed stays closed until another family device sends them again.
+- The family's rules and this device's household identity are saved in two copies, and a flat battery
+  or crash can't leave half a file.
+- **In the browser**, a child's rules stay on when Thurea's helper doesn't answer. Before, one missed
+  answer removed them until the next check.
+- An app paused for installing other apps and an app closed for a child no longer reopen each other.
+- **Linux**: a line in /etc/hosts that sends a blocked site somewhere else is switched off, and the
+  status check notices any change to the file, not only a missing block list.
+
 ## 1.1.8
 
 ### Maintenance

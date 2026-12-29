@@ -41,6 +41,15 @@ globalThis.thureaFamilyRules ||= (() => {
     return { rules, sites };
   }
 
+  // Which rules hold after asking the helper. Only an answer that says whose account this is
+  // changes them: no answer (the helper crashed, is being updated, was removed) or an error
+  // leaves a child's last rules in force. `saved`: what family.js stored last time.
+  function settle(reply, saved) {
+    if (reply && typeof reply === "object" && "child" in reply) return reply;
+    if (!saved || !saved.familyChild) return null;
+    return { child: saved.familyChild, blocked_sites: saved.familyBlocked || [], youtube_restrict: saved.familyRestrict | 0 };
+  }
+
   const ours = id => id >= BASE && id < BASE + 1000;
-  return { BASE, MAX_SITES, PRIORITY, build, ours, host };
+  return { BASE, MAX_SITES, PRIORITY, build, settle, ours, host };
 })();

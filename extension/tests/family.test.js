@@ -62,3 +62,41 @@ test("the family block page can be opened by a redirect and asks through the bac
   assert.match(read("family.js"), /type: "ask", site/);
   assert.match(read(worker), /"family-rules.js", "family.js"/);
 });
+
+// family.js itself, with the helper answering `reply` and `stored` left from last time.
+async function refresh(reply, stored) {
+  const vm = require("node:vm");
+  const local = { ...stored }, on = { addListener() {} };
+  let session = [];
+  const chrome = {
+    runtime: { id: "x", onMessage: on, onStartup: on, onInstalled: on,
+      sendNativeMessage: async () => { if (reply instanceof Error) throw reply; return reply; } },
+    alarms: { create() {}, onAlarm: on },
+    declarativeNetRequest: { getSessionRules: async () => session, updateSessionRules: async u => { session = u.addRules; } },
+    storage: { local: { get: async () => ({ ...local }), set: async v => { Object.assign(local, v); } } },
+  };
+  const ctx = vm.createContext({ chrome, thureaFamilyRules: F, Date, console });
+  vm.runInContext(read("family.js"), ctx);
+  await vm.runInContext("familyRefresh()", ctx);
+  return { local, session };
+}
+
+test("a child's rules stay when the helper doesn't answer", async () => {
+  const sam = { child: "Sam", blocked_sites: ["tiktok.com"], youtube_restrict: 2 };
+  const { local, session } = await refresh(sam, {});
+  assert.strictEqual(local.familyChild, "Sam");
+  for (const silent of [new Error("Native host has exited."), null, undefined, { ok: false, error: "unreadable" }]) {
+    const again = await refresh(silent, local);
+    assert.strictEqual(JSON.stringify(again.session), JSON.stringify(session));
+    assert.strictEqual(again.local.familyChild, "Sam");
+    assert.strictEqual(again.local.familyAdult, false);
+  }
+});
+
+test("only the helper's answer lifts a child's rules, and no helper means no rules", async () => {
+  const stored = { familyChild: "Sam", familyBlocked: ["tiktok.com"], familyRestrict: 2 };
+  const lifted = await refresh({ child: null, single: false }, stored);
+  assert.strictEqual(lifted.session.length, 0);
+  assert.strictEqual(lifted.local.familyChild, null);
+  assert.strictEqual((await refresh(new Error("not found"), {})).session.length, 0);
+});

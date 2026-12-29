@@ -17,6 +17,7 @@ use thurea_core::mesh::{Body, Event, Mesh};
 use thurea_core::screen::{self, Clock, UsageReport, Used};
 use thurea_core::net::{self, Host, NodeConfig};
 use thurea_core::status::dns_verdict;
+use thurea_core::policy::write_atomic;
 use thurea_core::{crypto, Check, Policy, Report, State};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -36,6 +37,8 @@ pub const PLATFORM: &str = "android";
 struct Shared {
     dir: PathBuf,
     policy: Policy,
+    /// The policy couldn't be read on a child's phone: `policy` is a stand-in (see `ChildMark`).
+    hold: bool,
     report: Report,
     /// Events for Java to show, oldest first.
     events: Vec<Value>,
@@ -69,11 +72,21 @@ pub fn init(dir: PathBuf) -> String {
     }
     let mut s = lock();
     let path = dir.join("policy.json");
-    s.policy = Policy::load(&path).unwrap_or_else(|_| {
-        let p = Policy::default();
-        let _ = p.save(&path);
-        p
-    });
+    s.hold = false;
+    s.policy = match (Policy::load_or_backup(&path), child_mark(&dir)) {
+        (Ok(p), _) => p,
+        // A child's phone whose rules are gone stays a child's, on the strictest rules, until a
+        // family device sends the real ones. Not saved: the next start tries the files again.
+        (Err(_), Some(m)) => {
+            s.hold = true;
+            m.policy()
+        }
+        (Err(_), None) => {
+            let p = Policy::default();
+            let _ = p.save(&path);
+            p
+        }
+    };
     s.dir = dir;
     if s.household.is_empty() {
         s.household = "Not joined to a household".into();
@@ -116,8 +129,7 @@ pub fn is_blocked(site: &str) -> bool {
 /// phone (a single adult's, a parent's, another adult's in a family) may run any VPN.
 pub fn vpn_free() -> bool {
     let s = lock();
-    let me = mesh_file(&s.dir).map(|f| f.id).unwrap_or_default();
-    s.policy.family.role(&me) != Role::Child
+    s.policy.family.role(&my_id(&s.dir)) != Role::Child
 }
 
 /// "free" (not a child's phone: any VPN may run), "ok", "unknown" (no DNS servers reported
@@ -168,6 +180,57 @@ struct MeshFile {
     peers: Vec<String>,
 }
 
+/// Written while this phone is a child's (`child.json`): enough to know it still is one when
+/// `mesh.json` or `policy.json` can't be read. Removed once the family's rules say otherwise.
+#[derive(serde::Serialize, serde::Deserialize, PartialEq)]
+struct ChildMark {
+    device: String,
+    child: String,
+    parents: Vec<family::Parent>,
+}
+
+impl ChildMark {
+    /// Stands in for a lost policy: this phone is the child's, with a new child's rules, and only
+    /// the family's own parents can replace it.
+    fn policy(&self) -> Policy {
+        let mut p = Policy::default();
+        p.family.parents = self.parents.clone();
+        p.family.set_role(&self.device, &self.child, Role::Child, Some(&self.child));
+        p
+    }
+}
+
+fn child_mark(dir: &std::path::Path) -> Option<ChildMark> {
+    std::fs::read_to_string(dir.join("child.json")).ok().and_then(|s| serde_json::from_str(&s).ok())
+}
+
+/// Keeps `child.json` in step with the role the policy gives this phone.
+fn mark_child(s: &Shared, me: &str, child: Option<&str>) {
+    let path = s.dir.join("child.json");
+    match child {
+        Some(c) => {
+            let m = ChildMark { device: me.into(), child: c.into(), parents: s.policy.family.parents.clone() };
+            if child_mark(&s.dir).as_ref() != Some(&m) {
+                let _ = write_atomic(&path, serde_json::to_string(&m).unwrap().as_bytes());
+            }
+        }
+        None => {
+            let _ = std::fs::remove_file(path);
+        }
+    }
+}
+
+/// This phone's device id ("" outside a household).
+fn my_id(dir: &std::path::Path) -> String {
+    mesh_file(dir).map(|f| f.id).or_else(|| child_mark(dir).map(|m| m.device)).unwrap_or_default()
+}
+
+fn save_mesh(dir: &std::path::Path, f: &MeshFile) -> bool {
+    let json = serde_json::to_string_pretty(f).unwrap();
+    let ok = write_atomic(&dir.join("mesh.json"), json.as_bytes()).is_ok();
+    ok && write_atomic(&dir.join("mesh.bak"), json.as_bytes()).is_ok()
+}
+
 /// Stops the mesh thread so the next `mesh_start` uses the new settings.
 fn restart_mesh() {
     if let Some(stop) = lock().stop.take() {
@@ -198,7 +261,7 @@ pub fn mesh_log() -> String {
 /// Adds peers reached by address ("100.64.0.7", "laptop:47823"), comma separated.
 pub fn mesh_add_peers(list: &str) -> bool {
     let dir = lock().dir.clone();
-    let Some(mut f) = std::fs::read_to_string(dir.join("mesh.json")).ok().and_then(|s| serde_json::from_str::<MeshFile>(&s).ok()) else {
+    let Some(mut f) = mesh_file(&dir) else {
         return false;
     };
     for p in list.split(',').map(str::trim).filter(|p| !p.is_empty()) {
@@ -206,7 +269,7 @@ pub fn mesh_add_peers(list: &str) -> bool {
             f.peers.push(p.to_string());
         }
     }
-    let ok = std::fs::write(dir.join("mesh.json"), serde_json::to_string_pretty(&f).unwrap()).is_ok();
+    let ok = save_mesh(&dir, &f);
     restart_mesh();
     buddy_start(); // the household key: this phone's buddies can hear from it now
     ok
@@ -215,14 +278,16 @@ pub fn mesh_add_peers(list: &str) -> bool {
 pub fn mesh_join(key: &str, name: &str) -> bool {
     let Some(k) = crypto::parse_key(key) else { return false };
     let dir = lock().dir.clone();
-    let old: Option<MeshFile> = std::fs::read_to_string(dir.join("mesh.json")).ok().and_then(|s| serde_json::from_str(&s).ok());
+    let old = mesh_file(&dir);
+    // The same id as before, or the family wouldn't know this phone any more.
+    let id = Some(my_id(&dir)).filter(|i| !i.is_empty()).unwrap_or_else(crypto::new_device_id);
     let f = MeshFile {
-        id: old.as_ref().map(|o| o.id.clone()).unwrap_or_else(crypto::new_device_id),
+        id,
         name: if name.trim().is_empty() { "Phone".into() } else { name.trim().into() },
         key: crypto::hex(&k),
         peers: old.map(|o| o.peers).unwrap_or_default(),
     };
-    let ok = std::fs::write(dir.join("mesh.json"), serde_json::to_string_pretty(&f).unwrap()).is_ok();
+    let ok = save_mesh(&dir, &f);
     restart_mesh();
     buddy_start(); // the household key: this phone's buddies can hear from it now
     ok
@@ -249,6 +314,7 @@ impl Host for AndroidHost {
             return;
         }
         let _ = p.save(&s.dir.join("policy.json"));
+        s.hold = false;
         let old = std::mem::replace(&mut s.policy, p);
         s.events.push(json!({ "policy_updated": true }));
         let (dir, new) = (s.dir.clone(), s.policy.clone());
@@ -261,7 +327,7 @@ impl Host for AndroidHost {
             let mut all: std::collections::BTreeMap<String, UsageReport> =
                 std::fs::read_to_string(s.dir.join("usage.json")).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
             all.insert(format!("{}/{}", report.device, report.child), report.clone());
-            let _ = std::fs::write(s.dir.join("usage.json"), serde_json::to_string(&all).unwrap());
+            let _ = write_atomic(&s.dir.join("usage.json"), serde_json::to_string(&all).unwrap().as_bytes());
             return;
         }
         if let Event::NewerThurea { version, .. } = e {
@@ -339,7 +405,7 @@ pub fn mesh_start() -> bool {
     if running {
         return true;
     }
-    let Some(f) = std::fs::read_to_string(dir.join("mesh.json")).ok().and_then(|s| serde_json::from_str::<MeshFile>(&s).ok()) else {
+    let Some(f) = mesh_file(&dir) else {
         return false;
     };
     let Some(key) = crypto::parse_key(&f.key) else { return false };
@@ -376,7 +442,7 @@ pub fn poll_events() -> String {
 /// {"line": "3 of 3 devices protected", "peers": [...]}
 pub fn household() -> String {
     let s = lock();
-    json!({ "line": s.household, "peers": s.peers, "joined": s.dir.join("mesh.json").exists() }).to_string()
+    json!({ "line": s.household, "peers": s.peers, "joined": mesh_file(&s.dir).is_some() }).to_string()
 }
 
 // ── Family: parents decide, children ask ──
@@ -386,18 +452,25 @@ fn read_list<T: serde::de::DeserializeOwned>(dir: &std::path::Path, file: &str) 
 }
 
 fn write_list<T: serde::Serialize>(dir: &std::path::Path, file: &str, v: &[T]) {
-    let tmp = dir.join(format!("{file}.tmp"));
-    if std::fs::write(&tmp, serde_json::to_string(v).unwrap()).is_ok() {
-        let _ = std::fs::rename(tmp, dir.join(file));
-    }
+    let _ = write_atomic(&dir.join(file), serde_json::to_string(v).unwrap().as_bytes());
 }
 
+/// `mesh.json`, or the copy `save_mesh` keeps beside it if that is damaged.
 fn mesh_file(dir: &std::path::Path) -> Option<MeshFile> {
-    std::fs::read_to_string(dir.join("mesh.json")).ok().and_then(|s| serde_json::from_str(&s).ok())
+    ["mesh.json", "mesh.bak"].iter().find_map(|f| serde_json::from_str(&std::fs::read_to_string(dir.join(f)).ok()?).ok())
 }
 
 fn parent_secret(dir: &std::path::Path) -> Option<String> {
     std::fs::read_to_string(dir.join("parent.key")).ok().map(|s| s.trim().to_string()).filter(|s| crypto::parent_public(s).is_some())
+}
+
+/// This phone's parent key, made now if it has none. `None` if it can't be stored: a family whose
+/// only parent key was lost could never be changed again.
+fn own_parent_key(dir: &std::path::Path) -> Option<String> {
+    parent_secret(dir).or_else(|| {
+        let (sk, _) = crypto::new_parent_key();
+        write_atomic(&dir.join("parent.key"), sk.as_bytes()).ok().map(|_| sk)
+    })
 }
 
 /// Is this phone one of the family's parents?
@@ -417,7 +490,7 @@ fn open_asks(dir: &std::path::Path, policy: &Policy) -> Vec<Request> {
 /// Everything the Family / child screens show, as JSON.
 pub fn family_json() -> String {
     let s = lock();
-    let me = mesh_file(&s.dir).map(|f| f.id).unwrap_or_default();
+    let me = my_id(&s.dir);
     let fam = &s.policy.family;
     let child = fam.child_of(&me);
     let parent = am_parent(&s.dir, &s.policy);
@@ -460,9 +533,15 @@ pub fn family_json() -> String {
 /// What this phone must enforce now (see `thurea_core::family::android_plan`).
 /// `clock_json`: {"day": "YYYY-MM-DD", "minute": local minute of day, "used": {app: minutes},
 /// "labels": {app: name}} — today's use as the app counted it. Empty: no screen time.
+///
+/// `role` is "unknown" before `init` has read the policy: never to be taken for an adult's.
+/// `hold`: the family's rules couldn't be read, so nothing that is closed may be opened.
 pub fn android_plan(apps_json: &str, known_json: &str, clock_json: &str) -> String {
     let mut s = lock();
-    let me = mesh_file(&s.dir).map(|f| f.id).unwrap_or_default();
+    if s.dir.as_os_str().is_empty() {
+        return json!({ "role": "unknown" }).to_string();
+    }
+    let me = my_id(&s.dir);
     let apps: Vec<String> = serde_json::from_str(apps_json).unwrap_or_default();
     let known: Vec<String> = serde_json::from_str(known_json).unwrap_or_default();
     let c: Value = serde_json::from_str(clock_json).unwrap_or_default();
@@ -471,6 +550,7 @@ pub fn android_plan(apps_json: &str, known_json: &str, clock_json: &str) -> Stri
     let clock = c["day"].as_str().map(|d| Clock { now, day: d.to_string(), minute: c["minute"].as_u64().unwrap_or(0).min(1439) as u16 });
     let bonus = clock.as_ref().map_or(0, |k| code_bonus(&s.dir, &k.day));
     let plan = family::android_plan_at(&s.policy, &me, &apps, &known, now, &used, clock.as_ref(), bonus);
+    mark_child(&s, &me, plan.child.as_deref());
     // Today's use, for the parents (sent with the heartbeats).
     if let (Some(child), Some(k), Some(sum)) = (&plan.child, &clock, &plan.screen) {
         let mut top: Vec<(String, String, u32)> = used
@@ -484,6 +564,7 @@ pub fn android_plan(apps_json: &str, known_json: &str, clock_json: &str) -> Stri
     }
     // The words the child's screens show: today's screen time, and why each closed app is closed.
     let mut out = serde_json::to_value(&plan).unwrap();
+    out["hold"] = json!(s.hold);
     out["screen_line"] = json!(plan.screen.as_ref().map(screen_time::line).unwrap_or_default());
     if let Some(list) = out["suspend"].as_array_mut() {
         for (entry, (_, verdict)) in list.iter_mut().zip(&plan.suspend) {
@@ -537,7 +618,7 @@ pub fn use_code(code: &str, day: &str) -> String {
             "! That code isn't right (codes work on the day they're made)".to_string()
         }
     };
-    let _ = std::fs::write(&path, serde_json::to_string(&c).unwrap());
+    let _ = write_atomic(&path, serde_json::to_string(&c).unwrap().as_bytes());
     msg
 }
 
@@ -574,7 +655,7 @@ pub fn family_screen(child: &str, what: &str, a: &str, b: &str) -> String {
 /// A child asks for an app ("app") or a site ("site"). Sent with every heartbeat until answered.
 pub fn ask(kind: &str, item: &str, label: &str) -> String {
     let s = lock();
-    let me = mesh_file(&s.dir).map(|f| f.id).unwrap_or_default();
+    let me = my_id(&s.dir);
     let Some((child, _)) = s.policy.family.child_of(&me) else { return "! This isn't a child's device".into() };
     let kind = if kind == "site" { ItemKind::Site } else { ItemKind::App };
     let item = if kind == ItemKind::Site {
@@ -600,7 +681,7 @@ pub fn ask(kind: &str, item: &str, label: &str) -> String {
 /// match code the approving parent will see.
 pub fn family_join(name: &str) -> String {
     let s = lock();
-    let me = mesh_file(&s.dir).map(|f| f.id).unwrap_or_default();
+    let me = my_id(&s.dir);
     if me.is_empty() {
         return "! Join the household first".into();
     }
@@ -610,11 +691,7 @@ pub fn family_join(name: &str) -> String {
     if am_parent(&s.dir, &s.policy) {
         return "✓ This phone is already a parent's".into();
     }
-    let secret = parent_secret(&s.dir).unwrap_or_else(|| {
-        let (sk, _) = crypto::new_parent_key();
-        let _ = std::fs::write(s.dir.join("parent.key"), &sk);
-        sk
-    });
+    let Some(secret) = own_parent_key(&s.dir) else { return "! Couldn't save this phone's parent key: is its storage full?".into() };
     let key = crypto::parent_public(&secret).unwrap();
     let code = family::match_code(&key);
     let mut asks = open_asks(&s.dir, &s.policy);
@@ -737,17 +814,15 @@ pub fn family_create(name: &str) -> String {
     if !s.policy.family.parents.is_empty() {
         return "! There's already a family: a parent must add you".into();
     }
-    let secret = parent_secret(&s.dir).unwrap_or_else(|| {
-        let (sk, _) = crypto::new_parent_key();
-        let _ = std::fs::write(s.dir.join("parent.key"), &sk);
-        sk
-    });
+    let Some(secret) = own_parent_key(&s.dir) else { return "! Couldn't save this phone's parent key: is its storage full?".into() };
     let mut p = s.policy.clone();
     let name = if name.trim().is_empty() { "Parent" } else { name.trim() };
     if let Err(e) = p.add_parent(name, &secret, None) {
         return format!("! {e}");
     }
-    let _ = p.save(&s.dir.join("policy.json"));
+    if let Err(e) = p.save(&s.dir.join("policy.json")) {
+        return format!("! Couldn't save: {e}");
+    }
     s.policy = p;
     s.announce = true;
     s.events.push(json!({ "policy_updated": true }));
@@ -1327,6 +1402,44 @@ mod tests {
         // The saved policy is parent-signed and a fresh device accepts it.
         let saved = Policy::load(&dir.join("policy.json")).unwrap();
         assert!(Policy::default().accepts(&saved).is_ok());
+
+        // A child's phone stays a child's, whatever happens to its files.
+        let role = || {
+            let p: Value = serde_json::from_str(&android_plan(r#"["com.instagram.android"]"#, "[]", "")).unwrap();
+            (p["role"].as_str().unwrap().to_string(), p["hold"].as_bool().unwrap(), p["suspend"].as_array().unwrap().len())
+        };
+        let child = |hold| ("child".to_string(), hold, 1);
+        assert_eq!(role(), child(false));
+        for damaged in [&["mesh.json"][..], &["policy.json"], &["mesh.json", "policy.json"]] {
+            for f in damaged { std::fs::write(dir.join(f), "{\"half").unwrap(); }
+            init(dir.clone());
+            assert_eq!(role(), child(false), "{damaged:?}: the copies are used");
+            assert!(mesh_file(&dir).is_some_and(|f| f.id == me));
+        }
+        // Even with the copies gone: the strictest rules, and nothing already closed is opened.
+        let gone = || for f in ["mesh.json", "mesh.bak", "policy.json", "policy.bak"] { let _ = std::fs::remove_file(dir.join(f)); };
+        gone();
+        init(dir.clone());
+        assert_eq!(role(), child(true));
+        assert!(!vpn_free());
+        assert!(family_create("Sam").starts_with('!'), "a child can't start a family of its own to get out");
+        init(dir.clone());
+        assert_eq!(role(), child(true), "and after a restart");
+        // Paired again: the same device to the family. Only its own parents' rules are taken.
+        assert!(mesh_join(&crypto::hex(&crypto::new_key()), "Test phone"));
+        assert_eq!(mesh_file(&dir).unwrap().id, me);
+        let mut stranger = Policy::default();
+        stranger.add_parent("Mallory", &crypto::new_parent_key().0, None).unwrap();
+        assert!(lock().policy.accepts(&stranger).is_err());
+        assert!(lock().policy.accepts(&saved).is_ok());
+        host.adopt_policy(saved.clone());
+        assert_eq!(role(), child(false));
+        // A parent makes it an adult's: it is one, also when the rules are lost afterwards.
+        assert!(family_set_role(&me, "Test phone", "adult", "").starts_with('✓'));
+        assert_eq!(role().0, "adult");
+        gone();
+        init(dir.clone());
+        assert_eq!(role().0, "adult");
         let _ = std::fs::remove_dir_all(dir);
     }
 
