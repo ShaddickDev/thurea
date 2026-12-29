@@ -1,0 +1,14 @@
+[Trigger]
+Operation = Install
+Type = Package
+Target = torbrowser-launcher-git
+Target = tor-browser-alpha-bin
+Target = mullvad-browser-alpha-bin
+Target = opera-gx
+Target = opera-gx-bin
+
+[Action]
+Description = Thurea: checking for more browsers that bypass the blocker
+When = PreTransaction
+Exec = /usr/lib/thurea/deny-install
+AbortOnFail

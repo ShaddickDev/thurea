@@ -118,7 +118,13 @@ final class Policy {
         r.append(FamilyMode.enforce(c, dpm, a, plan));
 
         // 2. No other people/profiles, no sideloaded apps.
-        try { dpm.addUserRestriction(a, UserManager.DISALLOW_ADD_USER); } catch (Exception ignored) {}
+        // A work profile, private space or cloned app would be a second phone inside this one, with
+        // its own unwatched apps (each restriction exists only on newer Androids, hence the names).
+        // Resetting the network settings would undo the family DNS until the next check.
+        for (String x : new String[]{ UserManager.DISALLOW_ADD_USER, "no_add_managed_profile", "no_add_private_profile",
+                "no_add_clone_profile", UserManager.DISALLOW_NETWORK_RESET }) {
+            try { dpm.addUserRestriction(a, x); } catch (Exception ignored) {}
+        }
         r.append(installers(c, dpm, a));
 
         // 3. Chrome: managed settings (work even with ProtonVPN on — DNS is filtered inside Chrome),

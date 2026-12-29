@@ -6,6 +6,9 @@ use serde_json::{json, Value};
 use thurea_core::policy::doh_template;
 use thurea_core::Policy;
 
+/// Where Google Translate shows its copy of a site.
+const TRANSLATED_COPIES: &str = "translate.goog";
+
 fn is_child(plan: &Value) -> bool {
     plan["role"] == "child"
 }
@@ -44,6 +47,11 @@ pub fn restrictions(policy: &Policy, plan: &Value, doh_reachable: bool) -> Value
     blocklist.extend(plan["blocked_sites"].as_array().into_iter().flatten().filter_map(Value::as_str).map(String::from));
     // Escort, massage and hook-up advert sites: always blocked, on every phone.
     blocklist.extend(thurea_core::policy::adult_services());
+    // Web proxies, and Google's translated copies of whole sites (www-example-com.translate.goog):
+    // both show a blocked site under another address, and on a phone no extension can look inside.
+    // Chrome's own "Translate" works in the page itself and isn't affected.
+    blocklist.extend(thurea_core::policy::web_proxies());
+    blocklist.push(TRANSLATED_COPIES.into());
     json!({
         "DnsOverHttpsMode": if doh_reachable { "secure" } else { "automatic" },
         "DnsOverHttpsTemplates": doh_template(&dns_host(policy, plan)),
@@ -81,7 +89,9 @@ mod tests {
         assert_eq!(r["ForceGoogleSafeSearch"], true);
         assert_eq!(r["IncognitoModeAvailability"], 1);
         let services = thurea_core::policy::adult_services();
-        assert_eq!(r["URLBlocklist"].as_array().unwrap().len(), p.blocklist.len() + services.len());
+        let wrapped = thurea_core::policy::web_proxies().len() + 1;
+        assert_eq!(r["URLBlocklist"].as_array().unwrap().len(), p.blocklist.len() + services.len() + wrapped);
+        assert!(["croxyproxy.com", TRANSLATED_COPIES].iter().all(|d| r["URLBlocklist"].as_array().unwrap().iter().any(|x| x == d)), "no way round through another site");
         assert!(r["URLBlocklist"].as_array().unwrap().iter().any(|d| d == "vivastreet.co.uk"), "adult-service sites are always blocked");
         assert_eq!(restrictions(&p, &json!({}), true)["DnsOverHttpsMode"], "secure");
         let allow = r["URLAllowlist"].as_array().unwrap();
@@ -106,7 +116,7 @@ mod tests {
         assert_eq!(r["ForceYouTubeRestrict"], 2);
         let list: Vec<&str> = r["URLBlocklist"].as_array().unwrap().iter().filter_map(Value::as_str).collect();
         let services = thurea_core::policy::adult_services();
-        assert_eq!(list.len(), p.blocklist.len() + 2 + services.len());
+        assert_eq!(list.len(), p.blocklist.len() + 2 + services.len() + thurea_core::policy::web_proxies().len() + 1);
         assert!(list[p.blocklist.len()..].starts_with(&["discord.com", "reddit.com"]));
         assert!(services.iter().all(|d| list.contains(&d.as_str())), "a child's phone blocks adult-service sites");
         assert_eq!(r["URLAllowlist"], json!(thurea_core::policy::identity_verification()), "ID checks work on a child's phone too");

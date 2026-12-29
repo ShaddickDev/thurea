@@ -13,7 +13,9 @@ itself, with features Microsoft supports, and several of them run in the kernel:
 | Protection | Mechanism | Enforced by |
 |---|---|---|
 | Browsers: Thurea extension forced on, SafeSearch, no private or guest windows | Chromium and Firefox enterprise policies | the browsers |
-| Tor Browser, Mullvad Browser and Opera can't run | Image File Execution Options | Windows' process loader |
+| Firefox, portable copies included: Thurea extension forced on, no Troubleshoot Mode (it starts without extensions), no `about:config` | Firefox policies in the registry and beside each installed copy | the browser |
+| Edge's Internet Explorer mode off; no remote debugging of any Chromium browser | browser policies | the browsers |
+| Tor Browser, Mullvad Browser, Opera, and browsers that can't take the Thurea extension (Internet Explorer, Arc, DuckDuckGo, Maxthon, UC Browser, Pale Moon, Basilisk, SeaMonkey, K-Meleon, qutebrowser, Falkon, Midori, Ladybird) can't run | Image File Execution Options | Windows' process loader |
 | Thurea's files and settings can only be changed by Administrators and SYSTEM | NTFS ACLs (`Program Files\Thurea`, `ProgramData\Thurea`, hosts) | the kernel's security reference monitor |
 | Thurea comes back if part of it is switched off | five SYSTEM tasks that restore each other, re-applying every 5 minutes and at startup | Task Scheduler |
 | Updates only from Thurea's own signed releases | RSA-SHA256 manifest signature + SHA-256 of the download | Thurea.ps1 |
@@ -173,7 +175,10 @@ Get-NetAdapter | ForEach-Object { Set-DnsClientServerAddress -InterfaceIndex $_.
 Remove-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\DNSClient' DoHPolicy -ErrorAction SilentlyContinue
 'Google\Chrome','Chromium','Microsoft\Edge','BraveSoftware\Brave','Vivaldi','Helium','Thorium','YandexBrowser' |
     ForEach-Object { Remove-Item "HKLM:\SOFTWARE\Policies\$_" -Recurse -Force -ErrorAction SilentlyContinue }
-'tor.exe','mullvadbrowser.exe','opera.exe','opera_gx_splash.exe','opera_autoupdate.exe' |
+'Firefox','LibreWolf','Waterfox','Zen','Floorp' |
+    ForEach-Object { Remove-Item "HKLM:\SOFTWARE\Policies\Mozilla\$_" -Recurse -Force -ErrorAction SilentlyContinue }
+'tor.exe','mullvadbrowser.exe','opera.exe','opera_gx_splash.exe','opera_autoupdate.exe','iexplore.exe','arc.exe','duckduckgo.exe',
+'maxthon.exe','ucbrowser.exe','palemoon.exe','basilisk.exe','seamonkey.exe','k-meleon.exe','qutebrowser.exe','falkon.exe','midori.exe','ladybird.exe' |
     ForEach-Object { Remove-Item "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\$_" -Recurse -ErrorAction SilentlyContinue }
 'SOFTWARE\Microsoft\Enrollments','SOFTWARE\Microsoft\Provisioning\OMADM\Accounts' |
     ForEach-Object { Remove-Item "HKLM:\$_\FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF" -Recurse -ErrorAction SilentlyContinue }

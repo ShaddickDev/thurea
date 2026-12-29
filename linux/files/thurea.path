@@ -8,6 +8,11 @@ PathChanged=/etc/chromium/policies/managed
 PathChanged=/etc/opt/chrome/policies/managed
 PathChanged=/etc/brave/policies/managed
 PathChanged=/etc/firefox/policies
+PathChanged=/etc/opt/edge/policies/managed
+PathChanged=/etc/opt/vivaldi/policies/managed
+PathChanged=/etc/chromium-browser/policies/managed
+# Masks, overrides and drop-ins of Thurea's own units appear here.
+PathChanged=/etc/systemd/system
 Unit=thurea.service
 
 [Install]

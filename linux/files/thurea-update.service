@@ -6,3 +6,6 @@ Wants=network-online.target
 [Service]
 Type=oneshot
 ExecStart=/usr/lib/thurea/thurea-update
+# Also re-applies Thurea, whatever the update check did, so switching off thurea.timer and
+# thurea.path isn't enough: this brings them back.
+ExecStopPost=/usr/lib/thurea/thurea-apply
