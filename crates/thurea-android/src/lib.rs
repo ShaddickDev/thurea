@@ -852,6 +852,14 @@ pub extern "system" fn Java_com_thurea_guard_Native_adultText<'l>(mut env: JNIEn
     out(&mut env, kind.as_str().to_string())
 }
 
+/// The same for X and Reddit, where more counts. `sent`: the search is made, not still being typed.
+#[no_mangle]
+pub extern "system" fn Java_com_thurea_guard_Native_adultFeedText<'l>(mut env: JNIEnv<'l>, _: JClass<'l>, text: JString<'l>, services: jboolean, finished: jboolean, sent: jboolean) -> jstring {
+    let t = jstr(&mut env, &text);
+    let kind = thurea_core::words::classify_feed(&t, services != 0, finished != 0, sent != 0);
+    out(&mut env, kind.as_str().to_string())
+}
+
 #[no_mangle]
 pub extern "system" fn Java_com_thurea_guard_Native_vpnFree<'l>(_: JNIEnv<'l>, _: JClass<'l>) -> jboolean {
     jbool(vpn_free())

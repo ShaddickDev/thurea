@@ -1,0 +1,77 @@
+# Searches on X and Reddit, read by feed-search.test.js and crates/thurea-core/src/words.rs.
+# block: at once, also while typing. sent: once the search is made. pass: never.
+block porn
+block nudes
+block leaked nudes
+block celebrity nudes
+block nud3s
+block r/nudes
+block gonewild
+block r/gonewild
+block asiansgonewild
+block realgirls
+block milfs
+block ecchi
+block pawg
+block rule 34
+block rule 34 pokemon
+block blow job
+block cum shot
+block cam girls
+block sex tape
+block big boobs
+block big tits
+block nsfw_gifs
+block filter:nsfw
+block sex video
+block порно
+sent sex
+sent Sexy
+sent #sex
+sent r/sex
+sent nude
+sent naked
+sent tits
+sent pussy
+sent cock
+sent dick
+sent anal
+sent cum
+sent ass
+sent big ass
+sent the best ass
+sent horny
+sent slut
+sent only fans
+sent only fans leaks
+sent naked women
+sent nude women
+sent naked woman beach
+sent topless celebrity
+pass foodporn
+pass r/foodporn
+pass unixporn rice
+pass EarthPorn
+pass Moby Dick
+pass Dick Van Dyke
+pass Luke Shaddick
+pass sex education
+pass sex discrimination
+pass sex education women
+pass blue tits
+pass pussy cat
+pass naked eye
+pass Ford Escort
+pass skyline r34
+pass bbc news
+pass bad ass guitar solo
+pass the same sex marriage vote
+pass women in science
+pass celebrity news
+pass big cats
+pass free games
+pass best new pc
+pass only fans of arsenal will know
+pass this film is fucking great
+pass fuck
+pass hello world
