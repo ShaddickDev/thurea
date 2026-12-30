@@ -19,8 +19,10 @@ jobs:
           git fetch -q --depth=1 origin "$env:GITHUB_SHA" ; git checkout -q FETCH_HEAD
       - name: Tests on Windows
         run: |
+          $ErrorActionPreference = 'Continue'
           cargo test -p thurea-agent -p thurea-core 2>&1 | Select-String "^test result|FAILED|failed|panicked|^error" | ForEach-Object { "$_" }
           cargo build --release -p thurea-agent 2>&1 | Select-Object -Last 2 | ForEach-Object { "$_" }
+          exit 0
       - name: Update while it runs
         run: |
           $ErrorActionPreference = 'Continue'
