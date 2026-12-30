@@ -36,8 +36,9 @@ import java.util.regex.Pattern;
  * Porn typed into any app (X, Grok, Reddit, TikTok, any search or chat box): the box is emptied
  * and the app is sent home, on every phone (an adult's too). The text is read only to decide that
  * (thurea_core::words, the same list as the browser) and never kept or sent anywhere. Password
- * boxes are never read. In X and Reddit the search box above the results is read too, for searches
- * made by tapping. Otherwise only YouTube's screen is read.
+ * boxes are never read. Search boxes are also read when an app comes to the front, and in X, Reddit
+ * and Chrome as the screen changes, for searches made by tapping or still open. An app where porn
+ * was blocked starts afresh when it is opened again. Otherwise only YouTube's screen is read.
  * Policy.apply() switches the service on and back on if it's turned off.
  */
 public class HelperService extends AccessibilityService {
@@ -293,6 +294,8 @@ public class HelperService extends AccessibilityService {
     private String typedText = "";
     private long lastTypedBlock;
     private boolean typedFeed;
+    private String typedIn = "";
+    private long lastTyped = -10_000;
     private final Runnable typedPause = () -> checkTyped(true, false);
     // X and Reddit: a longer pause, for one-word searches ("sex") that may still become "sex education".
     private final Runnable typedLongPause = () -> checkTyped(true, true);
@@ -313,6 +316,8 @@ public class HelperService extends AccessibilityService {
         h.removeCallbacks(typedLongPause);
         typedNode = src;
         typedText = t.toString();
+        typedIn = from;
+        lastTyped = SystemClock.elapsedRealtime();
         if (typedText.trim().isEmpty()) return;
         typedFeed = onFeed(from);
         // Finished words at once ("free porn "); the whole text after a short pause, which is
@@ -335,7 +340,7 @@ public class HelperService extends AccessibilityService {
             try { n.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b); } catch (Exception ignored) {}
         }
         performGlobalAction(GLOBAL_ACTION_HOME);
-        sayBlocked();
+        blockedIn(typedIn);
         return true;
     }
 
@@ -358,13 +363,12 @@ public class HelperService extends AccessibilityService {
     // ── X and Reddit ──
     // They have no SafeSearch, so more counts there (thurea_core::words, Feed). A search can also be
     // made without typing (a suggestion, a recent search, a hashtag): the search box above the
-    // results says what was searched for, so it's read when the screen changes. Nothing else is.
+    // results says what was searched for, so it's read when the screen changes (checkScreen).
     private static final java.util.Set<String> FEED_APPS = new java.util.HashSet<>(java.util.Arrays.asList(
         "com.twitter.android", "com.twitter.android.lite", "com.reddit.frontpage"));
     private static final Pattern FEED_SITE = Pattern.compile("^(https?://)?([a-z0-9-]+\\.)*(x|twitter|reddit)\\.com([/?#].*)?$", Pattern.CASE_INSENSITIVE);
     private static final Pattern SEARCH_BOX_ID = Pattern.compile(
         "/(search_)?(query|query_view|query_text|search_text|search_box|search_bar|search_field|search_src_text|search_edit_text|search_input|search_view)$", Pattern.CASE_INSENSITIVE);
-    private boolean feedQueued;
 
     /** X's or Reddit's app, or their site in the phone's browser. */
     private boolean onFeed(String pkg) {
@@ -379,46 +383,158 @@ public class HelperService extends AccessibilityService {
         return false;
     }
 
-    private void queueFeedCheck() {
-        if (feedQueued) return;
-        feedQueued = true;
-        h.postDelayed(() -> { feedQueued = false; checkFeedSearch(); }, 1000);
+    // ── An app opened again ──
+    // Sending an app home leaves it as it was: opened again, it would show the search's results, and
+    // nothing is typed then. So an app where porn was blocked starts afresh the next time it's in
+    // front, and the search boxes of any app are read when it comes to the front. Only the app's
+    // name is remembered, never the search.
+    private static final String BLOCKED_IN = "blocked_in";
+    private static final String CHROME = "com.android.chrome";
+    private static final long SETTLE = 1500;           // the app is still closing until then
+    private static final long WATCH = 10 * 60_000;     // after a block: the app's boxes are read as it changes
+    private final java.util.Map<String, Long> blockedAt = new java.util.HashMap<>();
+    private java.util.Set<String> toRestart;
+    private final Runnable screenCheck = this::checkScreen;
+
+    private android.content.SharedPreferences blockedPrefs() { return getSharedPreferences(BLOCKED_IN, MODE_PRIVATE); }
+
+    /** Apps to start afresh (kept over a restart of the phone, which brings back the recent apps). */
+    private java.util.Set<String> toRestart() {
+        if (toRestart == null) toRestart = new java.util.HashSet<>(blockedPrefs().getStringSet("apps", new java.util.HashSet<>()));
+        return toRestart;
     }
 
-    private void checkFeedSearch() {
+    private void blockedIn(String pkg) {
+        sayBlocked();
+        if (pkg.isEmpty()) return;
+        blockedAt.put(pkg, SystemClock.elapsedRealtime());
+        if (toRestart().add(pkg)) blockedPrefs().edit().putStringSet("apps", new java.util.HashSet<>(toRestart())).apply();
+        // Opened again before it had closed: there may be no event left to notice that by.
+        h.postDelayed(screenCheck, SETTLE + 100);
+    }
+
+    private boolean blockedLately(String pkg) {
+        Long at = blockedAt.get(pkg);
+        return at != null && SystemClock.elapsedRealtime() - at < WATCH;
+    }
+
+    private void queueScreenCheck(long delay) {
+        if (!h.hasCallbacks(screenCheck)) h.postDelayed(screenCheck, delay);
+    }
+
+    /** The app in front: start it afresh if porn was blocked in it, else read its search boxes. */
+    private void checkScreen() {
         try {
             AccessibilityNodeInfo r = getRootInActiveWindow();
-            if (r == null || r.getPackageName() == null || !FEED_APPS.contains(r.getPackageName().toString())) return;
-            String q = searchedFor(r);
-            if (!isPorn(q, true, true, true)) return;
-            // Back first, so the app doesn't open on the same results again.
+            if (r == null || r.getPackageName() == null) return;
+            String pkg = r.getPackageName().toString();
+            if (pkg.equals(getPackageName())) return;
+            Long at = blockedAt.get(pkg);
+            long since = at == null ? Long.MAX_VALUE : SystemClock.elapsedRealtime() - at;
+            if (since < SETTLE) { queueScreenCheck(SETTLE - since + 50); return; }
+            if (toRestart().remove(pkg)) {
+                blockedPrefs().edit().putStringSet("apps", new java.util.HashSet<>(toRestart())).apply();
+                if (startAfresh(pkg)) { h.removeCallbacks(screenCheck); queueScreenCheck(1500); return; }
+            }
+            if (!pornSearchOn(r, pkg)) return;
+            // Back first, so the app leaves the results even where it can't be started afresh.
             performGlobalAction(GLOBAL_ACTION_BACK);
             h.postDelayed(() -> performGlobalAction(GLOBAL_ACTION_HOME), 400);
-            sayBlocked();
+            blockedIn(pkg);
         } catch (Exception ignored) {}
     }
 
-    /** What the search box on screen says, when it isn't being typed in (typed() reads that). */
-    private static String searchedFor(AccessibilityNodeInfo root) {
+    /** Opens the app at its first screen, everything it had open closed. */
+    private boolean startAfresh(String pkg) {
+        try {
+            android.content.Intent i;
+            if (CHROME.equals(pkg)) {
+                // Chrome brings its tabs back by itself: load Google in the open tab instead
+                // (its own name as the sender means "this tab").
+                i = new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://www.google.com/")).setPackage(pkg);
+                i.putExtra(android.provider.Browser.EXTRA_APPLICATION_ID, pkg);
+                i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+            } else {
+                i = getPackageManager().getLaunchIntentForPackage(pkg);
+                if (i == null) return false;
+                i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK);
+            }
+            startActivity(i);
+            return true;
+        } catch (Exception e) { return false; }
+    }
+
+    private static final Pattern SEARCHY = Pattern.compile("search|query", Pattern.CASE_INSENSITIVE);
+
+    private static final Pattern RESULT_TAB = Pattern.compile("(top|latest|people|media|lists|posts|communities|comments|profiles)(,.*)?", Pattern.CASE_INSENSITIVE);
+
+    /** Does a search box on this screen hold a porn search? (typed() reads what is being typed.) */
+    private boolean pornSearchOn(AccessibilityNodeInfo root, String pkg) {
+        boolean feedApp = FEED_APPS.contains(pkg), feed = feedApp || onFeed(pkg), lately = blockedLately(pkg);
+        boolean typing = SystemClock.elapsedRealtime() - lastTyped < 3000;
         java.util.ArrayDeque<AccessibilityNodeInfo> todo = new java.util.ArrayDeque<>();
         todo.add(root);
+        // X's and Reddit's results: the search can be plain text at the top, without a name to know it
+        // by, so there the tabs under it (Top, Latest, Communities...) say it's a results page.
+        int tabs = 0, top = feedApp ? screen().height() / 8 : 0;
+        boolean heading = false;
         // The box is near the top of the screen's tree, so a part of it is enough.
-        for (int seen = 0; !todo.isEmpty() && seen < 400; seen++) {
+        for (int seen = 0; !todo.isEmpty() && seen < (feedApp ? 800 : 400); seen++) {
             AccessibilityNodeInfo n = todo.poll();
-            String id = n.getViewIdResourceName() == null ? "" : n.getViewIdResourceName();
-            boolean hint = android.os.Build.VERSION.SDK_INT >= 26 && n.isShowingHintText();
-            if ((n.isEditable() || SEARCH_BOX_ID.matcher(id).find()) && !n.isPassword() && !n.isFocused() && !hint
-                && n.getText() != null && n.getText().length() > 0) return n.getText().toString();
+            if (feedApp && n.isVisibleToUser() && !n.isPassword()) {
+                for (CharSequence c : new CharSequence[]{ n.getText(), n.getContentDescription() }) {
+                    if (c == null || c.length() == 0 || c.length() > 80) continue;
+                    if (RESULT_TAB.matcher(c.toString().trim()).matches()) { tabs++; break; }
+                    if (heading) continue;
+                    Rect b = new Rect(); n.getBoundsInScreen(b);
+                    heading = b.bottom > 0 && b.centerY() < top && !(typing && n.isFocused()) && isPorn(c.toString(), true, true, true);
+                }
+                if (heading && tabs >= 2) return true;
+            }
             for (int i = 0; i < n.getChildCount(); i++) { AccessibilityNodeInfo c = n.getChild(i); if (c != null) todo.add(c); }
+            CharSequence t = n.getText();
+            if (t == null || t.length() == 0 || t.length() > 300 || n.isPassword()) continue;
+            if (android.os.Build.VERSION.SDK_INT >= 26 && n.isShowingHintText()) continue;
+            String id = n.getViewIdResourceName() == null ? "" : n.getViewIdResourceName();
+            boolean sent = !(typing && n.isFocused());
+            if (CHROME.equals(pkg) && id.endsWith("/url_bar")) {
+                if (!n.isFocused() && pornAddress(t.toString())) return true;
+                continue;
+            }
+            boolean box = SEARCH_BOX_ID.matcher(id).find();
+            // An app's other boxes (a note's title, a message) are left alone, unless porn was just
+            // typed in this app or it's X or Reddit.
+            if (!box && n.isEditable()) box = feedApp || lately || SEARCHY.matcher(id).find()
+                || (n.getHintText() != null && SEARCHY.matcher(n.getHintText()).find())
+                || (n.getContentDescription() != null && SEARCHY.matcher(n.getContentDescription()).find());
+            if (box && isPorn(t.toString(), feed, true, sent)) return true;
         }
-        return "";
+        return false;
+    }
+
+    /** A porn search in the address of the page Chrome shows. */
+    private boolean pornAddress(String address) {
+        try {
+            android.net.Uri u = android.net.Uri.parse(address.contains("://") ? address : "https://" + address);
+            boolean feed = FEED_SITE.matcher(address.trim()).matches();
+            for (String k : new String[]{ "q", "p", "query", "text", "search_query" })
+                if (isPorn(u.getQueryParameter(k), feed, true, true)) return true;
+            java.util.List<String> path = u.getPathSegments();
+            if (!feed || path.size() < 2) return false;
+            // X's hashtags, and Reddit's communities by name (r/sex alone is no search).
+            return ("hashtag".equals(path.get(0)) && isPorn(path.get(1), true, true, true))
+                || ("r".equals(path.get(0)) && isPorn(path.get(1), true, true, false));
+        } catch (Exception e) { return false; }
     }
 
     @Override public void onAccessibilityEvent(AccessibilityEvent e) {
         if (e == null) return;
         String from = e.getPackageName() == null ? "" : e.getPackageName().toString();
         if (e.getEventType() == AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED) { typed(e, from); return; }
-        if (FEED_APPS.contains(from)) queueFeedCheck();
+        // An app coming to the front; and X, Reddit, Chrome and apps where porn was just blocked, as they change.
+        if (toRestart().contains(from)) queueScreenCheck(100);
+        else if (e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) queueScreenCheck(400);
+        else if (FEED_APPS.contains(from) || CHROME.equals(from) || blockedLately(from)) queueScreenCheck(1000);
         // Screen time on a child's phone: which app is in front.
         if (e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && FamilyMode.prefs(this).getBoolean("child", false))
             ScreenTime.foreground(this, from);

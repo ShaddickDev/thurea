@@ -44,6 +44,13 @@ Each release's section below is used as its GitHub release notes (`release/publi
 - **After a restart** the protection that needs no network is back first, without waiting for one.
 - **The relay** can't be filled up by forged addresses.
 
+### Porn searches: gone when you open the app again
+- **An app where a porn search was blocked starts afresh on Android.** It used to be sent to the
+  background with the search still open, so opening it again showed the results. Chrome opens
+  Google in that tab instead. Only the app's name is remembered, never the search.
+- **Search boxes are read when an app comes to the front**, not only while you type, and in Chrome
+  the address of the open page is read too.
+
 ### YouTube and Twitch update without getting in your way (Android)
 - **An update never closes the app you're watching.** A finished update waits until the app isn't on
   screen (also not in a corner) and nothing is playing, then installs by itself.
