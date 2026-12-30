@@ -133,6 +133,17 @@ pub(crate) fn resolve(peers: &[String], port: u16) -> Vec<SocketAddr> {
         .collect()
 }
 
+/// How long a relay's looked-up address is used, and how soon a failed lookup is tried again
+/// (Thurea often starts before the network is up).
+pub(crate) fn lookup_again(found: bool) -> Duration {
+    Duration::from_secs(if found { 300 } else { 30 })
+}
+
+/// The relay's address, of the kind (IPv4 or IPv6) our socket can send to.
+pub(crate) fn resolve_relay(relay: &str, ipv4: bool) -> Option<SocketAddr> {
+    resolve(&[relay.to_string()], relay::PORT).into_iter().find(|a| a.is_ipv4() == ipv4)
+}
+
 /// Runs until `stop` is set. Errors only if the socket can't be opened.
 pub fn run(cfg: &NodeConfig, host: &mut dyn Host, stop: &AtomicBool) -> io::Result<()> {
     let sock = UdpSocket::bind((cfg.bind, cfg.port))?;
@@ -152,7 +163,7 @@ pub fn run(cfg: &NodeConfig, host: &mut dyn Host, stop: &AtomicBool) -> io::Resu
     let room = relay::room(&cfg.key);
     let relay_name = |p: &Policy| cfg.relay.clone().or_else(|| p.relay.clone()).filter(|r| !r.trim().is_empty());
     let mut relay_for = relay_name(&host.policy());
-    let mut relay_addr = relay_for.as_ref().and_then(|r| resolve(&[r.clone()], relay::PORT).into_iter().next());
+    let mut relay_addr = relay_for.as_ref().and_then(|r| resolve_relay(r, cfg.bind.is_ipv4()));
 
     let send = |mesh: &mut Mesh, body: Body, to: &[SocketAddr], via: Option<SocketAddr>| {
         let pkt = mesh::seal(&cfg.key, &mesh.message(body, now_ms()));
@@ -166,9 +177,10 @@ pub fn run(cfg: &NodeConfig, host: &mut dyn Host, stop: &AtomicBool) -> io::Resu
 
     while !stop.load(Ordering::Relaxed) {
         let wanted = relay_name(&host.policy());
-        if addrs_at.elapsed() > Duration::from_secs(300) || wanted != relay_for {
+        let found = (wanted.is_none() || relay_addr.is_some()) && (cfg.peers.is_empty() || !addrs.is_empty());
+        if addrs_at.elapsed() > lookup_again(found) || wanted != relay_for {
             addrs = resolve(&cfg.peers, cfg.port); // names may move (DHCP, VPN)
-            relay_addr = wanted.as_ref().and_then(|r| resolve(&[r.clone()], relay::PORT).into_iter().next());
+            relay_addr = wanted.as_ref().and_then(|r| resolve_relay(r, cfg.bind.is_ipv4()));
             relay_for = wanted;
             addrs_at = Instant::now();
         }
@@ -331,6 +343,14 @@ mod tests {
     use super::*;
     use crate::status::Check;
     use std::sync::{Arc, Mutex};
+
+    #[test]
+    fn the_relays_address_fits_the_socket() {
+        assert_eq!(resolve_relay("127.0.0.1", true), Some(SocketAddr::from(([127, 0, 0, 1], relay::PORT))));
+        assert_eq!(resolve_relay("[::1]:5", true), None, "an IPv4 socket can't send to IPv6");
+        assert!(resolve_relay("[::1]:5", false).is_some());
+        assert!(lookup_again(false) < lookup_again(true), "a failed lookup is tried again soon");
+    }
 
     struct TestHost {
         report: Report,

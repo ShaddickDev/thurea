@@ -7,6 +7,7 @@ use serde::Serialize;
 use thurea_core::family::Request;
 use thurea_core::mesh::{Body, Event, Mesh};
 use thurea_core::net::{self, Host, NodeConfig};
+use thurea_core::policy::write_atomic;
 use thurea_core::{Policy, Report, State};
 use std::sync::atomic::AtomicBool;
 use std::time::{Duration, Instant, SystemTime};
@@ -64,6 +65,34 @@ struct Desktop {
     buddies: Option<crate::buddies::Buddies>,
 }
 
+/// The largest file taken from the submit folder.
+const SUBMISSION_MAX: u64 = 4 << 20;
+
+/// Reads a file from the submit folder. Anyone on this computer can put things there, so only a
+/// plain file is read: a pipe would block the service forever, and a link to a device or a huge
+/// file would fill its memory.
+fn read_submission(path: &std::path::Path) -> Option<String> {
+    use std::io::Read;
+    if !std::fs::symlink_metadata(path).ok()?.is_file() {
+        return None;
+    }
+    let mut open = std::fs::OpenOptions::new();
+    open.read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        open.custom_flags(0o4000); // O_NONBLOCK: swapped for a pipe since the look above
+    }
+    let f = open.open(path).ok()?;
+    let m = f.metadata().ok()?;
+    if !m.is_file() || m.len() > SUBMISSION_MAX {
+        return None;
+    }
+    let mut text = String::new();
+    f.take(SUBMISSION_MAX).read_to_string(&mut text).ok()?;
+    Some(text)
+}
+
 impl Desktop {
     /// Takes what was dropped in the submit folder: a newer parent-signed policy, or a
     /// "make this computer a parent's" request. Returns true if the policy changed.
@@ -73,11 +102,21 @@ impl Desktop {
         for f in dir.flatten() {
             let path = f.path();
             let name = f.file_name().to_string_lossy().into_owned();
-            let text = std::fs::read_to_string(&path).unwrap_or_default();
-            let _ = std::fs::remove_file(&path);
-            if text.len() > 4 << 20 {
+            if name.starts_with('.') {
+                // Still being written (`write_submission` renames it when it's whole), or left
+                // behind by something that stopped halfway.
+                let old = f.metadata().and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).is_some_and(|a| a > Duration::from_secs(600));
+                if old {
+                    let _ = std::fs::remove_file(&path);
+                }
                 continue;
             }
+            let text = read_submission(&path);
+            let _ = std::fs::remove_file(&path);
+            let Some(text) = text else {
+                eprintln!("thurea: ignored {name}: not a plain file of a sensible size");
+                continue;
+            };
             if name.ends_with(".policy.json") {
                 if let Ok(p) = Policy::from_json(&text) {
                     if thurea_core::mesh::newer(&p, &self.policy) && self.policy.accepts(&p).is_ok() {
@@ -101,9 +140,11 @@ impl Desktop {
                 }
             } else if name.ends_with(".ask.json") {
                 if let Ok(r) = serde_json::from_str::<Request>(&text) {
-                    if r.device == self.cfg.id && !self.asks.iter().any(|a| a.item == r.item) {
+                    if r.device == self.cfg.id && !self.asks.iter().any(|a| a.item == r.item && a.child == r.child) {
+                        // A parent who uses this same computer sees it here too.
+                        crate::family::received(&r, &self.policy);
                         self.asks.push(r);
-                        let _ = std::fs::write(config::state_dir().join("asks.json"), serde_json::to_string(&self.asks).unwrap());
+                        let _ = write_atomic(&config::state_dir().join("asks.json"), serde_json::to_string(&self.asks).unwrap().as_bytes());
                     }
                 }
             }
@@ -328,7 +369,9 @@ pub fn run(mesh_only: bool) -> Result<(), String> {
             Ok(()) => return Ok(()),
             Err(e) => {
                 eprintln!("thurea: mesh socket: {e}; retrying in 10 s");
-                host.local_report(); // keep enforcing even without the mesh
+                // Keep enforcing even without the mesh: children's screen time included.
+                host.tick();
+                host.local_report();
                 std::thread::sleep(Duration::from_secs(10));
             }
         }
@@ -385,4 +428,24 @@ pub fn watch() -> Result<(), String> {
     let mut host = Observer { policy: config::load_policy() };
     println!("Watching the household on UDP {} (policy v{}). Ctrl+C to stop.", node.port, host.policy.version);
     net::run(&node, &mut host, &AtomicBool::new(false)).map_err(|e| e.to_string())
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_plain_files_are_taken_from_the_submit_folder() {
+        let d = std::env::temp_dir().join(format!("thurea-submit-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(d.join("a.json"), "{}").unwrap();
+        assert_eq!(read_submission(&d.join("a.json")).as_deref(), Some("{}"));
+        std::os::unix::fs::symlink("/dev/zero", d.join("link.json")).unwrap();
+        assert!(read_submission(&d.join("link.json")).is_none());
+        assert!(std::process::Command::new("mkfifo").arg(d.join("pipe.json")).status().unwrap().success());
+        assert!(read_submission(&d.join("pipe.json")).is_none(), "a pipe doesn't block the service");
+        std::fs::File::create(d.join("big.json")).unwrap().set_len(SUBMISSION_MAX + 1).unwrap();
+        assert!(read_submission(&d.join("big.json")).is_none());
+        std::fs::remove_dir_all(&d).unwrap();
+    }
 }

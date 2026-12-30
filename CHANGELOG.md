@@ -4,12 +4,30 @@ Each release's section below is used as its GitHub release notes (`release/publi
 
 ## 1.1.10
 
-### Porn searches: gone when you open the app again
-- **An app where a porn search was blocked starts afresh on Android.** It used to be sent to the
-  background with the search still open, so opening it again showed the results. Chrome opens
-  Google in that tab instead. Only the app's name is remembered, never the search.
-- **Search boxes are read when an app comes to the front**, not only while you type, and in Chrome
-  the address of the open page is read too.
+### Bugs fixed: family rules on computers
+- **"Ask a parent" from a computer reaches the parents.** When a child asked for a site from their
+  account on a shared computer, every other device dropped the request, and a parent using that same
+  computer never saw it either.
+- **A computer marked as a child's own device follows the child's rules.** Before, that changed
+  nothing unless each account was given to the child as well.
+- **Windows: screen time, bedtime and "Lock now" work on more PCs**: with account names that have
+  spaces, with Windows in another language, and on editions without the "query user" command.
+- **"Lock now" locks every account a child has** on a computer, not just the first.
+- **Screen time keeps counting when the household connection can't start**, and today's minutes
+  aren't lost if the computer stops while they are being saved.
+- **A child's account is recognised by the system's own account**, not by a name a program can be
+  started with.
+- A misspelt child's name is an error in `thurea family` commands, instead of quietly making up a child.
+
+### Bugs fixed: updates and connections
+- **Windows updates no longer get stuck on Thurea's own running program** (the household service and
+  the browsers' helper), which could stop an update from installing.
+- **The relay is found again within 30 seconds** if it couldn't be looked up when Thurea started,
+  instead of 5 minutes, and a relay that also has an IPv6 address works.
+- **Changes handed to Thurea's service aren't lost** when it looks while one is still being written, and
+  nothing put in that folder can make the service hang.
+- **Android**: an app store download that was interrupted can be started again.
+- Windows: the verse of the day changes at your midnight, not at midnight UTC.
 
 ### YouTube and Twitch update without getting in your way (Android)
 - **An update never closes the app you're watching.** A finished update waits until the app isn't on
@@ -28,6 +46,13 @@ Each release's section below is used as its GitHub release notes (`release/publi
   child's phone a parent approves the new MicroG once, like any new app.
 - An update is never swapped for an older version by itself, which would remove your downloads.
 - An update cut off by a restart is picked up again, and Thurea's own update waits until patching is done.
+
+### Porn searches: gone when you open the app again
+- **An app where a porn search was blocked starts afresh on Android.** It used to be sent to the
+  background with the search still open, so opening it again showed the results. Chrome opens
+  Google in that tab instead. Only the app's name is remembered, never the search.
+- **Search boxes are read when an app comes to the front**, not only while you type, and in Chrome
+  the address of the open page is read too.
 
 ## 1.1.9
 
