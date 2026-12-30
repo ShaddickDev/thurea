@@ -1276,6 +1276,20 @@ pub extern "system" fn Java_com_thurea_guard_Native_morphePlan<'l>(mut env: JNIE
     out(&mut env, r)
 }
 
+/// The patches and Manager versions to try, in order: see `morphe::attempts`.
+#[no_mangle]
+pub extern "system" fn Java_com_thurea_guard_Native_morpheAttempts<'l>(mut env: JNIEnv<'l>, _: JClass<'l>, patches: JString<'l>, manager: JString<'l>, good_patches: JString<'l>, good_manager: JString<'l>, skip: JString<'l>, ours: jboolean) -> jstring {
+    let (p, m, gp, gm, s) = (jstr(&mut env, &patches), jstr(&mut env, &manager), jstr(&mut env, &good_patches), jstr(&mut env, &good_manager), jstr(&mut env, &skip));
+    let r = morphe::attempts(&p, &m, &gp, &gm, &s, ours != JNI_FALSE).to_string();
+    out(&mut env, r)
+}
+
+/// "back", "official" or "tell": see `morphe::crashed`.
+#[no_mangle]
+pub extern "system" fn Java_com_thurea_guard_Native_morpheCrashed<'l>(mut env: JNIEnv<'l>, _: JClass<'l>, days: jlong, has_previous: jboolean) -> jstring {
+    out(&mut env, morphe::crashed(days, has_previous != JNI_FALSE).to_string())
+}
+
 /// APKMirror steps for `app`: "release" (a = version) or "variant" (a = page, b = version,
 /// c = the phone as JSON: `{"abis", "sdk", "dpi"}`, or just its ABIs). The download pages after that are as for Twitch (`apkmirror`).
 #[no_mangle]

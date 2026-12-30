@@ -46,6 +46,14 @@ Each release's section below is used as its GitHub release notes (`release/publi
   agents working on Thurea are told to refuse any change that loosens filtering.
 - The porn-site list update never drops a site that is already blocked.
 
+### YouTube keeps working when a patch breaks (Android)
+- **A new build that keeps crashing is undone**: Thurea keeps the YouTube and YouTube Music that
+  worked before and puts it back, or the official app if there is none, then waits for newer patches.
+- **"Go back"** in Pinned apps does the same by hand, for a build that opens but doesn't work well.
+- **A broken patcher release doesn't stop patching**: Thurea tries again with the last one that worked.
+- An update Android refuses no longer costs you the app: the version from before is put back, and
+  the update is tried again. An install cut off by a restart is picked up again too.
+
 ### A child's device stays a child's
 - **When something goes wrong on a child's phone, it stays in child mode.** A damaged file, or
   Thurea's 15-minute check starting before the family's rules were read, could make the phone look

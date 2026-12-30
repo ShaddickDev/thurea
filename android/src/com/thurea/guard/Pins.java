@@ -38,7 +38,9 @@ import org.json.JSONObject;
  *
  * Recovery: every installed build is also kept in Thurea's private storage (pin-backup/), so
  * Repair / Pin again work on the phone alone — no computer needed. A pinned app or MicroG-RE
- * that goes missing is reinstalled from the backup automatically.
+ * that goes missing is reinstalled from the backup automatically. When Thurea installs a newer
+ * build it patched, the one before it is kept too (<app>.prev), so a build that turns out not to
+ * work can be undone (goBack).
  */
 final class Pins {
     static final String[] APPS = { "youtube", "music", "twitch" };
@@ -91,6 +93,23 @@ final class Pins {
     }
 
     static String backupVersion(Context c, String app) { return prefs(c).getString(app + ".bk.version", "?"); }
+
+    /** The build before the one in the backup: what "Go back" installs. */
+    static File previous(Context c, String app) { return new File(new File(c.getFilesDir(), "pin-backup"), app + ".prev.apk"); }
+
+    static boolean hasPrevious(Context c, String app) { return previous(c, app).isFile() && prefs(c).contains(app + ".prev.package"); }
+
+    static String previousVersion(Context c, String app) { return prefs(c).getString(app + ".prev.version", "?"); }
+
+    private static final String[] ABOUT = { "package", "official", "version", "patches" };
+
+    /** Forgets the previous build (it's the one in use again, or the phone needs the room). */
+    static void dropPrevious(Context c, String app) {
+        previous(c, app).delete();
+        SharedPreferences.Editor e = prefs(c).edit();
+        for (String k : ABOUT) e.remove(app + ".prev." + k);
+        e.commit();
+    }
 
     static boolean busy(Context c) { return !prefs(c).getString("queue", "").isEmpty(); }
 
@@ -194,7 +213,8 @@ final class Pins {
             if (v == null) v = "?";
             for (String[] kv : new String[][]{ { "package", pkg }, { "official", official }, { "version", v }, { "patches", "Morphe" } })
                 e.putString("new." + app + "." + kv[0], kv[1]);
-            e.putString("new." + app + ".src", staged.getPath()).putBoolean("new." + app + ".fresh", false);
+            e.putString("new." + app + ".src", staged.getPath()).putBoolean("new." + app + ".fresh", false)
+             .remove("new." + app + ".source").remove("new." + app + ".back");
             try { dpm.setUninstallBlocked(a, pkg, true); } catch (Exception ignored) {}
             if (!official.isEmpty()) { try { dpm.setApplicationHidden(a, official, true); } catch (Exception ignored) {} }
             queue.add(app);
@@ -261,7 +281,8 @@ final class Pins {
         SharedPreferences.Editor e = prefs(c).edit().putString("queue", String.join(",", queue)).putString("log", skipped.toString());
         for (String k : p.stringPropertyNames()) e.putString("new." + k, p.getProperty(k));
         for (String k : new String[]{ "microg", "youtube", "music" })
-            if (p.getProperty(k + ".apk") != null) e.putString("new." + k + ".src", new File(dir(c), p.getProperty(k + ".apk")).getPath()).remove("new." + k + ".fresh");
+            if (p.getProperty(k + ".apk") != null) e.putString("new." + k + ".src", new File(dir(c), p.getProperty(k + ".apk")).getPath()).remove("new." + k + ".fresh")
+                .remove("new." + k + ".source").remove("new." + k + ".back");
         e.apply();
         next(c);
         List<String> names = new ArrayList<>();
@@ -274,6 +295,7 @@ final class Pins {
         SharedPreferences sp = prefs(c);
         String q = sp.getString("queue", "");
         if (q.isEmpty()) { finish(c); return; }
+        sp.edit().putLong("queue.at", System.currentTimeMillis()).commit();
         String item = q.split(",")[0];
         String pkg = "microg".equals(item) ? MICROG : sp.getString("new." + item + ".package", null);
         String src = sp.getString("new." + item + ".src", null);
@@ -327,6 +349,21 @@ final class Pins {
         next(c);
     }
 
+    /**
+     * An install Android never answered (the phone restarted, or Thurea was updated, halfway):
+     * without this the queue stays busy for good and nothing is repaired or patched again. After 20
+     * minutes it's dropped; enforce() then puts back an app that was removed for its new build.
+     */
+    static String unstick(Context c) {
+        SharedPreferences sp = prefs(c);
+        if (!busy(c)) return "";
+        long now = System.currentTimeMillis(), at = sp.getLong("queue.at", 0);
+        if (at == 0 || at > now) { sp.edit().putLong("queue.at", now).commit(); return ""; }     // only just queued: count from here
+        if (now - at < 20 * 60_000L) return "";
+        sp.edit().remove("queue").remove("queue.at").remove("repairing").remove("log").commit();
+        return "! An app install was interrupted — Thurea is checking the pinned apps again\n";
+    }
+
     private static boolean keep(File from, File to) {
         to.getParentFile().mkdirs();
         try (InputStream in = new FileInputStream(from); OutputStream out = new FileOutputStream(to)) {
@@ -336,10 +373,28 @@ final class Pins {
         } catch (Exception e) { to.delete(); return false; }
     }
 
-    /** A finished install: promote its staged backup copy. */
+    /**
+     * A finished install: promote its staged backup copy. The build it replaces becomes the
+     * previous one if Thurea patched both, unless this install was itself going back to it.
+     */
     private static void promote(Context c, String item) {
-        File staged = new File(backup(c, item).getPath() + ".new");
-        if (staged.isFile()) staged.renameTo(backup(c, item));
+        File bk = backup(c, item), staged = new File(bk.getPath() + ".new");
+        if (!staged.isFile()) return;
+        SharedPreferences sp = prefs(c);
+        boolean back = sp.getBoolean("new." + item + ".back", false);
+        if (!back && "thurea".equals(sp.getString("new." + item + ".source", "")) && "thurea".equals(sp.getString(item + ".source", ""))
+                && hasBackup(c, item) && isPinned(c, item)
+                && !(same(sp, item, "version") && same(sp, item, "patches")) && bk.renameTo(previous(c, item))) {
+            SharedPreferences.Editor e = sp.edit();
+            for (String k : ABOUT) e.putString(item + ".prev." + k, sp.getString(item + ".bk." + k, ""));
+            e.commit();
+        }
+        if (staged.renameTo(bk) && back) dropPrevious(c, item);
+    }
+
+    /** Is the new build's `k` the same as the backup's? */
+    private static boolean same(SharedPreferences sp, String item, String k) {
+        return sp.getString("new." + item + "." + k, "").equals(sp.getString(item + ".bk." + k, ""));
     }
 
     /**
@@ -352,16 +407,45 @@ final class Pins {
         if (busy(c)) return "Already working on it…";
         if (!hasBackup(c, app)) return "No backup of " + label(app) + " on the phone." + (selfPatched(c, app) ? " Patch it again in its manager." : " Plug into the computer and run thurea-pin.sh push.");
         SharedPreferences sp = prefs(c);
-        String pkg = sp.getString(app + ".bk.package", "");
-        String have = installedVersion(c, pkg);
-        boolean fresh = have != null && !have.equals(backupVersion(c, app));
+        reinstall(c, app, "bk", backup(c, app));
+        return (isPinned(c, app) ? "Repairing " : "Pinning ") + label(app) + " " + backupVersion(c, app) + "…";
+    }
+
+    /**
+     * Puts back the build before the current one, which doesn't work. Its Morphe patches release is
+     * skipped from then on (Morphe.skip), so the next check doesn't install it again.
+     */
+    static String goBack(Context c, String app) {
+        if (!Policy.isOwner(c)) return "Thurea isn't the device owner — can't go back.";
+        if (busy(c)) return "Already working on it…";
+        if (!hasPrevious(c, app)) return "No earlier " + label(app) + " on the phone.";
+        Morphe.skip(c, app);
+        reinstall(c, app, "prev", previous(c, app));
+        return "Going back to " + label(app) + " " + previousVersion(c, app) + "…";
+    }
+
+    /** Queues a build kept on the phone (`which`: "bk" or "prev"), and MicroG-RE if it's missing. */
+    private static void reinstall(Context c, String app, String which, File from) {
+        SharedPreferences sp = prefs(c);
+        String have = installedVersion(c, sp.getString(app + "." + which + ".package", ""));
+        boolean fresh = have != null && !have.equals(sp.getString(app + "." + which + ".version", "?"));
         SharedPreferences.Editor e = sp.edit();
-        for (String k : new String[]{ "package", "official", "version", "patches" }) e.putString("new." + app + "." + k, sp.getString(app + ".bk." + k, ""));
-        e.putString("new." + app + ".src", backup(c, app).getPath()).putBoolean("new." + app + ".fresh", fresh);
+        for (String k : ABOUT) e.putString("new." + app + "." + k, sp.getString(app + "." + which + "." + k, ""));
+        e.putString("new." + app + ".src", from.getPath()).putBoolean("new." + app + ".fresh", fresh)
+         .remove("new." + app + ".source").putBoolean("new." + app + ".back", "prev".equals(which));
         e.putString("new.microg.src", backup(c, "microg").getPath());
         e.putString("queue", needsMicrog(app) ? "microg," + app : app).putString("log", "").putString("repairing", app).commit();
         next(c);
-        return (isPinned(c, app) ? "Repairing " : "Pinning ") + label(app) + " " + backupVersion(c, app) + "…";
+    }
+
+    /**
+     * The pinned app keeps crashing and there's no earlier build to go back to: removes it and
+     * brings the official one back, until newer patches are out (Morphe.skip was called). Unlike
+     * unpinning, automatic patching stays on.
+     */
+    static void officialForNow(Context c, String app) {
+        prefs(c).edit().putBoolean(app + ".fallback", true).commit();
+        unpin(c, app);
     }
 
     /** One queued item finished (from PinReceiver). */
@@ -370,6 +454,11 @@ final class Pins {
         DevicePolicyManager dpm = c.getSystemService(DevicePolicyManager.class);
         ComponentName a = Policy.admin(c);
         StringBuilder log = new StringBuilder(sp.getString("log", ""));
+        boolean restore = false;        // install the backup next: the new build failed and the old one is gone
+        // Is the backup now the build just installed? (Not if copying it failed: the phone may be full.)
+        boolean kept = ok && !"microg".equals(item) && (new File(backup(c, item).getPath() + ".new").isFile()
+            || backup(c, item).getPath().equals(sp.getString("new." + item + ".src", "")));
+        if (ok && !"microg".equals(item)) promote(c, item);     // (writes prefs of its own, so before the editor below)
         SharedPreferences.Editor e = sp.edit();
         if ("microg".equals(item)) {
             if (ok) {
@@ -389,10 +478,9 @@ final class Pins {
         } else {
             String pkg = sp.getString("new." + item + ".package", "");
             if (ok) {
-                promote(c, item);
                 try { dpm.setUninstallBlocked(a, pkg, true); } catch (Exception ignored) {}
                 String official = sp.getString("new." + item + ".official", "");
-                for (String k : new String[]{ "package", "official", "version", "patches" })
+                if (kept) for (String k : ABOUT)
                     e.putString(item + ".bk." + k, sp.getString("new." + item + "." + k, ""));
                 if (!official.isEmpty()) { try { dpm.setApplicationHidden(a, official, true); } catch (Exception ignored) {} }
                 e.putString(item + ".package", pkg)
@@ -401,20 +489,35 @@ final class Pins {
                  .putString(item + ".patches", sp.getString("new." + item + ".patches", "?"))
                  .putLong(item + ".since", System.currentTimeMillis())
                  .remove(item + ".warned");
+                String source = sp.getString("new." + item + ".source", null);
+                if (source != null) e.putString(item + ".source", source);
+                if (!"twitch".equals(item) && "thurea".equals(source == null ? sp.getString(item + ".source", "") : source))
+                    Morphe.installed(c, item, sp.getString("new." + item + ".version", "?"), sp.getString("new." + item + ".patches", ""));
                 log.append("✓ ").append(label(item)).append(' ').append(sp.getString("new." + item + ".version", ""))
                    .append(" pinned (official app hidden until you unpin)\n");
             } else {
                 new File(backup(c, item).getPath() + ".new").delete();
                 log.append("! ").append(label(item)).append(" failed: ").append(msg).append('\n');
-                // Never leave you without the app: if the pinned one is gone, bring back the official one.
-                if (isPinned(c, item) && !installed(c, sp.getString(item + ".package", ""))) {
+                boolean gone = isPinned(c, item) && !installed(c, sp.getString(item + ".package", ""));
+                boolean wasNew = sp.contains("new." + item + ".source");       // a new build, not a repair or going back
+                if (wasNew && !"twitch".equals(item)) Morphe.notInstalled(c, item, msg);
+                // Never leave you without the app: if the pinned one is gone (it was removed to make
+                // way), put back the build from before; failing that, bring back the official one.
+                if (gone && wasNew && hasBackup(c, item)) {
+                    restore = true;
+                    for (String k : ABOUT) e.putString("new." + item + "." + k, sp.getString(item + ".bk." + k, ""));
+                    e.putString("new." + item + ".src", backup(c, item).getPath());
+                    log.append("  Putting ").append(label(item)).append(' ').append(backupVersion(c, item)).append(" back.\n");
+                } else if (gone) {
                     try { dpm.setApplicationHidden(a, sp.getString(item + ".official", ""), false); } catch (Exception ignored) {}
                     e.remove(item + ".package");
                     log.append("  The official ").append(label(item)).append(" is back for now.\n");
                 }
             }
         }
+        e.remove("new." + item + ".source").remove("new." + item + ".back").remove("new." + item + ".fresh");
         String q = sp.getString("queue", "");
+        if (restore) { e.putString("log", log.toString()).commit(); next(c); return; }    // the same item again, from its backup
         int comma = q.indexOf(',');
         e.putString("queue", comma < 0 ? "" : q.substring(comma + 1)).putString("log", log.toString()).commit();
         next(c);
@@ -423,7 +526,7 @@ final class Pins {
     private static void finish(Context c) {
         String log = prefs(c).getString("log", "");
         result(c, log);
-        prefs(c).edit().remove("log").remove("repairing").apply();
+        prefs(c).edit().remove("log").remove("repairing").remove("queue.at").apply();
         for (File f : dir(c).listFiles() == null ? new File[0] : dir(c).listFiles()) if (f.getName().endsWith(".apk")) f.delete();
         notify(c, 3, "Pinned apps", log.trim().isEmpty() ? "Done." : log.trim());
     }
@@ -448,6 +551,8 @@ final class Pins {
     static void unpinned(Context c, String app, boolean ok, String msg) {
         SharedPreferences sp = prefs(c);
         DevicePolicyManager dpm = c.getSystemService(DevicePolicyManager.class);
+        boolean fallback = sp.getBoolean(app + ".fallback", false);
+        sp.edit().remove(app + ".fallback").commit();
         if (!ok) {
             try { dpm.setUninstallBlocked(Policy.admin(c), sp.getString(app + ".package", ""), true); } catch (Exception ignored) {}
             notify(c, 3, "Unpin failed", label(app) + ": " + msg);
@@ -456,6 +561,16 @@ final class Pins {
         try { dpm.setApplicationHidden(Policy.admin(c), sp.getString(app + ".official", ""), false); } catch (Exception ignored) {}
         sp.edit().remove(app + ".package").remove(app + ".official").remove(app + ".version").remove(app + ".patches").remove(app + ".since")
           .remove(app + ".warned").remove(app + ".source").commit();
+        dropPrevious(c, app);
+        if (fallback) {        // the patched build kept crashing: don't offer it again; MicroG-RE stays for the next one
+            backup(c, app).delete();
+            SharedPreferences.Editor e = sp.edit();
+            for (String k : ABOUT) e.remove(app + ".bk." + k);
+            e.commit();
+            notify(c, 5, "The official " + label(app) + " is back for now", "The patched " + label(app)
+                + " kept crashing, so Thurea removed it. Thurea patches " + label(app) + " again when Morphe releases newer patches.");
+            return;
+        }
         // You unpinned it: no more automatic patching.
         if ("twitch".equals(app)) Patcher.stop(c); else Morphe.stop(c, app);
         boolean any = false;

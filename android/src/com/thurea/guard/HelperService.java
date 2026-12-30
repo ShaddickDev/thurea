@@ -18,6 +18,7 @@ import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityWindowInfo;
 import android.widget.TextView;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.regex.Pattern;
 
@@ -378,6 +379,7 @@ public class HelperService extends AccessibilityService {
         // Screen time on a child's phone: which app is in front.
         if (e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && FamilyMode.prefs(this).getBoolean("child", false))
             ScreenTime.foreground(this, from);
+        if (e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && "android".equals(from)) crashBox(e);
         if (!YT.equals(from) && !SETTINGS.equals(from) && !Pins.packages(this).contains(from)) {
             if (!covers.isEmpty()) queueScan(60);     // left YouTube: take the covers down
             return;
@@ -385,6 +387,33 @@ public class HelperService extends AccessibilityService {
         prompts(e);                    // (the scan below still runs, so covers clear when you leave YouTube)
         // Scroll events need covers to follow quickly; everything else is batched a little.
         queueScan(e.getEventType() == AccessibilityEvent.TYPE_VIEW_SCROLLED ? 16 : 60);
+    }
+
+    private long lastCrash = -600_000;
+
+    /**
+     * Android's own "YouTube keeps stopping" box, for an app Thurea patched: the build is bad, so
+     * Thurea goes back to one that works (Morphe.crashing). Android's text for it is looked up in
+     * the phone's language; a single crash ("has stopped") isn't counted.
+     */
+    private void crashBox(AccessibilityEvent e) {
+        android.content.res.Resources sys = android.content.res.Resources.getSystem();
+        StringBuilder said = new StringBuilder();
+        for (CharSequence t : e.getText()) said.append(t).append('\n');
+        for (String app : Morphe.APPS) {
+            String pkg = Morphe.patched(app);
+            try {
+                String name = getPackageManager().getApplicationLabel(getPackageManager().getApplicationInfo(pkg, 0)).toString();
+                for (String id : new String[]{ "aerr_application_repeated", "aerr_process_repeated" }) {
+                    int res = sys.getIdentifier(id, "string", "android");
+                    if (res == 0 || !Arrays.asList(said.toString().split("\n")).contains(sys.getString(res, name))) continue;
+                    if (SystemClock.uptimeMillis() - lastCrash < 600_000) return;
+                    lastCrash = SystemClock.uptimeMillis();
+                    new Thread(() -> Morphe.crashing(getApplicationContext(), pkg)).start();
+                    return;
+                }
+            } catch (Exception ignored) {}      // not installed
+        }
     }
 
     private void queueScan(long delay) {

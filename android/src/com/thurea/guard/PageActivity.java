@@ -876,6 +876,7 @@ public class PageActivity extends Activity {
                     + (Pins.hasBackup(this, app) ? "\n\nYou can pin it again from here later. No computer needed." : ""))
                 .setPositiveButton("Unpin", (d, w) -> Pins.unpin(this, app))
                 .setNegativeButton("Keep", null).show()), gap);
+            if (!busy && Pins.hasPrevious(this, app) && Morphe.ours(this, app)) btns.addView(Ui.button(this, "Go back", false, Ui.ACCENT, () -> confirmGoBack(app)), gapLeft());
             btns.setEnabled(!busy);
             c.addView(btns, Ui.gapTop(this, 14));
             if ("twitch".equals(app)) twitchStatus(c); else morpheStatus(c, app);
@@ -1047,6 +1048,24 @@ public class PageActivity extends Activity {
             .setMessage("Thurea reinstalls " + Pins.label(app) + " " + Pins.backupVersion(this, app) + " from its backup and locks it again."
                 + (keepsData ? " Your downloads and settings stay." : " The installed copy is a different version, so it's removed first (downloads in it are lost)."))
             .setPositiveButton("Repair", (d, w) -> { toast(Pins.repair(this, app)); render(); })
+            .setNegativeButton("Cancel", null).show();
+    }
+
+    private LinearLayout.LayoutParams gapLeft() {
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(Ui.WRAP, Ui.WRAP);
+        p.leftMargin = Ui.dp(this, 10);
+        return p;
+    }
+
+    /** The newest build doesn't work well: put the one before it back. */
+    private void confirmGoBack(String app) {
+        String to = Pins.previousVersion(this, app);
+        boolean keepsData = to.equals(Pins.installedVersion(this, Pins.prefs(this).getString(app + ".package", "")));
+        new AlertDialog.Builder(this, Ui.dialog())
+            .setTitle("Go back to the earlier " + Pins.label(app) + "?")
+            .setMessage("If the newest " + Pins.label(app) + " doesn't work well, Thurea puts " + to + " back and skips these patches. It updates again when Morphe releases newer ones."
+                + (keepsData ? " Your downloads and settings stay." : " It's a different version, so the current one is removed first (downloads in it are lost)."))
+            .setPositiveButton("Go back", (d, w) -> { toast(Pins.goBack(this, app)); render(); })
             .setNegativeButton("Cancel", null).show();
     }
 
