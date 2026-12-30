@@ -24,6 +24,8 @@ const MAGIC: &[u8; 4] = b"TRL1";
 const MEMBER_TTL: Duration = Duration::from_secs(120);
 const MAX_MEMBERS: usize = 32;
 const MAX_ROOMS: usize = 10_000;
+/// Sending addresses remembered. They can be forged, so a flood of them must not fill the memory.
+const MAX_SENDERS: usize = 100_000;
 const MAX_PACKET: usize = 2048;
 /// Packets per second one address may send (a burst of policy pieces fits).
 const RATE: f64 = 200.0;
@@ -71,6 +73,9 @@ impl Relay {
         }
         let Some((room, _)) = unwrap(bytes) else { return Vec::new() };
         // Rate limit per sender.
+        if self.rate.len() >= MAX_SENDERS && !self.rate.contains_key(&from) {
+            return Vec::new(); // until the next prune
+        }
         let b = self.rate.entry(from).or_insert(Bucket { tokens: RATE, at: now });
         b.tokens = (b.tokens + now.duration_since(b.at).as_secs_f64() * RATE).min(RATE);
         b.at = now;
@@ -181,6 +186,19 @@ mod tests {
         r.handle(addr(2), &wrap(&a, b"x"), t);
         let sent = (0..1000).filter(|_| !r.handle(addr(1), &wrap(&a, b"x"), t).is_empty()).count();
         assert!(sent <= RATE as usize + 1, "{sent}");
+    }
+
+    #[test]
+    fn forged_senders_dont_fill_the_memory() {
+        let a = room(b"k");
+        let mut r = Relay::default();
+        let t = Instant::now();
+        r.handle(addr(1), &wrap(&a, b"x"), t);
+        for i in 0..(MAX_SENDERS as u32 + 500) {
+            r.handle(SocketAddr::from((std::net::Ipv4Addr::from(0x0a00_0000 + i), 1)), &wrap(&a, b"x"), t);
+        }
+        assert_eq!(r.rate.len(), MAX_SENDERS);
+        assert!(!r.handle(addr(1), &wrap(&a, b"y"), t).is_empty(), "a known device still gets through");
     }
 
     #[test]
