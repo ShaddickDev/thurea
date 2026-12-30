@@ -16,6 +16,21 @@ Each release's section below is used as its GitHub release notes (`release/publi
   buddy pastes the new invite and keeps what they heard before.
 - Thurea asks a buddy's phone to allow notifications, and says so if they're off.
 
+### Adult apps on Android
+- **Porn apps are blocked wherever they come from** (an APK, an app store, a computer), on every
+  phone: Thurea knows them by their names and their maker's site, hides them as they are installed
+  and tells you. An app that gets a new name or icon later is checked again.
+- **New browsers are hidden as soon as they are installed**, before anything that waits on the
+  network, and so is any app that calls itself a browser.
+
+### Steadier protection on Android
+- **Flight mode no longer unlocks the family DNS.** The lock is let go only on a network that blocks
+  it, and Thurea tries again on the next network instead of up to 15 minutes later.
+- **One failing part never stops the others.** Each part of the protection runs by itself and says so
+  if it fails, and rules that can't be read never replace working ones.
+- **After a restart** the protection that needs no network is back first, without waiting for one.
+- **The relay** can't be filled up by forged addresses.
+
 ### Bugs fixed: family rules on computers
 - **"Ask a parent" from a computer reaches the parents.** When a child asked for a site from their
   account on a shared computer, every other device dropped the request, and a parent using that same
@@ -58,6 +73,13 @@ Each release's section below is used as its GitHub release notes (`release/publi
   child's phone a parent approves the new MicroG once, like any new app.
 - An update is never swapped for an older version by itself, which would remove your downloads.
 - An update cut off by a restart is picked up again, and Thurea's own update waits until patching is done.
+
+### Porn searches: gone when you open the app again
+- **An app where a porn search was blocked starts afresh on Android.** It used to be sent to the
+  background with the search still open, so opening it again showed the results. Chrome opens
+  Google in that tab instead. Only the app's name is remembered, never the search.
+- **Search boxes are read when an app comes to the front**, not only while you type, and in Chrome
+  the address of the open page is read too.
 
 ## 1.1.9
 

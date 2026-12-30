@@ -16,9 +16,11 @@
 //! * [`buddy`]   — an adult's opt-in buddy: alerts that something happened, never what.
 //! * [`buddynet`] — carries buddy alerts over the relay (one small UDP socket).
 //! * [`bend`]    — bulk audits on the Bend/HVM parallel runtime, with an exact Rust re-check.
+//! * [`apps`]    — is this installed Android app an adult one?
 //! * [`verses`]  — verse of the day (NIV), the same on every device.
 //! * [`words`]   — is this text a porn search? (apps on the phone; the browser has its own copy)
 
+pub mod apps;
 pub mod bend;
 pub mod buddy;
 pub mod buddynet;
