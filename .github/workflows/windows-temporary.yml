@@ -1,0 +1,49 @@
+# TEMPORARY: installs 1.1.9 on Windows, then updates it to this branch while it runs. Never merged.
+name: Windows (temporary)
+on:
+  push:
+    branches: [claude/release-1.1.10]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - name: Check out
+        run: |
+          git init -q . ; git remote add origin "https://github.com/$env:GITHUB_REPOSITORY"
+          git fetch -q --depth=1 origin "$env:GITHUB_SHA" ; git checkout -q FETCH_HEAD
+      - name: Tests on Windows
+        run: |
+          cargo test -p thurea-agent -p thurea-core 2>&1 | Select-String "^test result|FAILED|failed|panicked|^error" | ForEach-Object { "$_" }
+          cargo build --release -p thurea-agent 2>&1 | Select-Object -Last 2 | ForEach-Object { "$_" }
+      - name: Update while it runs
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $w = "$env:TEMP\t"; mkdir $w | Out-Null
+          (New-Object Net.WebClient).DownloadFile("https://github.com/ShaddickDev/thurea/releases/download/v1.1.9/thurea-windows.zip", "$w\old.zip")
+          Expand-Archive "$w\old.zip" "$w\old"; Expand-Archive "$w\old.zip" "$w\new"
+          $ps = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
+          & $ps -NoProfile -ExecutionPolicy Bypass -File "$w\old\Thurea\Thurea.ps1" -Install -Package "$w\old.zip" 2>&1 | Select-Object -Last 5; "1.1.9 install exit $LASTEXITCODE"
+          $exe = "$env:ProgramFiles\Thurea\thurea.exe"
+          function Hold { $i = New-Object Diagnostics.ProcessStartInfo $exe, 'host'; $i.UseShellExecute = $false; $i.RedirectStandardInput = $true; $i.RedirectStandardOutput = $true; $p = [Diagnostics.Process]::Start($i); Start-Sleep 2; "helper running: $(-not $p.HasExited)"; $script:held = $p }
+          Hold; $first = $held
+          Copy-Item windows\thurea\Thurea.ps1 "$w\new\Thurea\Thurea.ps1" -Force
+          Copy-Item target\release\thurea.exe "$w\new\Thurea\thurea.exe" -Force
+          "1.1.10" | Set-Content "$w\new\Thurea\VERSION"
+          foreach ($n in 1, 2) {
+            $t = Get-Date
+            & $ps -NoProfile -ExecutionPolicy Bypass -File "$w\new\Thurea\Thurea.ps1" -Install -Package "$w\old.zip" 2>&1 | Select-Object -Last 8; "update $n exit $LASTEXITCODE in $([int]((Get-Date) - $t).TotalSeconds) s"
+            "replaced: $((Get-FileHash $exe).Hash -eq (Get-FileHash "$w\new\Thurea\thurea.exe").Hash); version $(Get-Content "$env:ProgramFiles\Thurea\VERSION"); first helper still runs: $(-not $first.HasExited)"
+            "moved aside: $((Get-ChildItem "$env:ProgramData\Thurea\old" | Measure-Object).Count)"
+            if ($n -eq 1) { Hold }
+          }
+          Get-ScheduledTask -TaskPath '\Thurea\' | Format-Table TaskName, State
+          Get-Content "$env:ProgramData\Thurea\thurea.log" | Select-Object -Last 25
+          "sessions as Windows tells them:"; query user; & $exe status 2>&1 | Select-Object -First 15
+          & $ps -NoProfile -ExecutionPolicy Bypass -File "$env:ProgramFiles\Thurea\Thurea.ps1" -Status
+          exit 0
