@@ -1301,6 +1301,19 @@ pub extern "system" fn Java_com_thurea_guard_Native_patchDue<'l>(mut env: JNIEnv
     jbool(upkeep::due(&n, &h, &s, failures, broken != JNI_FALSE, hours))
 }
 
+/// "wifi", "battery" or "": see `upkeep::hold`.
+#[no_mangle]
+pub extern "system" fn Java_com_thurea_guard_Native_patchHold<'l>(mut env: JNIEnv<'l>, _: JClass<'l>, metered: jboolean, battery: jni::sys::jint, charging: jboolean) -> jstring {
+    out(&mut env, upkeep::hold(metered != JNI_FALSE, battery, charging != JNI_FALSE).to_string())
+}
+
+/// What an app's card says about its updates: see `upkeep::card`.
+#[no_mangle]
+pub extern "system" fn Java_com_thurea_guard_Native_patchCard<'l>(mut env: JNIEnv<'l>, _: JClass<'l>, state: JString<'l>) -> jstring {
+    let s = jstr(&mut env, &state);
+    out(&mut env, upkeep::card(&s).to_string())
+}
+
 /// "back", "official" or "tell": see `upkeep::crashed`.
 #[no_mangle]
 pub extern "system" fn Java_com_thurea_guard_Native_patchCrashed<'l>(mut env: JNIEnv<'l>, _: JClass<'l>, days: jlong, has_previous: jboolean, has_official: jboolean) -> jstring {

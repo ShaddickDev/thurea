@@ -36,11 +36,13 @@ public class ReapplyJob extends JobService {
                 try { MainActivity.saveStatus(this, Policy.apply(this)); } catch (Throwable ignored) {}
                 try { Pins.checkForUpdate(this); } catch (Throwable ignored) {}
                 try { Pins.updateMicrog(this, false); } catch (Throwable ignored) {}
+                // A finished build that waited until its app wasn't in use.
+                try { Builds.installReady(this); } catch (Throwable ignored) {}
                 // Patched Twitch: made on the phone the first time, then again with each new patches release.
-                try { Patcher.update(this); } catch (Throwable ignored) {}
+                try { Patcher.update(this, false); } catch (Throwable ignored) {}
                 // Patched YouTube / YouTube Music: the same, with Morphe's patches.
-                try { Morphe.update(this); } catch (Throwable ignored) {}
-                try { Updater.check(this); } catch (Throwable ignored) {}
+                try { Morphe.update(this, false); } catch (Throwable ignored) {}
+                try { if (!Builds.working(this)) Updater.check(this); } catch (Throwable ignored) {}
             } finally { jobFinished(p, false); }
         }).start();
         return true;

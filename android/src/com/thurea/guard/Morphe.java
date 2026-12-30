@@ -40,7 +40,7 @@ import org.json.JSONObject;
  */
 final class Morphe {
     static final String API = "https://api.morphe.software/v2/";
-    static final String MICROG_RELEASES = "https://api.github.com/repos/MorpheApp/MicroG-RE/releases/latest";
+    private static final String MICROG_RELEASES = "https://api.github.com/repos/MorpheApp/morphe-microg/releases";
     static final String[] APPS = { "youtube", "music" };
     private static final long MB = 1 << 20;
 
@@ -52,7 +52,9 @@ final class Morphe {
     static String official(String app) { return "music".equals(app) ? "com.google.android.apps.youtube.music" : "com.google.android.youtube"; }
     static String patched(String app) { return "music".equals(app) ? "app.morphe.android.apps.youtube.music" : "app.morphe.android.youtube"; }
 
-    static boolean running(Context c) { return System.currentTimeMillis() - prefs(c).getLong("running", 0) < 3600_000L; }
+    private static volatile boolean running;
+
+    static boolean running(Context c) { return running; }
 
     /** The last status line for `app` ("youtube" or "music"), for its card on the Pinned apps screen. */
     static String status(Context c, String app) { return prefs(c).getString("status." + app, ""); }
@@ -65,7 +67,7 @@ final class Morphe {
     /** Patches `app` and pins it, in the background. `apk`: a YouTube APK to use, or null to fetch it. */
     static void patch(Context c, String app, File apk) {
         Context a = c.getApplicationContext();
-        if (running(a) || Patcher.running(a)) { status(a, app, "Already patching…"); return; }
+        if (Progress.running(app) || Progress.queued(app)) return;        // on its way already
         prefs(a).edit().putBoolean("auto." + app, true).remove(app + ".skip").remove(app + ".failed.tag").apply();     // asked for: try even patches that failed before
         PatchService.startMorphe(a, new String[]{ app }, apk);
     }
@@ -78,7 +80,10 @@ final class Morphe {
     }
 
     /** No more automatic patching for `app` (it was unpinned). */
-    static void stop(Context c, String app) { prefs(c).edit().putBoolean("auto." + app, false).apply(); }
+    static void stop(Context c, String app) {
+        prefs(c).edit().putBoolean("auto." + app, false).apply();
+        Builds.drop(c, app);
+    }
 
     /** Morphe's newest patches ("patches") or Manager ("manager") version, from its API or, if that's down, GitHub. */
     static String newest(String what) throws Exception {
@@ -96,34 +101,28 @@ final class Morphe {
     }
 
     /**
-     * From ReapplyJob (background thread): looks for new patches every hour (Builds.timeToCheck),
-     * and patches each wanted app that isn't made with them yet (they name the app version to use).
+     * From ReapplyJob or "Check now" (background thread): patches each wanted app that isn't made
+     * with the newest patches yet (they name the app version to use). See Builds.update.
      */
-    static void update(Context c) {
-        if (!Policy.isOwner(c) || running(c) || Patcher.running(c) || Pins.busy(c)) return;
+    static boolean update(Context c, boolean now) {
+        if (!Policy.isOwner(c) || running(c) || Patcher.running(c) || Pins.busy(c)) return true;
         List<String> apps = new ArrayList<>();
         for (String a : APPS) if (wanted(c, a)) apps.add(a);
-        if (apps.isEmpty() || !Builds.timeToCheck(c, APPS[0])) return;
-        String tag;
-        try { tag = newest("patches"); }
-        catch (Exception e) { return; }      // offline (or the job ran without network): try again in 15 minutes
-        Builds.checked(c, APPS[0]);
-        List<String> due = new ArrayList<>();
-        for (String a : apps) if (Builds.due(c, a, tag)) due.add(a);
-        if (!due.isEmpty()) PatchService.startMorphe(c, due.toArray(new String[0]), null);
+        return Builds.update(c, apps, now, () -> newest("patches"), due -> PatchService.startMorphe(c, due.toArray(new String[0]), null));
     }
 
     /** Runs the job on this thread (PatchService): each app in turn. */
     static void runNow(Context c, String[] apps, File apk) {
-        if (running(c)) return;
-        prefs(c).edit().putLong("running", System.currentTimeMillis()).apply();
+        running = true;
         try {
             for (String app : apps) {
+                Progress.begin(app);
                 try { run(c, app, apk); }
                 catch (Throwable t) { Builds.couldnt(c, app, t); }
             }
         } finally {
-            prefs(c).edit().remove("running").apply();
+            Progress.end();
+            running = false;
         }
     }
 
@@ -134,7 +133,7 @@ final class Morphe {
         if (w.getUsableSpace() < Patcher.ROOM) Pins.dropPrevious(c, app);     // a full phone: the current build stays the backup
         Patcher.needRoom(w, Pins.label(app));
 
-        status(c, app, "Checking Morphe's patches and patcher…");
+        Builds.step(c, app, "Looking for the newest patches", 0, 2);
         String patches = "", manager = "";
         Exception offline = null;
         try { patches = newest("patches"); manager = newest("manager"); } catch (Exception e) { offline = e; }
@@ -151,7 +150,7 @@ final class Morphe {
     private static void attempt(Context c, String app, File given, String tag, String manager) throws Exception {
         String label = Pins.label(app);
         File w = work(c);
-        status(c, app, "Checking Morphe's patches…");
+        Builds.step(c, app, "Getting Morphe's patches", 2, 6);
         File mpp = patchesFile(w, tag);
         if (!mpp.isFile() || !Native.morpheSigned(mpp.getPath()).isEmpty()) {
             mpp.delete();
@@ -160,7 +159,7 @@ final class Morphe {
             if (!why.isEmpty()) { mpp.delete(); throw new Exception(mpp.getName() + ": " + why); }
         }
 
-        status(c, app, "Checking Morphe's patcher…");
+        Builds.step(c, app, "Getting Morphe's patcher", 6, 16);
         File mApk = managerFile(w, manager);
         if (!genuineManager(c, mApk)) {
             mApk.delete();
@@ -170,7 +169,7 @@ final class Morphe {
         SharedPreferences p = prefs(c);
         prune(w, mpp, mApk, patchesFile(w, p.getString("good.patches", "")), managerFile(w, p.getString("good.manager", "")));
 
-        status(c, app, "Loading Morphe's patches " + tag + "…");
+        Builds.step(c, app, "Reading Morphe's patches " + tag, 16, 20);
         Mo mo;
         Set<Object> chosen;
         JSONArray targets;
@@ -187,12 +186,19 @@ final class Morphe {
             JSONObject plan = new JSONObject(Native.morphePlan(app, now.toString(), tag, targets.toString()));
             if ("error".equals(plan.optString("action"))) throw new Exception(plan.optString("note"));
             if (given == null && "current".equals(plan.optString("action"))) { status(c, app, "✓ " + plan.optString("note")); return; }
+            if (given == null && Builds.ours(c, app) && plan.optBoolean("fresh")) { older(c, app, tag); return; }
             if (plan.has("versions")) versions = plan.getJSONArray("versions");
         } else if (have != null) versions.put(have);        // these patches take any version: the one in use will do
 
+        // Before the long part: without it the new app couldn't sign in, and all that work would be for nothing.
+        if (!Pins.installed(c, Pins.MICROG) && !Pins.MICROG.equals(Pins.microgOf(c, Builds.readyFile(c, "microg")))) {
+            Builds.step(c, app, "Downloading MicroG-RE for Google sign-in", 20, 26);
+            microg(c);
+        }
+
         File apk = given != null ? given : fetch(c, app, versions, w);
-        File unsigned = new File(w, app + "-patched-unsigned.apk"), signed = new File(Pins.dir(c), app + "-patched.apk");
-        status(c, app, "Checking the " + label + " download…");
+        File unsigned = new File(w, app + "-patched-unsigned.apk"), signed = Builds.readyFile(c, app);
+        Builds.step(c, app, "Checking the " + label + " download", 45, 48);
         PackageInfo pi = c.getPackageManager().getPackageArchiveInfo(apk.getPath(), 0);
         if (pi == null || !official(app).equals(pi.packageName)) { if (given == null) apk.delete(); throw new Exception("the download isn't " + label); }
         if (!Native.morpheGenuine(app, mo.rv.verifiedCerts(c, apk))) { if (given == null) apk.delete(); throw new Exception(label + " isn't signed by Google — not used"); }
@@ -203,28 +209,32 @@ final class Morphe {
             if (!supported) throw new Exception("Morphe's patches " + tag + " don't support " + label + " " + got);
         }
 
-        status(c, app, "Patching " + label + " " + got + " (this takes a few minutes)…");
+        Builds.step(c, app, "Patching " + label + " " + got + ", a few minutes", 48, 88);
         try {
             List<String> failed = mo.patch(c, apk, chosen, unsigned);
             if (!failed.isEmpty()) throw new Exception("patches failed: " + String.join("; ", failed));
-            status(c, app, "Signing " + label + "…");
-            Pins.dir(c).mkdirs();
+            Builds.step(c, app, "Signing and checking " + label, 88, 94);
+            Builds.drop(c, app);             // an older one still waiting makes way
+            signed.getParentFile().mkdirs();
             mo.sign(c, unsigned, signed);
             String bad = "[]".equals(mo.rv.verifiedCerts(c, signed)) ? "its signature doesn't verify" : Builds.unusable(c, app, signed);
+            // Older patches sign in through the old MicroG: fine where it's installed, no use on a new phone.
+            if (bad == null && Pins.MICROG_OLD.equals(Pins.signIn(c, signed)) && !Pins.installed(c, Pins.MICROG_OLD)) bad = "it needs an older MicroG-RE to sign in";
             if (bad != null) { signed.delete(); throw new Exception("the patched " + label + " can't be used: " + bad); }
         } catch (Throwable t) { throw new Builds.Broken(t); }
         finally { unsigned.delete(); }
 
-        File microg = null;
-        if (!Pins.installed(c, Pins.MICROG)) {
-            status(c, app, "Downloading MicroG-RE (Google sign-in)…");
-            microg = microg(c);
-        }
+        Builds.step(c, app, "Installing " + label + " " + got, 98, 100);
+        Builds.finished(c, app, got, tag, manager);
+    }
 
-        status(c, app, "Installing patched " + label + " " + got + "…");
-        String on = Pins.installedVersion(c, patched(app));
-        boolean fresh = on != null && (!sameSigner(c, signed, patched(app)) || Native.newerVersion(on, got));
-        Builds.install(c, app, signed, got, tag, manager, fresh, microg);
+    /**
+     * The new patches only take an older `app` than the one here. Going down means removing it, with
+     * its downloads: never by itself while it works. These patches are left out; newer ones aren't.
+     */
+    static void older(Context c, String app, String tag) {
+        Builds.skip(c, app, tag);
+        Builds.status(c, app, "✓ The newest patches are for an older " + Pins.label(app) + " than yours, so Thurea keeps yours");
     }
 
     /** `app` from APKMirror, in the first of `versions` it has for this phone (kept while other patchers are tried). */
@@ -235,7 +245,7 @@ final class Morphe {
             String version = versions.getString(i);
             File apk = new File(w, app + "-" + version + ".apk");
             if (apk.isFile()) return apk;
-            status(c, app, "Downloading " + label + " " + version + " from APKMirror…");
+            Builds.step(c, app, "Downloading " + label + " " + version, 20, 45);
             try { apkmirror(app, version, apk); return apk; }
             catch (Exception e) { if (first == null) first = e; }
         }
@@ -303,18 +313,25 @@ final class Morphe {
         Patcher.download(file, into, 600 * MB);
     }
 
-    /** Downloads the latest MicroG-RE for this phone into Pins' folder; it must be MicroG-RE's own build. */
+    /** MicroG-RE's newest release with an APK for this phone: {"tag", "url"}, or {}. */
+    static JSONObject microgRelease() throws Exception {
+        JSONObject r = new JSONObject(Native.morpheRelease("microg", Patcher.text(MICROG_RELEASES + "/latest", 4 * MB), abis()));
+        return r.has("url") ? r : new JSONObject(Native.morpheRelease("microg", Patcher.text(MICROG_RELEASES + "?per_page=30", 16 * MB), abis()));
+    }
+
+    /** Downloads the latest MicroG-RE for this phone next to the builds that wait to be installed; it must be MicroG-RE's own build. */
     private static File microg(Context c) throws Exception {
-        JSONObject r = new JSONObject(Native.morpheRelease("microg", Patcher.text(MICROG_RELEASES, MB), abis()));
+        JSONObject r = microgRelease();
         if (!r.has("url")) throw new Exception("MicroG-RE's release couldn't be read");
-        File f = new File(Pins.dir(c), "microg-" + r.getString("tag") + ".apk");
+        File f = Builds.readyFile(c, "microg");
+        f.getParentFile().mkdirs();
         Patcher.download(r.getString("url"), f, 400 * MB);
-        if (!Pins.genuineMicrog(c, f)) { f.delete(); throw new Exception("MicroG-RE's download isn't signed with MicroG-RE's key — not used"); }
+        if (!Pins.MICROG.equals(Pins.microgOf(c, f))) { f.delete(); throw new Exception("MicroG-RE's download isn't signed with MicroG-RE's key — not used"); }
         return f;
     }
 
     /** Is the installed `pkg` signed with the same key as `apk` (so it can update in place)? */
-    private static boolean sameSigner(Context c, File apk, String pkg) {
+    static boolean sameSigner(Context c, File apk, String pkg) {
         try {
             PackageManager pm = c.getPackageManager();
             PackageInfo a = pm.getPackageArchiveInfo(apk.getPath(), PackageManager.GET_SIGNING_CERTIFICATES);
@@ -410,7 +427,7 @@ final class Morphe {
             try {
                 rv.call(patcher, "plusAssign", patches);
                 Object flow = rv.call(patcher, "invoke", rv.fn(1, a -> null));
-                for (Object r : collect(flow)) {
+                for (Object r : collect(flow, patches.size())) {
                     Object ex = rv.call(r, "getException");
                     if (ex != null) failed.add(rv.call(rv.call(r, "getPatch"), "getName") + ": " + ((Throwable) ex).getMessage());
                 }
@@ -441,9 +458,10 @@ final class Morphe {
 
         /**
          * Collects a kotlinx Flow from plain Java: Flow.collect with a collector that keeps each
-         * value and a continuation that wakes this thread if the flow suspends.
+         * value and a continuation that wakes this thread if the flow suspends. `expected`: about how
+         * many there will be (the patches), to show how far it is.
          */
-        List<Object> collect(Object flow) throws Exception {
+        List<Object> collect(Object flow, int expected) throws Exception {
             Object unit = rv.unit;
             Object ctx = cl.loadClass("kotlin.coroutines.EmptyCoroutineContext").getField("INSTANCE").get(null);
             Object suspended = cl.loadClass("kotlin.coroutines.intrinsics.CoroutineSingletons").getField("COROUTINE_SUSPENDED").get(null);
@@ -461,7 +479,7 @@ final class Morphe {
             };
             InvocationHandler collH = (proxy, m, args) -> {
                 switch (m.getName()) {
-                    case "emit": values.add(args[0]); return unit;
+                    case "emit": values.add(args[0]); Progress.part(.95 * values.size() / Math.max(values.size(), expected)); return unit;
                     case "hashCode": return System.identityHashCode(proxy);
                     case "equals": return proxy == args[0];
                     default: return "Thurea collector";

@@ -155,10 +155,10 @@ public class YubiKeyGuide extends Activity {
         section("3 · Sign the pinned YouTube in with the key");
         text("Pinned YouTube and YouTube Music sign in through MicroG-RE, which shows Google the official YouTube app — Google never sees Thurea.\nMicroG-RE → Accounts → Add Google account → choose \"passkey / security key\" → " + keyHint() + ". Then open the pinned YouTube and pick the account.", 14);
         Button mg = new Button(this);
-        mg.setText(Pins.installed(this, Pins.MICROG) ? "Open MicroG-RE" : "MicroG-RE not installed yet (pin YouTube first)");
-        mg.setEnabled(Pins.installed(this, Pins.MICROG));
+        mg.setText(Pins.installed(this, Pins.microg(this)) ? "Open MicroG-RE" : "MicroG-RE not installed yet (pin YouTube first)");
+        mg.setEnabled(Pins.installed(this, Pins.microg(this)));
         mg.setOnClickListener(v -> {
-            Intent i = getPackageManager().getLaunchIntentForPackage(Pins.MICROG);
+            Intent i = getPackageManager().getLaunchIntentForPackage(Pins.microg(this));
             if (i != null) startActivity(i);
         });
         box.addView(mg);
