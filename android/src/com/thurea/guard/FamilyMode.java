@@ -90,7 +90,7 @@ final class FamilyMode {
      * No answer from the Rust core. A child's phone keeps its last plan and opens nothing: only a
      * plan that says "adult" ever lifts child mode.
      */
-    private static JSONObject unknown(SharedPreferences sp, boolean wasChild) {
+    static JSONObject unknown(SharedPreferences sp, boolean wasChild) {
         if (!wasChild) return new JSONObject();
         JSONObject p;
         try { p = new JSONObject(sp.getString("plan", "{}")); } catch (Exception e) { p = new JSONObject(); }

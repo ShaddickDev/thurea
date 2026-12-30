@@ -22,6 +22,8 @@ final class Native {
     /** Text typed into an app: "porn", "topic" or "" (thurea_core::words). services: an adult's
      *  phone (escort and massage searches pass). finished: the last word counts too. */
     static native String adultText(String text, boolean services, boolean finished);
+    /** Is this installed app an adult one (thurea_core::apps)? labelsJson: every name it shows. */
+    static native boolean adultApp(String pkg, String labelsJson, boolean services);
     /** The same for X and Reddit, where more counts. sent: the search is made, not still being typed. */
     static native String adultFeedText(String text, boolean services, boolean finished, boolean sent);
     /** Is the VPN rule off? True on every phone but a child's: any VPN may run. */

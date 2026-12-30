@@ -928,6 +928,14 @@ pub extern "system" fn Java_com_thurea_guard_Native_adultText<'l>(mut env: JNIEn
     out(&mut env, kind.as_str().to_string())
 }
 
+/// Is this installed app an adult one (thurea_core::apps)? `labels`: a JSON list of its names.
+#[no_mangle]
+pub extern "system" fn Java_com_thurea_guard_Native_adultApp<'l>(mut env: JNIEnv<'l>, _: JClass<'l>, package: JString<'l>, labels: JString<'l>, services: jboolean) -> jboolean {
+    let (p, l) = (jstr(&mut env, &package), jstr(&mut env, &labels));
+    let labels: Vec<String> = serde_json::from_str(&l).unwrap_or_default();
+    jbool(thurea_core::apps::is_adult(&p, &labels, services != 0))
+}
+
 /// The same for X and Reddit, where more counts. `sent`: the search is made, not still being typed.
 #[no_mangle]
 pub extern "system" fn Java_com_thurea_guard_Native_adultFeedText<'l>(mut env: JNIEnv<'l>, _: JClass<'l>, text: JString<'l>, services: jboolean, finished: jboolean, sent: jboolean) -> jstring {

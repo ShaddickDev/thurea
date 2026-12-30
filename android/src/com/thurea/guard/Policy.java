@@ -70,88 +70,157 @@ final class Policy {
         return c.getSystemService(DevicePolicyManager.class).isDeviceOwnerApp(c.getPackageName());
     }
 
-    /** Applies every setting; returns a short report for the screen. */
+    /** One part of the protection. If it fails it says so, and the other parts still run. */
+    private interface Step { String run() throws Exception; }
+
+    private static String step(String what, Step s) {
+        try { return s.run(); }
+        catch (Throwable e) {
+            android.util.Log.w("Thurea", what, e);
+            return "! " + what + ": " + e + "\n";
+        }
+    }
+
+    /** What the parts of apply() that need no network did: the report, and the family plan it used. */
+    static final class Local {
+        String text = "";
+        JSONObject plan = new JSONObject();
+    }
+
+    /** Applies every setting; returns a short report for the screen. Off the main thread. */
     static String apply(Context c) {
         if (!isOwner(c)) return "Thurea is not the device owner yet — nothing is enforced.";
+        // Whatever needs no network goes first, so a slow network never delays hiding a new app.
+        Local l = local(c);
+        final boolean[] doh = { false };
+        String dns = step("Family DNS", () -> familyDns(c, l.plan, doh));
+        return dns + l.text + managed(c, l.plan, doh[0]);
+    }
+
+    /**
+     * Everything that works without the network: child mode, restrictions, the install guard,
+     * other browsers and adult apps. One at a time, so two passes never undo each other.
+     */
+    static synchronized Local local(Context c) {
+        Local l = new Local();
+        if (!isOwner(c)) return l;
         DevicePolicyManager dpm = c.getSystemService(DevicePolicyManager.class);
         ComponentName a = admin(c);
         StringBuilder r = new StringBuilder();
 
-        // 0. Adult's or child's phone? (from the parent-signed family policy)
-        JSONObject plan = FamilyMode.plan(c);
-        boolean child = FamilyMode.isChild(plan);
-
-        // 1. Private DNS locked to a family DNS (whole phone while the VPN is off): Cloudflare for
-        // Families, or for a child CleanBrowsing's Family filter (it also forces YouTube
-        // Restricted Mode in every app). Android looks the host up over the network here, which
-        // it forbids on the main thread.
-        // The host (and its DNS-over-HTTPS server) come from Thurea's Rust core.
-        Native.policy(c);
-        JSONObject target = json(Native.familyDns(plan.toString()));
-        final String familyDns = target.optString("host"), familyDoh = target.optString("doh_host");
-        // Some networks can't reach it (a router, ISP or hotspot that blocks DNS over TLS, port 853,
-        // or intercepts 1.1.1.x). Locking Private DNS there leaves the whole phone, Chrome included,
-        // with no internet at all, so it's locked only where it works; elsewhere Android uses
-        // it when it can (opportunistic) and Thurea tries again at every re-apply.
-        final String[] dns = { "! Family DNS: timed out\n" };
-        final boolean[] doh = { false };
-        Thread t = new Thread(() -> {
-            try {
-                doh[0] = reachable(familyDoh, 443);
-                if (!reachable(familyDns, 853)) {
-                    if (dpm.getGlobalPrivateDnsMode(a) != DevicePolicyManager.PRIVATE_DNS_MODE_OPPORTUNISTIC) dpm.setGlobalPrivateDnsModeOpportunistic(a);
-                    dns[0] = "! Family DNS can't be reached on this network: using the network's own DNS until it can\n";
-                    return;
-                }
-                if (dpm.getGlobalPrivateDnsMode(a) == DevicePolicyManager.PRIVATE_DNS_MODE_PROVIDER_HOSTNAME
-                        && familyDns.equals(dpm.getGlobalPrivateDnsHost(a))) { dns[0] = "✓ Family DNS locked on\n"; return; }
-                int res = dpm.setGlobalPrivateDnsModeSpecifiedHost(a, familyDns);
-                dns[0] = res == DevicePolicyManager.PRIVATE_DNS_SET_NO_ERROR ? "✓ Family DNS locked on\n" : "! Family DNS: error " + res + "\n";
-            } catch (Exception e) { dns[0] = "! Family DNS: " + e + "\n"; }
-        });
-        t.start();
-        try { t.join(30000); } catch (InterruptedException ignored) {}
-        try { dpm.addUserRestriction(a, UserManager.DISALLOW_CONFIG_PRIVATE_DNS); } catch (Exception ignored) {}
-        r.append(dns[0]);
+        // 1. Adult's or child's phone? (from the parent-signed family policy)
+        try { l.plan = FamilyMode.plan(c); }
+        catch (Throwable e) {
+            l.plan = FamilyMode.unknown(FamilyMode.prefs(c), FamilyMode.prefs(c).getBoolean("child", false));
+            r.append("! Family rules: ").append(e).append('\n');
+        }
 
         // 1b. Child mode: apps frozen until a parent approves, child-only restrictions. Before the
         // installer guard, which may freeze some of the same apps for its own reasons.
-        r.append(FamilyMode.enforce(c, dpm, a, plan));
+        r.append(step("Child mode", () -> FamilyMode.enforce(c, dpm, a, l.plan)));
 
-        // 2. No other people/profiles, no sideloaded apps.
+        // 2. No other people/profiles.
         // A work profile, private space or cloned app would be a second phone inside this one, with
         // its own unwatched apps (each restriction exists only on newer Androids, hence the names).
         // Resetting the network settings would undo the family DNS until the next check.
         // Safe mode would start the phone without Thurea's helper. (After FamilyMode.enforce, which
         // lifts it with the other child-only restrictions when a phone stops being a child's.)
-        for (String x : new String[]{ UserManager.DISALLOW_SAFE_BOOT, UserManager.DISALLOW_ADD_USER, "no_add_managed_profile", "no_add_private_profile",
-                "no_add_clone_profile", UserManager.DISALLOW_NETWORK_RESET }) {
+        for (String x : new String[]{ UserManager.DISALLOW_CONFIG_PRIVATE_DNS, UserManager.DISALLOW_SAFE_BOOT, UserManager.DISALLOW_ADD_USER,
+                "no_add_managed_profile", "no_add_private_profile", "no_add_clone_profile", UserManager.DISALLOW_NETWORK_RESET }) {
             try { dpm.addUserRestriction(a, x); } catch (Exception ignored) {}
         }
-        r.append(installers(c, dpm, a));
+        r.append(step("Installing apps", () -> installers(c, dpm, a)));
 
-        // 3. Chrome: managed settings (work even with ProtonVPN on — DNS is filtered inside Chrome),
+        // 3. Every other browser hidden, and every adult app.
+        r.append(step("Other browsers", () -> {
+            List<String> hidden = new ArrayList<>();
+            for (String p : browsers(c)) {
+                try { if (dpm.setApplicationHidden(a, p, true)) hidden.add(p); } catch (Exception ignored) {}
+            }
+            return "✓ Other browsers hidden: " + (hidden.isEmpty() ? "none found" : String.join(", ", hidden)) + "\n";
+        }));
+        r.append(step("Adult apps", () -> adultApps(c, dpm, a)));
+        l.text = r.toString();
+        return l;
+    }
+
+    /** Did the last pass find a network that blocks the family DNS, and let the lock go for it? */
+    static boolean dnsUnlocked(Context c) { return c.getSharedPreferences("dns", Context.MODE_PRIVATE).getBoolean("unlocked", false); }
+
+    /**
+     * Private DNS locked to a family DNS (whole phone while the VPN is off): Cloudflare for
+     * Families, or for a child CleanBrowsing's Family filter (it also forces YouTube Restricted
+     * Mode in every app). Android looks the host up over the network here, which it forbids on
+     * the main thread. The host (and its DNS-over-HTTPS server) come from Thurea's Rust core.
+     */
+    private static String familyDns(Context c, JSONObject plan, boolean[] doh) throws Exception {
+        DevicePolicyManager dpm = c.getSystemService(DevicePolicyManager.class);
+        ComponentName a = admin(c);
+        Native.policy(c);
+        JSONObject target = json(Native.familyDns(plan.toString()));
+        final String familyDns = target.optString("host"), familyDoh = target.optString("doh_host");
+        if (familyDns.isEmpty()) return "! Family DNS: its address couldn't be read, left as it is\n";
+        // Some networks can't reach it (a router, ISP or hotspot that blocks DNS over TLS, port 853,
+        // or intercepts 1.1.1.x). Locking Private DNS there leaves the whole phone, Chrome included,
+        // with no internet at all, so it's locked only where it works; elsewhere Android uses
+        // it when it can (opportunistic) and Thurea tries again on the next network and at every re-apply.
+        final String[] dns = { "! Family DNS: timed out\n" };
+        Thread t = new Thread(() -> {
+            try {
+                doh[0] = reachable(familyDoh, 443);
+                boolean locked = dpm.getGlobalPrivateDnsMode(a) == DevicePolicyManager.PRIVATE_DNS_MODE_PROVIDER_HOSTNAME
+                    && familyDns.equals(dpm.getGlobalPrivateDnsHost(a));
+                if (!reachable(familyDns, 853)) {
+                    // Offline (flight mode, no signal) is no reason to let go: the lock would then be
+                    // off when the phone comes back online.
+                    if (locked && c.getSystemService(android.net.ConnectivityManager.class).getActiveNetwork() == null) {
+                        dns[0] = "✓ Family DNS locked on (the phone is offline)\n";
+                        return;
+                    }
+                    if (dpm.getGlobalPrivateDnsMode(a) != DevicePolicyManager.PRIVATE_DNS_MODE_OPPORTUNISTIC) dpm.setGlobalPrivateDnsModeOpportunistic(a);
+                    unlocked(c, true);
+                    dns[0] = "! Family DNS can't be reached on this network: using the network's own DNS until it can\n";
+                    return;
+                }
+                int res = locked ? DevicePolicyManager.PRIVATE_DNS_SET_NO_ERROR : dpm.setGlobalPrivateDnsModeSpecifiedHost(a, familyDns);
+                unlocked(c, res != DevicePolicyManager.PRIVATE_DNS_SET_NO_ERROR);
+                dns[0] = res == DevicePolicyManager.PRIVATE_DNS_SET_NO_ERROR ? "✓ Family DNS locked on\n" : "! Family DNS: error " + res + "\n";
+            } catch (Exception e) { dns[0] = "! Family DNS: " + e + "\n"; }
+        });
+        t.start();
+        t.join(30000);
+        return dns[0];
+    }
+
+    private static void unlocked(Context c, boolean on) {
+        c.getSharedPreferences("dns", Context.MODE_PRIVATE).edit().putBoolean("unlocked", on).apply();
+    }
+
+    /** The rest of apply(): Chrome, the VPN rule, the helper, pinned apps, the household. */
+    private static synchronized String managed(Context c, JSONObject plan, boolean doh) {
+        DevicePolicyManager dpm = c.getSystemService(DevicePolicyManager.class);
+        ComponentName a = admin(c);
+        StringBuilder r = new StringBuilder();
+
+        // 4. Chrome: managed settings (work even with ProtonVPN on — DNS is filtered inside Chrome),
         // from Thurea's Rust core: family DNS over HTTPS ("secure" only when the family DoH server
         // answers on this network, or Chrome couldn't open any page at all), Google's safe-sites
         // filter, SafeSearch, YouTube Restricted, no incognito, and the blocklist.
-        Bundle chrome = bundle(json(Native.chromeRestrictions(plan.toString(), doh[0])));
-        dpm.setApplicationRestrictions(a, CHROME, chrome);
         try { dpm.setUninstallBlocked(a, CHROME, true); } catch (Exception ignored) {}
-        r.append("✓ Chrome locked: family DNS, safe-sites filter, SafeSearch, YouTube Restricted").append(child ? " (strict)" : "").append(", no incognito, ")
-         .append(chrome.getStringArray("URLBlocklist").length).append(" harmful sites blocked\n");
+        r.append(step("Chrome", () -> {
+            Bundle chrome = bundle(json(Native.chromeRestrictions(plan.toString(), doh)));
+            String[] sites = chrome.getStringArray("URLBlocklist");
+            // Never replace working rules with none.
+            if (sites == null || sites.length == 0) return "! Chrome: its rules couldn't be read, left as they are\n";
+            dpm.setApplicationRestrictions(a, CHROME, chrome);
+            return "✓ Chrome locked: family DNS, safe-sites filter, SafeSearch, YouTube Restricted" + (FamilyMode.isChild(plan) ? " (strict)" : "")
+                + ", no incognito, " + sites.length + " harmful sites blocked\n";
+        }));
 
-        // 4. On a child's phone, VPNs must use family DNS (watched whenever a VPN connects); Thurea
+        // 5. On a child's phone, VPNs must use family DNS (watched whenever a VPN connects); Thurea
         // may show notices. Every other phone may run any VPN.
         try { dpm.setPermissionGrantState(a, c.getPackageName(), "android.permission.POST_NOTIFICATIONS", DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED); } catch (Exception ignored) {}
-        VpnCheck.watch(c);
-        r.append(VpnCheck.check(c)).append('\n');
-
-        // 5. Every other browser hidden.
-        List<String> hidden = new ArrayList<>();
-        for (String p : browsers(c)) {
-            try { if (dpm.setApplicationHidden(a, p, true)) hidden.add(p); } catch (Exception ignored) {}
-        }
-        r.append("✓ Other browsers hidden: ").append(hidden.isEmpty() ? "none found" : String.join(", ", hidden)).append('\n');
+        r.append(step("VPN rule", () -> { VpnCheck.watch(c); return VpnCheck.check(c) + "\n"; }));
 
         // 6. Thurea helper (accessibility service) kept switched on. The setup-only account helper is
         //    for USB setup (it needs the permission only USB can grant); after QR setup it's hidden.
@@ -160,13 +229,11 @@ final class Policy {
             c.getPackageManager().setComponentEnabledSetting(new ComponentName(c, AccountHelper.class),
                 usb ? PackageManager.COMPONENT_ENABLED_STATE_DEFAULT : PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP);
         } catch (Exception ignored) {}
-        r.append(helperService(c)).append('\n');
-        r.append(Pins.unstick(c));
-        r.append(Pins.adopt(c));
-        r.append(Pins.takeOver(c));
-        r.append(Pins.enforce(c));
-        r.append(Pins.harden(c));
-        r.append("✓ Family policy v").append(Native.policyVersion(c)).append(" (shared with the household)\n");
+        r.append(step("Thurea helper", () -> helperService(c) + "\n"));
+        r.append(step("Pinned apps", () -> Pins.unstick(c) + Pins.adopt(c) + Pins.takeOver(c)));
+        r.append(step("Pinned apps", () -> Pins.enforce(c)));
+        r.append(step("Pinned apps", () -> Pins.harden(c)));
+        r.append(step("Family policy", () -> "✓ Family policy v" + Native.policyVersion(c) + " (shared with the household)\n"));
 
         // 7. A YubiKey tapped by NFC opens Thurea's guide straight away (Chrome also claims these links).
         try {
@@ -180,6 +247,62 @@ final class Policy {
         // 8. The household mesh (only once this phone was paired from a computer over USB).
         MeshService.start(c);
         return r.toString();
+    }
+
+    // ── Adult apps ──
+
+    /** Every name the app shows: its own and each of its home screen icons'. */
+    private static String names(PackageManager pm, android.content.pm.ApplicationInfo ai) {
+        JSONArray out = new JSONArray();
+        try { out.put(pm.getApplicationLabel(ai).toString()); } catch (Exception ignored) {}
+        try {
+            Intent main = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(ai.packageName);
+            for (ResolveInfo ri : pm.queryIntentActivities(main, 0)) out.put(ri.loadLabel(pm).toString());
+        } catch (Exception ignored) {}
+        return out.toString();
+    }
+
+    /** An app someone installed (not part of the phone, Thurea or a pinned app) that is a porn app. */
+    private static boolean adult(Context c, android.content.pm.ApplicationInfo ai) {
+        if ((ai.flags & android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0 || ai.packageName.equals(c.getPackageName())
+            || Pins.packages(c).contains(ai.packageName) || Pins.MICROG.equals(ai.packageName)) return false;
+        return Native.adultApp(ai.packageName, names(c.getPackageManager(), ai), !FamilyMode.prefs(c).getBoolean("child", false));
+    }
+
+    private static boolean hideAdult(Context c, DevicePolicyManager dpm, ComponentName a, android.content.pm.ApplicationInfo ai) {
+        String name = String.valueOf(c.getPackageManager().getApplicationLabel(ai));
+        if (!dpm.setApplicationHidden(a, ai.packageName, true)) return false;
+        android.content.SharedPreferences sp = c.getSharedPreferences("adultapps", Context.MODE_PRIVATE);
+        Set<String> all = new HashSet<>(sp.getStringSet("hidden", new HashSet<>()));
+        all.add(ai.packageName);
+        sp.edit().putStringSet("hidden", all).apply();
+        android.app.NotificationManager nm = c.getSystemService(android.app.NotificationManager.class);
+        nm.createNotificationChannel(new android.app.NotificationChannel("adultapps", "Blocked apps", android.app.NotificationManager.IMPORTANCE_DEFAULT));
+        nm.notify(10, new android.app.Notification.Builder(c, "adultapps").setSmallIcon(R.drawable.thurea_small)
+            .setContentTitle("Thurea blocked an adult app").setContentText(name + " can't be opened on this phone.").setAutoCancel(true).build());
+        return true;
+    }
+
+    /** Hides every adult app on the phone, wherever it was installed from (an APK, a store, a computer). */
+    private static String adultApps(Context c, DevicePolicyManager dpm, ComponentName a) {
+        List<String> failed = new ArrayList<>();
+        for (android.content.pm.ApplicationInfo ai : c.getPackageManager().getInstalledApplications(0)) {
+            try { if (adult(c, ai) && !hideAdult(c, dpm, a, ai)) failed.add(ai.packageName); }
+            catch (Exception e) { failed.add(ai.packageName); }
+        }
+        if (!failed.isEmpty()) return "! Adult apps: couldn't check or hide " + String.join(", ", failed) + "\n";
+        int n = c.getSharedPreferences("adultapps", Context.MODE_PRIVATE).getStringSet("hidden", new HashSet<>()).size();
+        return "✓ Adult apps blocked" + (n > 0 ? " (" + n + " so far)" : "") + "\n";
+    }
+
+    /** A new or changed app: a browser or an adult app is hidden at once. */
+    static synchronized void checkApp(Context c, String pkg) throws Exception {
+        if (!isOwner(c)) return;
+        DevicePolicyManager dpm = c.getSystemService(DevicePolicyManager.class);
+        Native.policy(c);
+        if (browsers(c).contains(pkg)) { dpm.setApplicationHidden(admin(c), pkg, true); return; }
+        android.content.pm.ApplicationInfo ai = c.getPackageManager().getApplicationInfo(pkg, 0);
+        if (adult(c, ai)) hideAdult(c, dpm, admin(c), ai);
     }
 
     /** Apps the install guard below has paused. */
@@ -216,13 +339,21 @@ final class Policy {
         }
         Set<String> thaw = new HashSet<>(wasFrozen); thaw.removeAll(frozen);
         thaw.removeAll(FamilyMode.prefs(c).getStringSet("frozen", new HashSet<>()));    // closed on a child's phone: stays closed
-        try { if (!frozen.isEmpty()) dpm.setPackagesSuspended(a, frozen.toArray(new String[0]), true); } catch (Exception ignored) {}
+        // One at a time, and only what Android really paused is called paused.
+        List<String> names = new ArrayList<>(), refused = new ArrayList<>();
+        for (String p : frozen) {
+            boolean ok;
+            try { ok = dpm.setPackagesSuspended(a, new String[]{ p }, true).length == 0; } catch (Exception e) { ok = false; }
+            String name = p;
+            try { name = pm.getApplicationLabel(pm.getApplicationInfo(p, 0)).toString(); } catch (Exception ignored) {}
+            (ok ? names : refused).add(name);
+        }
         try { if (!thaw.isEmpty()) dpm.setPackagesSuspended(a, thaw.toArray(new String[0]), false); } catch (Exception ignored) {}
         sp.edit().putStringSet("frozen", frozen).apply();
         if (frozen.isEmpty()) return "✓ No extra users; only Droid-ify, Obtainium, Epic Games and the patch managers can install apps\n";
-        List<String> names = new ArrayList<>();
-        for (String p : frozen) { try { names.add(pm.getApplicationLabel(pm.getApplicationInfo(p, 0)).toString()); } catch (Exception e) { names.add(p); } }
-        return "! Installing apps: " + String.join(", ", names) + " paused — turn off its \"Install unknown apps\" in Settings to use it again\n";
+        String fix = "turn off its \"Install unknown apps\" in Settings";
+        return (names.isEmpty() ? "" : "! Installing apps: " + String.join(", ", names) + " paused — " + fix + " to use it again\n")
+            + (refused.isEmpty() ? "" : "! Installing apps: Android wouldn't pause " + String.join(", ", refused) + " — " + fix + "\n");
     }
 
     /**
@@ -258,6 +389,9 @@ final class Policy {
             i.addCategory(Intent.CATEGORY_BROWSABLE);
             for (ResolveInfo ri : pm.queryIntentActivities(i, PackageManager.MATCH_ALL)) out.add(ri.activityInfo.packageName);
         }
+        // Or says it is a browser, whichever addresses it opens.
+        Intent app = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_BROWSER);
+        for (ResolveInfo ri : pm.queryIntentActivities(app, PackageManager.MATCH_ALL)) out.add(ri.activityInfo.packageName);
         for (String p : browserList(c)) {
             try { pm.getPackageInfo(p, PackageManager.MATCH_UNINSTALLED_PACKAGES); out.add(p); } catch (PackageManager.NameNotFoundException ignored) {}
         }

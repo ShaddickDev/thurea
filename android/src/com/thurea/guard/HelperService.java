@@ -110,13 +110,8 @@ public class HelperService extends AccessibilityService {
         // anything that isn't YouTube, a pinned app, MicroG-RE, the Play Store or Settings.
         android.accessibilityservice.AccessibilityServiceInfo info = getServiceInfo();
         if (info != null) { info.packageNames = null; setServiceInfo(info); }
-        // A newly installed app: re-apply now (hide it if it's a browser, check what may install apps).
-        android.content.IntentFilter f = new android.content.IntentFilter(android.content.Intent.ACTION_PACKAGE_ADDED);
-        f.addAction(android.content.Intent.ACTION_PACKAGE_REPLACED);
-        f.addDataScheme("package");
-        registerReceiver(new android.content.BroadcastReceiver() {
-            @Override public void onReceive(android.content.Context c, android.content.Intent i) { ReapplyJob.soon(c); }
-        }, f);
+        // A newly installed app: check it now (hide it if it's a browser or an adult app), then re-apply (check what may install apps).
+        Watch.start(this);
     }
 
     // ── Prompts Thurea answers for you ──

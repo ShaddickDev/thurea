@@ -17,6 +17,11 @@ fn list(text: &str) -> Vec<String> {
     text.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')).map(String::from).collect()
 }
 
+/// The built-in blocklist: porn sites only, without what a family added.
+pub fn default_blocklist() -> Vec<String> {
+    list(DEFAULT_BLOCKLIST)
+}
+
 /// Escort, massage and paid hook-up advert sites (policy/adult-services.txt). On a phone they
 /// join Chrome's URLBlocklist; in the browser extension see pornblock-bg.js. Matched by name only: Thurea never
 /// visits them.
