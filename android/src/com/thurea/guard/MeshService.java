@@ -50,6 +50,7 @@ public class MeshService extends Service {
             } catch (Exception ignored) {}
         }
         Native.meshStart();
+        Watch.start(this);
         h.removeCallbacksAndMessages(null);
         h.post(this::poll);
         return START_STICKY;

@@ -9,8 +9,9 @@ import android.os.PersistableBundle;
 public class AdminReceiver extends DeviceAdminReceiver {
     @Override public void onEnabled(Context context, Intent intent) {
         ReapplyJob.schedule(context);
-        PendingResult done = goAsync();           // Policy.apply can wait on the network
-        new Thread(() -> { try { Policy.apply(context); } finally { done.finish(); } }).start();
+        ReapplyJob.soon(context);                 // the full pass can wait on the network
+        PendingResult done = goAsync();
+        new Thread(() -> { try { Policy.local(context); } catch (Throwable ignored) {} finally { done.finish(); } }).start();
     }
 
     /** Another device owner handed this phone over to Thurea (no reset): apply, take over its pinned apps. */

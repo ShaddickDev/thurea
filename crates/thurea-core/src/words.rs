@@ -159,6 +159,17 @@ fn pornish(t: &str) -> bool {
     s.contains("porn") || t.contains("pr0n") || squeeze(t).contains("pr0n")
 }
 
+/// Does a word of an app's package name ("freepornplayer") hold porn? Only what is porn wherever
+/// it is, so placeholders like "com.xxx.demo" don't count.
+pub fn porn_inside(word: &str) -> bool {
+    let w = word.to_lowercase();
+    if has(SAFE_WORDS, &w) || w.strip_suffix("porn").is_some_and(|pre| has(SAFE_PORN, pre)) {
+        return false;
+    }
+    let u = unleet(&w);
+    pornish(&w) || list(STRONG_IN).any(|s| w.contains(s) || u.contains(s))
+}
+
 /// Where the text was typed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Feed {

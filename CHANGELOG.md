@@ -4,6 +4,21 @@ Each release's section below is used as its GitHub release notes (`release/publi
 
 ## 1.1.10
 
+### Adult apps on Android
+- **Porn apps are blocked wherever they come from** (an APK, an app store, a computer), on every
+  phone: Thurea knows them by their names and their maker's site, hides them as they are installed
+  and tells you. An app that gets a new name or icon later is checked again.
+- **New browsers are hidden as soon as they are installed**, before anything that waits on the
+  network, and so is any app that calls itself a browser.
+
+### Steadier protection on Android
+- **Flight mode no longer unlocks the family DNS.** The lock is let go only on a network that blocks
+  it, and Thurea tries again on the next network instead of up to 15 minutes later.
+- **One failing part never stops the others.** Each part of the protection runs by itself and says so
+  if it fails, and rules that can't be read never replace working ones.
+- **After a restart** the protection that needs no network is back first, without waiting for one.
+- **The relay** can't be filled up by forged addresses.
+
 ### Bugs fixed: family rules on computers
 - **"Ask a parent" from a computer reaches the parents.** When a child asked for a site from their
   account on a shared computer, every other device dropped the request, and a parent using that same
