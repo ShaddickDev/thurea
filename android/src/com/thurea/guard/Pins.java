@@ -113,6 +113,9 @@ final class Pins {
 
     static boolean busy(Context c) { return !prefs(c).getString("queue", "").isEmpty(); }
 
+    /** Is `app` in the queue (being installed, or next)? */
+    static boolean installing(Context c, String app) { return ("," + prefs(c).getString("queue", "") + ",").contains("," + app + ","); }
+
     /** What's wrong with a pinned app, or null if it's fine. */
     static String problem(Context c, String app) {
         if (!isPinned(c, app)) return null;
@@ -528,7 +531,11 @@ final class Pins {
         result(c, log);
         prefs(c).edit().remove("log").remove("repairing").remove("queue.at").apply();
         for (File f : dir(c).listFiles() == null ? new File[0] : dir(c).listFiles()) if (f.getName().endsWith(".apk")) f.delete();
-        notify(c, 3, "Pinned apps", log.trim().isEmpty() ? "Done." : log.trim());
+        // An update that went as planned, or left the app you have in place, isn't worth interrupting you:
+        // the Pinned apps screen shows it (and Builds tells you if it keeps failing).
+        boolean quiet = prefs(c).getBoolean("quiet", false) && !log.contains("back");
+        prefs(c).edit().remove("quiet").apply();
+        if (!quiet) notify(c, 3, "Pinned apps", log.trim().isEmpty() ? "Done." : log.trim());
     }
 
     /** Written for thurea-pin.sh, which waits for it. */

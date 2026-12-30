@@ -8,7 +8,9 @@ import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
+import android.os.Handler;
 import android.os.IBinder;
+import android.os.Looper;
 import java.io.File;
 
 /**
@@ -21,14 +23,20 @@ public class PatchService extends Service {
     static void start(Context c, File bundle) {
         Intent i = new Intent(c, PatchService.class);
         if (bundle != null) i.putExtra("bundle", bundle.getPath());
-        c.startForegroundService(i);
+        go(c, i, "twitch");
     }
 
     /** apps: "youtube" and/or "music"; apk: an APK to use (one app only), or null to fetch it. */
     static void startMorphe(Context c, String[] apps, File apk) {
         Intent i = new Intent(c, PatchService.class).putExtra("morphe", apps);
         if (apk != null) i.putExtra("bundle", apk.getPath());
-        c.startForegroundService(i);
+        go(c, i, apps);
+    }
+
+    private static void go(Context c, Intent i, String... apps) {
+        Progress.queue(apps);
+        try { c.startForegroundService(i); }
+        catch (RuntimeException e) { Progress.unqueue(apps); throw e; }
     }
 
     private static final Object TURN = new Object();
@@ -37,12 +45,9 @@ public class PatchService extends Service {
     @Override public int onStartCommand(Intent i, int flags, int id) {
         NotificationManager nm = getSystemService(NotificationManager.class);
         nm.createNotificationChannel(new NotificationChannel("patching", "Patching apps", NotificationManager.IMPORTANCE_LOW));
-        PendingIntent open = PendingIntent.getActivity(this, 60, new Intent(this, PageActivity.class).putExtra("page", PageActivity.PINS)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE);
-        Notification n = new Notification.Builder(this, "patching").setSmallIcon(R.drawable.thurea_small)
-            .setContentTitle("Patching apps").setContentText("Ad-free apps are being made on this phone")
-            .setContentIntent(open).setOngoing(true).setProgress(0, 0, true).build();
-        startForeground(60, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+        startForeground(60, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+        h.removeCallbacks(tick);
+        h.postDelayed(tick, 1000);
         String b = i == null ? null : i.getStringExtra("bundle");
         String[] morphe = i == null ? null : i.getStringArrayExtra("morphe");
         Context app = getApplicationContext();
@@ -55,13 +60,43 @@ public class PatchService extends Service {
                 }
             }
             finally {
+                Progress.unqueue(morphe != null ? morphe : new String[]{ "twitch" });
                 boolean last;
                 synchronized (PatchService.class) { last = --jobs == 0; }
-                if (last) stopForeground(STOP_FOREGROUND_REMOVE);
+                if (last) { h.removeCallbacks(tick); stopForeground(STOP_FOREGROUND_REMOVE); }
                 stopSelf(id);
             }
         }, "thurea-patcher").start();
         return START_NOT_STICKY;
+    }
+
+    @Override public void onDestroy() { h.removeCallbacks(tick); super.onDestroy(); }
+
+    // ── The notification: which app, which step, how far ──
+
+    private final Handler h = new Handler(Looper.getMainLooper());
+    private String shown = "";
+    private final Runnable tick = new Runnable() {
+        @Override public void run() {
+            boolean working;
+            synchronized (PatchService.class) { working = jobs > 0; }
+            if (!working) return;
+            Progress.Now p = Progress.now();
+            String s = p.app + "/" + p.step + "/" + p.percent;
+            if (!s.equals(shown)) { shown = s; getSystemService(NotificationManager.class).notify(60, notification()); }
+            h.postDelayed(this, 1000);
+        }
+    };
+
+    private Notification notification() {
+        PendingIntent open = PendingIntent.getActivity(this, 60, new Intent(this, PageActivity.class).putExtra("page", PageActivity.PINS)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE);
+        Progress.Now p = Progress.now();
+        String title = p.app == null ? "Updating apps" : (Builds.ours(this, p.app) ? "Updating " : "Making ad-free ") + Pins.label(p.app);
+        return new Notification.Builder(this, "patching").setSmallIcon(R.drawable.thurea_small)
+            .setContentTitle(title).setContentText(p.step.isEmpty() ? "Getting started" : p.step)
+            .setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true).setShowWhen(false)
+            .setProgress(100, p.percent, p.app == null || p.step.isEmpty()).build();
     }
 
     @Override public IBinder onBind(Intent i) { return null; }

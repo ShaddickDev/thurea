@@ -78,6 +78,38 @@ public class HelperService extends AccessibilityService {
 
     private static java.lang.ref.WeakReference<HelperService> running = new java.lang.ref.WeakReference<>(null);
 
+    /** The apps on screen now, also in split screen or a corner (picture in picture); null if the helper is off or can't tell. */
+    static java.util.Set<String> onScreen() {
+        HelperService h = running.get();
+        if (h == null) return null;
+        java.util.Set<String> s = new java.util.HashSet<>();
+        try {
+            for (android.view.accessibility.AccessibilityWindowInfo w : h.getWindows()) {
+                AccessibilityNodeInfo r = w.getRoot();
+                if (r != null && r.getPackageName() != null) s.add(r.getPackageName().toString());
+            }
+        } catch (Exception e) { return null; }
+        return s.isEmpty() ? null : s;
+    }
+
+    /** A finished build may be waiting for you to leave its app: installed a little after you do, or once the screen is off. */
+    private final Runnable installReady = () -> new Thread(() -> {
+        try { Builds.installReady(getApplicationContext()); } catch (Exception ignored) {}
+    }).start();
+
+    private void leftApp(long delay) {
+        if (!Builds.anyReady(this)) return;
+        h.removeCallbacks(installReady);
+        h.postDelayed(installReady, delay);
+    }
+
+    @Override public void onDestroy() {
+        try { if (screenOff != null) unregisterReceiver(screenOff); } catch (Exception ignored) {}
+        super.onDestroy();
+    }
+
+    private android.content.BroadcastReceiver screenOff;
+
     /** Locks the screen through accessibility (works where the device owner can't: phones whose
      *  device owner was set up before Thurea asked for the "force lock" policy). */
     static boolean lockScreen() {
@@ -110,6 +142,12 @@ public class HelperService extends AccessibilityService {
         // anything that isn't YouTube, a pinned app, MicroG-RE, the Play Store or Settings.
         android.accessibilityservice.AccessibilityServiceInfo info = getServiceInfo();
         if (info != null) { info.packageNames = null; setServiceInfo(info); }
+        if (screenOff == null) {
+            screenOff = new android.content.BroadcastReceiver() {
+                @Override public void onReceive(android.content.Context c, android.content.Intent i) { leftApp(20_000); }
+            };
+            registerReceiver(screenOff, new android.content.IntentFilter(android.content.Intent.ACTION_SCREEN_OFF));
+        }
         // A newly installed app: re-apply now (hide it if it's a browser, check what may install apps).
         android.content.IntentFilter f = new android.content.IntentFilter(android.content.Intent.ACTION_PACKAGE_ADDED);
         f.addAction(android.content.Intent.ACTION_PACKAGE_REPLACED);
@@ -380,6 +418,7 @@ public class HelperService extends AccessibilityService {
         if (e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && FamilyMode.prefs(this).getBoolean("child", false))
             ScreenTime.foreground(this, from);
         if (e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && "android".equals(from)) crashBox(e);
+        if (e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && !Pins.packages(this).contains(from)) leftApp(30_000);
         if (!YT.equals(from) && !SETTINGS.equals(from) && !Pins.packages(this).contains(from)) {
             if (!covers.isEmpty()) queueScan(60);     // left YouTube: take the covers down
             return;

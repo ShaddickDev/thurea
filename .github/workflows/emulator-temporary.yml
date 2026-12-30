@@ -1,0 +1,18 @@
+# TEMPORARY, removed before this branch's pull request: tries the app on an emulator.
+name: Emulator (temporary)
+on:
+  push:
+    branches: [claude/patch-update-screen]
+permissions:
+  contents: read
+jobs:
+  emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - name: Check out
+        run: |
+          git init -q . && git remote add origin "https://github.com/$GITHUB_REPOSITORY"
+          git fetch -q --depth=1 origin "$GITHUB_SHA" && git checkout -q FETCH_HEAD
+      - name: Run
+        run: bash .github/emu/run.sh

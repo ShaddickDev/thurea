@@ -66,7 +66,12 @@ pub fn due(newest: &str, have: &str, skip: &str, failures: i32, broken: bool, ho
     if !plain(newest) || newest == have || newest == skip {
         return false;
     }
-    let wait = match failures {
+    hours >= wait(failures, broken)
+}
+
+/// Hours between tries after `failures` of them.
+fn wait(failures: i32, broken: bool) -> i64 {
+    match failures {
         i32::MIN..=0 => 0,
         _ if broken => 24,
         1 => 1,
@@ -74,8 +79,117 @@ pub fn due(newest: &str, have: &str, skip: &str, failures: i32, broken: bool, ho
         3 => 6,
         4 => 12,
         _ => 24,
+    }
+}
+
+/// Why an update that's due should wait before it starts by itself: "wifi" (it downloads hundreds
+/// of MB), "battery" (patching works the phone hard for minutes) or "" (go ahead). "Update now"
+/// doesn't wait. `battery`: percent, or -1 if unknown.
+pub fn hold(metered: bool, battery: i32, charging: bool) -> &'static str {
+    if metered {
+        "wifi"
+    } else if !charging && (0..30).contains(&battery) {
+        "battery"
+    } else {
+        ""
+    }
+}
+
+/// What an app's card on the Pinned apps screen says about its updates:
+/// `{"tone","title","detail","action","button","percent"}`. `tone`: "good", "busy", "wait", "warn" or
+/// "idle"; `action`: what the button does ("update", "install" or "" for no button); `percent` while busy.
+///
+/// `s`: `label`; `ours` (Thurea patched the installed app); `version`; `running`, `step`, `percent`,
+/// `done`, `total` (bytes); `queued`; `installing`; `ready` (the version that waits to be installed);
+/// `newest`, `have`, `skip` (patches releases); `failures`, `broken`, `hours`, `error`; `hold`;
+/// `checked` (minutes ago, -1 for never).
+pub fn card(s: &str) -> Value {
+    let s: Value = serde_json::from_str(s).unwrap_or_default();
+    let t = |k: &str| s[k].as_str().unwrap_or("");
+    let n = |k: &str| s[k].as_i64().unwrap_or(0);
+    let yes = |k: &str| s[k].as_bool() == Some(true);
+    let (label, ours) = (t("label"), yes("ours"));
+    let say = |tone: &str, title: String, detail: String, action: &str, button: &str| {
+        json!({"tone": tone, "title": title, "detail": detail, "action": action, "button": button, "percent": -1})
     };
-    hours >= wait
+    let doing = if ours { format!("Updating {label}") } else { format!("Making ad-free {label}") };
+    if yes("installing") {
+        let mut c = say("busy", doing, "Installing. This takes a few seconds.".into(), "", "");
+        c["percent"] = json!(99);
+        return c;
+    }
+    if yes("running") {
+        let mut step = t("step").to_string();
+        if n("total") > 0 {
+            step = format!("{step} · {} of {} MB", n("done") >> 20, (n("total") >> 20).max(1));
+        }
+        let mut c = say("busy", doing, if step.is_empty() { "Getting started".into() } else { step }, "", "");
+        c["percent"] = json!(n("percent").clamp(0, 99));
+        return c;
+    }
+    if yes("queued") {
+        return say("wait", "Next in line".into(), "Starts when the app before it is done.".into(), "", "");
+    }
+    if !t("ready").is_empty() {
+        let detail = format!("It installs by itself when you're not using {label}.");
+        return say("wait", format!("{label} {} is ready", t("ready")), detail, "install", "Install now");
+    }
+    let newest = t("newest");
+    if !newest.is_empty() && newest == t("skip") {
+        let detail = format!("The newest patches don't suit this phone, so Thurea waits for the next ones. Your {label} keeps working.");
+        return if ours {
+            say("good", "Staying on the version that works".into(), detail, "", "")
+        } else {
+            say("wait", "Waiting for newer patches".into(), format!("The last ones didn't work well here, so {label} is the official one for now."), "", "")
+        };
+    }
+    let failures = n("failures") as i32;
+    if failures > 0 {
+        let left = (wait(failures, yes("broken")) - n("hours")).max(0);
+        let when = match left { 0 => "soon".into(), 1 => "within an hour".into(), h if h >= 24 => "tomorrow".into(), h => format!("in about {h} hours") };
+        let keeps = if ours { format!(" Your {label} keeps working.") } else { String::new() };
+        let title = if ours { "Update not finished yet".to_string() } else { format!("{label} isn't ready yet") };
+        return say("warn", title, format!("{}{keeps} Thurea tries again {when}.", plainly(t("error"), yes("broken"), label)), "update", "Try now");
+    }
+    if !newest.is_empty() && newest != t("have") && (ours || !t("hold").is_empty()) {
+        let title = if ours { "An update is available".to_string() } else { format!("Ad-free {label} is available") };
+        let why = match t("hold") {
+            "wifi" => "It starts by itself on Wi-Fi, to save your mobile data.",
+            "battery" => "It starts by itself when the battery is above 30% or charging.",
+            _ => "It starts by itself in the next few minutes.",
+        };
+        return say("wait", title, why.into(), "update", "Update now");
+    }
+    if ours {
+        let checked = match n("checked") {
+            m if m < 0 => "Thurea looks for updates every hour.".into(),
+            0 | 1 => "Checked just now.".into(),
+            m if m < 60 => format!("Checked {m} minutes ago."),
+            m if m < 120 => "Checked an hour ago.".into(),
+            m if m < 2880 => format!("Checked {} hours ago.", m / 60),
+            m => format!("Checked {} days ago.", m / 1440),
+        };
+        return say("good", "Up to date".into(), checked, "", "");
+    }
+    say("idle", String::new(), String::new(), "", "")
+}
+
+/// What went wrong, in words that help: the exact error is a tap away.
+fn plainly(error: &str, broken: bool, label: &str) -> String {
+    let e = error.to_lowercase();
+    if e.contains("storage free") || e.contains("enospc") || e.contains("no space") {
+        "The phone needs more free storage (Settings → Storage).".into()
+    } else if broken {
+        "The newest patches didn't work on this phone.".into()
+    } else if e.contains("apkmirror") {
+        format!("The {label} version it needs couldn't be downloaded yet.")
+    } else if e.contains("http") || e.contains("resolve") || e.contains("timeout") || e.contains("timed out") || e.contains("connect") || e.contains("network") {
+        "The download didn't come through.".into()
+    } else if e.contains("interrupted") {
+        "It was interrupted before it finished.".into()
+    } else {
+        "Something went wrong along the way.".into()
+    }
 }
 
 /// A patched app keeps crashing, `days` after it was installed. In its first week the build is to
@@ -145,6 +259,41 @@ mod tests {
         // Patching that fails: daily.
         assert!(!due("2.5.0", "2.4.0", "", 1, true, 23));
         assert!(due("2.5.0", "2.4.0", "", 1, true, 24));
+    }
+
+    #[test]
+    fn holding() {
+        assert_eq!(hold(false, 80, false), "");
+        assert_eq!(hold(true, 80, true), "wifi");
+        assert_eq!(hold(false, 29, false), "battery");
+        assert_eq!(hold(false, 5, true), "");
+        assert_eq!(hold(false, -1, false), "");
+    }
+
+    #[test]
+    fn cards() {
+        let c = |extra: Value| {
+            let mut v = json!({"label": "YouTube", "ours": true, "version": "21.30", "newest": "2.8.0", "have": "2.8.0", "checked": 12});
+            for (k, x) in extra.as_object().unwrap() { v[k] = x.clone(); }
+            let r = card(&v.to_string());
+            (r["tone"].as_str().unwrap().to_string(), format!("{} | {}", r["title"].as_str().unwrap(), r["detail"].as_str().unwrap()), r["action"].as_str().unwrap().to_string(), r["percent"].as_i64().unwrap())
+        };
+        let is = |extra: Value, tone: &str, text: &str, action: &str, percent: i64| assert_eq!(c(extra), (tone.into(), text.into(), action.into(), percent));
+        is(json!({}), "good", "Up to date | Checked 12 minutes ago.", "", -1);
+        is(json!({"checked": -1}), "good", "Up to date | Thurea looks for updates every hour.", "", -1);
+        is(json!({"running": true, "step": "Downloading YouTube 21.50", "percent": 30, "done": 50 << 20, "total": 130 << 20}), "busy", "Updating YouTube | Downloading YouTube 21.50 · 50 of 130 MB", "", 30);
+        is(json!({"running": true, "ours": false, "percent": 100}), "busy", "Making ad-free YouTube | Getting started", "", 99);
+        is(json!({"installing": true}), "busy", "Updating YouTube | Installing. This takes a few seconds.", "", 99);
+        is(json!({"queued": true}), "wait", "Next in line | Starts when the app before it is done.", "", -1);
+        is(json!({"ready": "21.50", "newest": "2.9.0"}), "wait", "YouTube 21.50 is ready | It installs by itself when you're not using YouTube.", "install", -1);
+        is(json!({"newest": "2.9.0"}), "wait", "An update is available | It starts by itself in the next few minutes.", "update", -1);
+        is(json!({"newest": "2.9.0", "hold": "wifi"}), "wait", "An update is available | It starts by itself on Wi-Fi, to save your mobile data.", "update", -1);
+        is(json!({"newest": "2.9.0", "skip": "2.9.0"}), "good", "Staying on the version that works | The newest patches don't suit this phone, so Thurea waits for the next ones. Your YouTube keeps working.", "", -1);
+        is(json!({"newest": "2.9.0", "failures": 2, "hours": 1, "error": "https://x: HTTP 403"}), "warn", "Update not finished yet | The download didn't come through. Your YouTube keeps working. Thurea tries again in about 2 hours.", "update", -1);
+        is(json!({"newest": "2.9.0", "failures": 1, "hours": 0, "broken": true}), "warn", "Update not finished yet | The newest patches didn't work on this phone. Your YouTube keeps working. Thurea tries again tomorrow.", "update", -1);
+        is(json!({"ours": false, "have": "", "failures": 1, "hours": 0, "error": "this phone has 90 MB of storage free"}), "warn", "YouTube isn't ready yet | The phone needs more free storage (Settings → Storage). Thurea tries again within an hour.", "update", -1);
+        is(json!({"ours": false, "have": ""}), "idle", " | ", "", -1);
+        assert_eq!(card("x")["tone"], "idle");
     }
 
     #[test]
