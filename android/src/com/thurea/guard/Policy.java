@@ -265,7 +265,7 @@ final class Policy {
     /** An app someone installed (not part of the phone, Thurea or a pinned app) that is a porn app. */
     private static boolean adult(Context c, android.content.pm.ApplicationInfo ai) {
         if ((ai.flags & android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0 || ai.packageName.equals(c.getPackageName())
-            || Pins.packages(c).contains(ai.packageName) || Pins.MICROG.equals(ai.packageName)) return false;
+            || Pins.packages(c).contains(ai.packageName) || Arrays.asList(Pins.MICROGS).contains(ai.packageName)) return false;
         return Native.adultApp(ai.packageName, names(c.getPackageManager(), ai), !FamilyMode.prefs(c).getBoolean("child", false));
     }
 

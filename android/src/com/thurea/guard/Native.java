@@ -126,6 +126,10 @@ final class Native {
     static native String patchAttempts(String by, String patches, String manager, String goodPatches, String goodManager, String skip, boolean ours);
     /** Patch now with patches `newest`? failures: how often they failed; broken: in patching itself; hours: since the last try. */
     static native boolean patchDue(String newest, String have, String skip, int failures, boolean broken, long hours);
+    /** Why an update shouldn't start by itself yet: "wifi" | "battery" | "" (go ahead). battery: percent, -1 if unknown. */
+    static native String patchHold(boolean metered, int battery, boolean charging);
+    /** What an app's card says about its updates: {"tone","title","detail","action","button","percent"} (upkeep.rs, card). */
+    static native String patchCard(String state);
     /** What to do about a patched app that keeps crashing, `days` after it was installed: "back" | "official" | "tell". */
     static native String patchCrashed(long days, boolean hasPrevious, boolean hasOfficial);
     /** Where a version downloads from: "morphe-patches" | "morphe-manager" | "revanced-manager". */

@@ -41,7 +41,12 @@ public class PageActivity extends Activity {
         col = Ui.page(this, Ui.topBar(this, title, true, null, null));
     }
 
-    @Override protected void onResume() { super.onResume(); if (Ui.stale(this)) { recreate(); return; } render(); }
+    /** Is one of these screens in front? (Builds.inUse: then you aren't in another app.) */
+    static volatile boolean showing;
+
+    @Override protected void onPause() { showing = false; col.removeCallbacks(pinsTick); super.onPause(); }
+
+    @Override protected void onResume() { super.onResume(); showing = true; if (Ui.stale(this)) { recreate(); return; } render(); }
 
     private void render() {
         col.removeAllViews();
@@ -832,131 +837,234 @@ public class PageActivity extends Activity {
 
     // ── Pinned apps ──
 
-    private void pins() {
-        boolean busy = Pins.busy(this);
-        if (busy) {
-            LinearLayout w = Ui.card(this);
-            w.setBackground(Ui.shape(Ui.TINT, Ui.radius(this), 0, 0));
-            w.addView(Ui.title(this, "Working on it…", 16));
-            w.addView(Ui.text(this, "Thurea is installing from its backup. This takes up to a minute.", 14, Ui.MUTED), Ui.gapTop(this, 4));
-            col.addView(w);
-            col.postDelayed(() -> { if (!isFinishing()) render(); }, 2000);
+    // ── Pinned apps: each app's updates, live ──
+
+    /** The part of an app's card that changes while you look at it. */
+    private final class Live {
+        final String app;
+        String look = "";
+        TextView title, detail, percent;
+        Ui.Bar bar;
+        Live(String app) { this.app = app; }
+
+        /** Which views the card has; anything else is changed in place. */
+        String look(org.json.JSONObject k) { return k.optString("tone") + k.optString("action") + k.optString("title") + Pins.isPinned(PageActivity.this, app)
+            + (Pins.busy(PageActivity.this) ? "busy" : Pins.problem(PageActivity.this, app)) + Pins.hasPrevious(PageActivity.this, app) + Pins.prefs(PageActivity.this).getString(app + ".version", ""); }
+
+        void show(org.json.JSONObject k) {
+            if (detail != null && !detail.getText().toString().equals(k.optString("detail"))) detail.setText(k.optString("detail"));
+            int p = k.optInt("percent", -1);
+            if (bar != null && p >= 0) { bar.set(p); percent.setText(p + "%"); }
         }
-        for (String app : Pins.APPS) {
-            if (!Pins.isPinned(this, app)) continue;
-            SharedPreferences sp = Pins.prefs(this);
-            String problem = busy ? null : Pins.problem(this, app);
-            LinearLayout c = Ui.card(this);
-            LinearLayout top = new LinearLayout(this);
-            top.setGravity(Gravity.CENTER_VERTICAL);
-            top.addView(Ui.title(this, Pins.label(app), 18), new LinearLayout.LayoutParams(0, Ui.WRAP, 1));
-            top.addView(pill(sp.getString(app + ".version", "?"), Ui.ACCENT));
-            c.addView(top);
-            if (problem != null) {
-                TextView w = Ui.text(this, "! " + Character.toUpperCase(problem.charAt(0)) + problem.substring(1) + ". Tap Repair to fix it.", 14, Ui.WARN);
-                w.setBackground(Ui.shape((Ui.WARN & 0x00FFFFFF) | 0x26000000, Ui.dp(this, 12), 0, 0));
-                w.setPadding(Ui.dp(this, 12), Ui.dp(this, 10), Ui.dp(this, 12), Ui.dp(this, 10));
-                c.addView(w, Ui.gapTop(this, 12));
-            } else {
-                c.addView(chips("twitch".equals(app) ? Arrays.asList("No ads", sp.getString(app + ".patches", "ReVanced"))
-                    : Arrays.asList("No ads", "SponsorBlock", "Dislikes", "Background play")), Ui.gapTop(this, 12));
+    }
+
+    private final List<Live> live = new ArrayList<>();
+    private boolean checking;
+    private final Runnable pinsTick = new Runnable() {
+        @Override public void run() {
+            if (isFinishing() || !PINS.equals(page)) return;
+            for (Live l : live) {
+                org.json.JSONObject k = Builds.card(PageActivity.this, l.app);
+                if (!l.look.equals(l.look(k))) { redrawPins(); return; }
+                l.show(k);
             }
-            c.addView(Ui.text(this, "Pinned " + DateFormat.getDateFormat(this).format(sp.getLong(app + ".since", 0))
-                + (Pins.selfPatched(this, app) ? " · updates when you patch a newer one in " + sp.getString(app + ".patches", "its manager")
-                   : "twitch".equals(app) && Builds.ours(this, app) ? " · patched on this phone, updates with each new ReVanced patches release"
-                   : !"twitch".equals(app) && Builds.ours(this, app) ? " · patched on this phone, updates with each new Morphe patches release"
-                   : " · never updates by itself") + (Pins.hasBackup(this, app) ? " · backup on phone ✓" : ""), 13, Ui.MUTED), Ui.gapTop(this, 12));
-            LinearLayout btns = new LinearLayout(this);
-            btns.addView(Ui.button(this, "Repair", problem != null, Ui.ACCENT, () -> confirmRepair(app)));
-            LinearLayout.LayoutParams gap = new LinearLayout.LayoutParams(Ui.WRAP, Ui.WRAP);
-            gap.leftMargin = Ui.dp(this, 10);
-            btns.addView(Ui.button(this, "Unpin", false, Ui.BAD, () -> new AlertDialog.Builder(this, Ui.dialog())
-                .setTitle("Unpin " + Pins.label(app) + "?")
-                .setMessage("The official " + Pins.label(app) + " comes back, with ads and Play Store updates. Downloads in the pinned app are removed."
-                    + (Pins.hasBackup(this, app) ? "\n\nYou can pin it again from here later. No computer needed." : ""))
-                .setPositiveButton("Unpin", (d, w) -> Pins.unpin(this, app))
-                .setNegativeButton("Keep", null).show()), gap);
-            if (!busy && Pins.hasPrevious(this, app) && Builds.ours(this, app)) btns.addView(Ui.button(this, "Go back", false, Ui.ACCENT, () -> confirmGoBack(app)), gapLeft());
-            btns.setEnabled(!busy);
-            c.addView(btns, Ui.gapTop(this, 14));
-            if ("twitch".equals(app)) twitchStatus(c); else morpheStatus(c, app);
-            col.addView(c);
+            col.postDelayed(this, 700);
         }
-        // Not pinned: one tap to pin from the phone's backup; otherwise patch it yourself (optional).
+    };
+
+    /** Builds the cards again (one gained or lost something), staying where you had scrolled to. */
+    private void redrawPins() {
+        android.widget.ScrollView sv = (android.widget.ScrollView) col.getParent();
+        int y = sv.getScrollY();
+        render();
+        sv.post(() -> sv.scrollTo(0, y));
+    }
+
+    private void pins() {
+        col.removeCallbacks(pinsTick);
+        live.clear();
+        boolean busy = Pins.busy(this);
+        List<String> pinned = new ArrayList<>(), others = new ArrayList<>();
+        for (String app : Pins.APPS) (Pins.isPinned(this, app) ? pinned : others).add(app);
+
+        boolean any = false;
+        for (String app : Pins.APPS) any |= Builds.ours(this, app);
+        if (any) col.addView(updates());
+        for (String app : pinned) col.addView(pinnedCard(app, busy));
+
+        // Not pinned: one tap to pin from the phone's backup; otherwise Thurea makes it (optional).
         boolean intro = false;
-        for (String app : Pins.APPS) {
-            if (Pins.isPinned(this, app)) continue;
-            boolean bk = Pins.hasBackup(this, app);
-            if (!bk && !intro) {
+        for (String app : others) {
+            if (!Pins.hasBackup(this, app) && !intro) {
                 intro = true;
                 LinearLayout n = Ui.card(this);
                 n.setBackground(Ui.shape(Ui.TINT, Ui.radius(this), 0, 0));
-                n.addView(Ui.title(this, "Patch apps (optional)", 16));
-                n.addView(Ui.text(this, "Ad-free versions are made on this phone from open-source patches (Morphe for YouTube, ReVanced for Twitch). "
-                    + "You choose to patch them and are responsible for using them. Once a patched app is installed, Thurea pins it: "
-                    + "it can't be uninstalled, the official app is hidden, and a backup is kept. Apps you patch yourself in "
-                    + "Morphe Manager or ReVanced Manager are pinned the same way.", 14, Ui.MUTED), Ui.gapTop(this, 6));
+                n.addView(Ui.title(this, "Ad-free apps (optional)", 16));
+                n.addView(Ui.text(this, "Thurea can make ad-free versions on this phone from open-source patches (Morphe for YouTube, ReVanced for Twitch), "
+                    + "and keeps them up to date by itself. You choose to use them and are responsible for it. "
+                    + "A pinned app can't be uninstalled, the official one is hidden, and a backup is kept.", 14, Ui.MUTED), Ui.gapTop(this, 6));
                 col.addView(n);
             }
-            LinearLayout c = Ui.card(this);
-            LinearLayout top = new LinearLayout(this);
-            top.setGravity(Gravity.CENTER_VERTICAL);
-            top.addView(Ui.title(this, Pins.label(app), 18), new LinearLayout.LayoutParams(0, Ui.WRAP, 1));
-            top.addView(pill("Not pinned", Ui.MUTED));
-            c.addView(top);
-            if (bk) {
-                c.addView(Ui.text(this, "Ad-free " + Pins.label(app) + " " + Pins.backupVersion(this, app) + " is saved on the phone.", 14, Ui.MUTED), Ui.gapTop(this, 8));
-                if (!busy) {
-                    LinearLayout.LayoutParams blp = Ui.gapTop(this, 14);
-                    blp.width = Ui.WRAP;
-                    c.addView(Ui.button(this, "Pin", true, Ui.ACCENT, () -> toast(Pins.repair(this, app))), blp);
-                }
-            } else if ("twitch".equals(app)) {
-                c.addView(Ui.text(this, "Thurea makes ad-free Twitch on this phone with ReVanced's patches, then keeps it up to date. "
-                    + "It downloads only files it can check: the patches and patcher signed by ReVanced, and Twitch signed by Twitch. "
-                    + "If the official Twitch is installed it's replaced, so you sign in to Twitch once more.", 14, Ui.MUTED), Ui.gapTop(this, 8));
-                if (!busy && !Patcher.running(this)) {
-                    LinearLayout.LayoutParams blp = Ui.gapTop(this, 14);
-                    blp.width = Ui.WRAP;
-                    c.addView(Ui.button(this, "Patch Twitch", true, Ui.ACCENT, () -> { Patcher.patchTwitch(this, null); render(); }), blp);
-                }
-                twitchStatus(c);
-            } else {
-                c.addView(Ui.text(this, "Thurea makes ad-free " + Pins.label(app) + " on this phone with Morphe's patches, then keeps it up to date. "
-                    + "It downloads only files it can check: the patches signed by Morphe, the patcher signed by Morphe Manager's key, "
-                    + Pins.label(app) + " signed by Google, and MicroG-RE (for Google sign-in) signed by its own key. "
-                    + "The official app stays installed but hidden.", 14, Ui.MUTED), Ui.gapTop(this, 8));
-                if (!busy && !Morphe.running(this) && !Patcher.running(this)) {
-                    LinearLayout.LayoutParams blp = Ui.gapTop(this, 14);
-                    blp.width = Ui.WRAP;
-                    c.addView(Ui.button(this, "Patch " + Pins.label(app), true, Ui.ACCENT, () -> { Morphe.patch(this, app, null); render(); }), blp);
-                }
-                morpheStatus(c, app);
-            }
-            col.addView(c);
+            col.addView(otherCard(app, busy));
         }
-        if (anyBusy()) col.postDelayed(() -> { if (!isFinishing()) render(); }, 2000);
+        col.postDelayed(pinsTick, 700);
     }
 
-    /** What the on-phone patcher is doing, or last did. */
-    private void twitchStatus(LinearLayout c) {
-        String st = Patcher.status(this);
-        if (st.isEmpty()) return;
-        boolean bad = st.startsWith("!");
-        c.addView(Ui.text(this, st, 13, bad ? Ui.WARN : Ui.MUTED), Ui.gapTop(this, 10));
-        if (Patcher.running(this)) col.postDelayed(() -> { if (!isFinishing()) render(); }, 2000);
+    /** The top of the screen: how the updates stand, and Check now. */
+    private View updates() {
+        LinearLayout c = Ui.card(this);
+        c.setOrientation(LinearLayout.HORIZONTAL);
+        c.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout tx = Ui.column(this);
+        int working = 0, waiting = 0, trouble = 0;
+        for (String app : Pins.APPS) {
+            String tone = Builds.card(this, app).optString("tone");
+            if ("busy".equals(tone)) working++; else if ("wait".equals(tone)) waiting++; else if ("warn".equals(tone)) trouble++;
+        }
+        tx.addView(Ui.title(this, working > 0 ? "Updating now" : trouble > 0 ? "Trying again soon" : waiting > 0 ? "An update is waiting" : "Everything is up to date", 17));
+        tx.addView(Ui.text(this, working > 0 ? "You can keep using your phone and the app." : "Updates install by themselves while you're not using the app.", 13, Ui.MUTED), Ui.gapTop(this, 3));
+        c.addView(tx, new LinearLayout.LayoutParams(0, Ui.WRAP, 1));
+        if (working == 0) {
+            android.widget.Button b = Ui.button(this, checking ? "Checking…" : "Check now", false, Ui.ACCENT, () -> {
+                if (checking) return;
+                checking = true;
+                redrawPins();
+                new Thread(() -> {
+                    String m = Builds.checkNow(getApplicationContext());
+                    runOnUiThread(() -> { checking = false; if (isFinishing()) return; if (!m.isEmpty()) toast(m); if (showing) redrawPins(); });
+                }).start();
+            });
+            b.setEnabled(!checking);
+            c.addView(b, gapLeft());
+        }
+        return c;
     }
 
-    /** What the on-phone Morphe patcher is doing, or last did (shared by YouTube and YouTube Music). */
-    /** `app`'s own Morphe status line: each YouTube card shows only what happened to that app. */
-    private void morpheStatus(LinearLayout c, String app) {
-        String st = Morphe.status(this, app);
-        if (st.isEmpty()) return;
-        c.addView(Ui.text(this, st, 13, st.startsWith("!") ? Ui.WARN : Ui.MUTED), Ui.gapTop(this, 10));
-        if (Morphe.running(this)) col.postDelayed(() -> { if (!isFinishing()) render(); }, 2000);
+    private LinearLayout heading(String app, String pill, int color) {
+        LinearLayout top = new LinearLayout(this);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        top.addView(Ui.title(this, Pins.label(app), 18), new LinearLayout.LayoutParams(0, Ui.WRAP, 1));
+        top.addView(pill(pill, color));
+        return top;
     }
 
-        private boolean anyBusy() { for (Apps.App a : Apps.ALL) if (Apps.busy(this, a)) return true; return false; }
+    /** How `app`'s updates stand, with progress while one is being made. Nothing if there's nothing to say. */
+    private void updateState(LinearLayout c, String app) {
+        Live l = new Live(app);
+        org.json.JSONObject k = Builds.card(this, app);
+        l.look = l.look(k);
+        live.add(l);
+        String tone = k.optString("tone"), action = k.optString("action");
+        if (tone.isEmpty() || "idle".equals(tone)) return;
+        int color = "good".equals(tone) ? Ui.GOOD : "warn".equals(tone) ? Ui.WARN : Ui.ACCENT;
+        LinearLayout box = Ui.column(this);
+        box.setBackground(Ui.shape(Ui.BG, Ui.dp(this, 14), 0, 0));
+        box.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 14), Ui.dp(this, 12));
+        LinearLayout head = new LinearLayout(this);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        l.title = Ui.title(this, ("good".equals(tone) ? "✓  " : "") + k.optString("title"), 15);
+        l.title.setTextColor(color);
+        head.addView(l.title, new LinearLayout.LayoutParams(0, Ui.WRAP, 1));
+        if ("busy".equals(tone)) {
+            l.percent = Ui.title(this, "", 15);
+            l.percent.setTextColor(color);
+            head.addView(l.percent);
+        }
+        box.addView(head);
+        if ("busy".equals(tone)) {
+            l.bar = new Ui.Bar(this);
+            LinearLayout.LayoutParams bp = Ui.gapTop(this, 10);
+            bp.height = Ui.dp(this, 8);
+            bp.bottomMargin = Ui.dp(this, 4);
+            box.addView(l.bar, bp);
+        }
+        l.detail = Ui.text(this, "", 14, Ui.MUTED);
+        box.addView(l.detail, Ui.gapTop(this, 4));
+        l.show(k);
+        if (!action.isEmpty()) {
+            LinearLayout row = new LinearLayout(this);
+            row.addView(Ui.button(this, k.optString("button"), true, Ui.ACCENT, () -> {
+                if ("install".equals(action)) new Thread(() -> Builds.installReady(getApplicationContext(), app)).start();
+                else Builds.updateNow(this, app);
+                col.removeCallbacks(pinsTick);
+                col.postDelayed(pinsTick, 150);
+            }));
+            String error = Builds.status(this, app);
+            if ("warn".equals(tone) && error.startsWith("!")) row.addView(Ui.button(this, "Details", false, Ui.ACCENT, () ->
+                new AlertDialog.Builder(this, Ui.dialog()).setTitle("What happened").setMessage(error.substring(1).trim()).setPositiveButton("OK", null).show()), gapLeft());
+            box.addView(row, Ui.gapTop(this, 12));
+        }
+        c.addView(box, Ui.gapTop(this, 14));
+    }
+
+    private View pinnedCard(String app, boolean busy) {
+        SharedPreferences sp = Pins.prefs(this);
+        boolean ours = Builds.ours(this, app);
+        String problem = busy ? null : Pins.problem(this, app);
+        LinearLayout c = Ui.card(this);
+        c.addView(heading(app, sp.getString(app + ".version", "?"), Ui.ACCENT));
+        if (problem != null) {
+            TextView w = Ui.text(this, "! " + Character.toUpperCase(problem.charAt(0)) + problem.substring(1) + ". Tap Repair to fix it.", 14, Ui.WARN);
+            w.setBackground(Ui.shape((Ui.WARN & 0x00FFFFFF) | 0x26000000, Ui.dp(this, 12), 0, 0));
+            w.setPadding(Ui.dp(this, 12), Ui.dp(this, 10), Ui.dp(this, 12), Ui.dp(this, 10));
+            c.addView(w, Ui.gapTop(this, 12));
+        } else {
+            c.addView(chips("twitch".equals(app) ? Arrays.asList("No ads", sp.getString(app + ".patches", "ReVanced"))
+                : Arrays.asList("No ads", "SponsorBlock", "Dislikes", "Background play")), Ui.gapTop(this, 12));
+        }
+        updateState(c, app);
+        c.addView(Ui.text(this, (Pins.selfPatched(this, app) ? "Updates when you patch a newer one in " + sp.getString(app + ".patches", "its manager")
+                : ours ? "Updated " + DateFormat.getDateFormat(this).format(sp.getLong(app + ".since", 0)) + " · " + sp.getString(app + ".patches", "")
+                : "Pinned " + DateFormat.getDateFormat(this).format(sp.getLong(app + ".since", 0)) + " · never updates by itself")
+            + (Pins.hasBackup(this, app) ? " · backup on phone ✓" : ""), 13, Ui.MUTED), Ui.gapTop(this, 12));
+        if (busy) return c;
+        LinearLayout btns = new LinearLayout(this);
+        btns.addView(Ui.button(this, "Repair", problem != null, Ui.ACCENT, () -> confirmRepair(app)));
+        if (Pins.hasPrevious(this, app) && ours) btns.addView(Ui.button(this, "Go back", false, Ui.ACCENT, () -> confirmGoBack(app)), gapLeft());
+        btns.addView(Ui.button(this, "Unpin", false, Ui.BAD, () -> new AlertDialog.Builder(this, Ui.dialog())
+            .setTitle("Unpin " + Pins.label(app) + "?")
+            .setMessage(("twitch".equals(app) ? "The ad-free Twitch is removed. The official one is in the Play Store."
+                    : "The official " + Pins.label(app) + " comes back, with ads and Play Store updates. Downloads in the pinned app are removed.")
+                + (Pins.hasBackup(this, app) ? "\n\nYou can pin it again from here later. No computer needed." : ""))
+            .setPositiveButton("Unpin", (d, w) -> Pins.unpin(this, app))
+            .setNegativeButton("Keep", null).show()), gapLeft());
+        // Three buttons are wider than a small phone (or large text): they scroll rather than squash.
+        android.widget.HorizontalScrollView h = new android.widget.HorizontalScrollView(this);
+        h.setHorizontalScrollBarEnabled(false);
+        h.addView(btns);
+        c.addView(h, Ui.gapTop(this, 14));
+        return c;
+    }
+
+    private View otherCard(String app, boolean busy) {
+        LinearLayout c = Ui.card(this);
+        c.addView(heading(app, "Not pinned", Ui.MUTED));
+        String tone = Builds.card(this, app).optString("tone");
+        boolean idle = tone.isEmpty() || "idle".equals(tone);
+        if (Pins.hasBackup(this, app)) {
+            c.addView(Ui.text(this, "Ad-free " + Pins.label(app) + " " + Pins.backupVersion(this, app) + " is saved on the phone.", 14, Ui.MUTED), Ui.gapTop(this, 8));
+            if (!busy && !"busy".equals(tone)) {
+                LinearLayout.LayoutParams blp = Ui.gapTop(this, 14);
+                blp.width = Ui.WRAP;
+                c.addView(Ui.button(this, "Pin", true, Ui.ACCENT, () -> { toast(Pins.repair(this, app)); redrawPins(); }), blp);
+            }
+        } else if (idle) {
+            c.addView(Ui.text(this, "twitch".equals(app)
+                ? "Thurea makes ad-free Twitch here with ReVanced's patches. Every file is checked: the patches and patcher are signed by ReVanced, and Twitch by Twitch. "
+                    + "It replaces the official Twitch if you have it, so you sign in once more."
+                : "Thurea makes ad-free " + Pins.label(app) + " here with Morphe's patches. Every file is checked: the patches and patcher are signed by Morphe, "
+                    + Pins.label(app) + " by Google, and MicroG-RE (for Google sign-in) by its own key. The official app stays installed but hidden.", 14, Ui.MUTED), Ui.gapTop(this, 8));
+            if (!busy) {
+                LinearLayout.LayoutParams blp = Ui.gapTop(this, 14);
+                blp.width = Ui.WRAP;
+                c.addView(Ui.button(this, "Get " + Pins.label(app), true, Ui.ACCENT, () -> { Builds.updateNow(this, app); redrawPins(); }), blp);
+            }
+        }
+        updateState(c, app);
+        return c;
+    }
+
+    private boolean anyBusy() { for (Apps.App a : Apps.ALL) if (Apps.busy(this, a)) return true; return false; }
 
     /**
      * One app Thurea fetches: Get → (installer: Allow it to install apps) → Open.

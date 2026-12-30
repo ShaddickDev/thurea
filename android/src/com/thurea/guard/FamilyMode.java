@@ -46,7 +46,7 @@ final class FamilyMode {
         PackageManager pm = c.getPackageManager();
         Intent main = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
         Set<String> skip = new HashSet<>();
-        skip.add(Pins.MICROG);
+        skip.add(Pins.MICROG_OLD);     // (not the new one: a parent approves it once, like any new app)
         skip.add(c.getPackageName());
         Set<String> out = new java.util.TreeSet<>();
         for (ResolveInfo r : pm.queryIntentActivities(main, PackageManager.MATCH_DISABLED_COMPONENTS)) {
