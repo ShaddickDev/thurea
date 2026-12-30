@@ -176,7 +176,11 @@ impl Station {
             return Err("that invite is for someone else: send it to your buddy".into());
         }
         if let Some(w) = self.watches.iter_mut().find(|w| w.id == invite.id) {
+            // The same buddy again: a fresh invite may carry a new key or meeting place (the
+            // household was set up again, or got its own relay). What was heard stays.
             w.ended = false;
+            w.key = invite.key.clone();
+            w.relay = invite.relay.clone();
             return Ok(format!("You're already {}'s buddy.", w.person));
         }
         if self.watches.len() >= 16 {
@@ -524,6 +528,23 @@ mod tests {
         deliver(&mut sam, &mut luke, 106); // acks
         assert_eq!(luke.outbox.pending.values().map(Vec::len).sum::<usize>(), 0);
         assert!(luke.view(106)["buddies"][0]["told"][0]["line"].as_str().unwrap().contains("Your browser locked"));
+    }
+
+    #[test]
+    fn a_fresh_invite_moves_the_link_and_keeps_what_was_heard() {
+        let (mut luke, mut sam, b) = pair();
+        luke.note(Alert::Lockout { minutes: 5 }, 1);
+        deliver(&mut sam, &mut luke, 2);
+        deliver(&mut luke, &mut sam, 5);
+        assert_eq!(sam.watches[0].notes.len(), 1);
+        // Luke's household gets a new key and relay; Sam pastes the new invite.
+        let hh = vec![7u8; 32];
+        luke.set_policy(Some(hh.clone()), vec![b.clone()], true, Some("new.test:47830".into()), 10);
+        sam.watch(&Invite::new(&b, &hh, "new.test:47830"), 11).unwrap();
+        assert_eq!((sam.watches.len(), sam.watches[0].notes.len()), (1, 1));
+        luke.note(Alert::Lockout { minutes: 9 }, 100);
+        deliver(&mut sam, &mut luke, 100);
+        assert_eq!(deliver(&mut luke, &mut sam, 105).len(), 1);
     }
 
     #[test]

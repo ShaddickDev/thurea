@@ -37,6 +37,16 @@
     </activity>
     <activity android:name=".PageActivity" android:exported="false" android:theme="@style/Thurea"
         android:windowSoftInputMode="adjustResize"/>
+    <!-- A buddy invite's QR code or link (thurea://buddy/...): only asks, never accepts by itself. -->
+    <activity android:name=".BuddyLink" android:exported="true" android:theme="@android:style/Theme.NoDisplay"
+        android:excludeFromRecents="true" android:noHistory="true">
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW"/>
+        <category android:name="android.intent.category.DEFAULT"/>
+        <category android:name="android.intent.category.BROWSABLE"/>
+        <data android:scheme="thurea" android:host="buddy"/>
+      </intent-filter>
+    </activity>
     <!-- Commands from the computer only: adb's shell holds DUMP, apps on the phone can't get it. -->
     <activity android:name=".Remote" android:exported="true" android:permission="android.permission.DUMP" android:taskAffinity=""
         android:theme="@android:style/Theme.NoDisplay" android:excludeFromRecents="true" android:noHistory="true"/>

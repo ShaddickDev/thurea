@@ -39,7 +39,7 @@ public class MeshService extends Service {
         NotificationManager nm = getSystemService(NotificationManager.class);
         nm.createNotificationChannel(new NotificationChannel("mesh", "Household", NotificationManager.IMPORTANCE_MIN));
         nm.createNotificationChannel(new NotificationChannel("mesh-alert", "Household alerts", NotificationManager.IMPORTANCE_HIGH));
-        startForeground(50, ongoing("Watching the household's devices"), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+        startForeground(50, ongoing(Buddy.only(this) ? "Listening for the people you're a buddy for" : "Watching the household's devices"), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
         Native.policy(this);
         // Some Wi-Fi drivers drop broadcast packets unless an app holds this lock.
         if (lock == null) {
@@ -59,7 +59,7 @@ public class MeshService extends Service {
     private Notification ongoing(String text) {
         PendingIntent open = PendingIntent.getActivity(this, 50, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
         return new Notification.Builder(this, "mesh").setSmallIcon(R.drawable.thurea_small)
-            .setContentTitle("Thurea household").setContentText(text).setContentIntent(open).setOngoing(true).build();
+            .setContentTitle(Buddy.only(this) ? "Thurea buddy" : "Thurea household").setContentText(text).setContentIntent(open).setOngoing(true).build();
     }
 
     private void poll() {

@@ -4,6 +4,18 @@ Each release's section below is used as its GitHub release notes (`release/publi
 
 ## 1.1.10
 
+### Adding a buddy is easy
+- **Your buddy's phone needs no reset and no setup.** They install Thurea like any app, tap **Paste
+  the invite**, and that's it. On a phone that's only someone's buddy, Thurea blocks nothing, changes
+  nothing and can be uninstalled.
+- **One message to send.** *Copy the message* (or *Share* on Android) says what a buddy is, links the
+  app and holds the invite. Pasting the whole message works everywhere, not just the code.
+- **The invite's QR code opens Thurea** on a phone that has it, and is big enough to scan on computers
+  (it was drawn tiny).
+- **A new invite updates the old one**: if your household is set up again or gets its own relay, your
+  buddy pastes the new invite and keeps what they heard before.
+- Thurea asks a buddy's phone to allow notifications, and says so if they're off.
+
 ### Adult apps on Android
 - **Porn apps are blocked wherever they come from** (an APK, an app store, a computer), on every
   phone: Thurea knows them by their names and their maker's site, hides them as they are installed

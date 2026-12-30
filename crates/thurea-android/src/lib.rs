@@ -1141,6 +1141,12 @@ pub extern "system" fn Java_com_thurea_guard_Native_buddyRemove<'l>(mut env: JNI
 }
 
 #[no_mangle]
+pub extern "system" fn Java_com_thurea_guard_Native_buddyPeek<'l>(mut env: JNIEnv<'l>, _: JClass<'l>, code: JString<'l>) -> jstring {
+    let c = jstr(&mut env, &code);
+    out(&mut env, buddy::peek(&c))
+}
+
+#[no_mangle]
 pub extern "system" fn Java_com_thurea_guard_Native_buddyAccept<'l>(mut env: JNIEnv<'l>, _: JClass<'l>, code: JString<'l>) -> jstring {
     let c = jstr(&mut env, &code);
     out(&mut env, buddy::accept(&c))

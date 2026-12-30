@@ -24,6 +24,14 @@ public class ReapplyJob extends JobService {
         // treats a slow onStartJob as the app hanging. Then: newer Morphe patches out? (only notifies)
         new Thread(() -> {
             try {
+                // Only someone's buddy: nothing to protect or patch here, just Thurea's own update.
+                if (Buddy.only(this)) {
+                    // Listening again, in case Android stopped it, and one look at the mailbox either way.
+                    MeshService.start(this);
+                    if (Buddy.active()) Buddy.round(getApplicationContext());
+                    try { Updater.check(this); } catch (Throwable ignored) {}
+                    return;
+                }
                 // Each on its own, so one failing never stops the others (above all Thurea's own update).
                 try { MainActivity.saveStatus(this, Policy.apply(this)); } catch (Throwable ignored) {}
                 try { Pins.checkForUpdate(this); } catch (Throwable ignored) {}
