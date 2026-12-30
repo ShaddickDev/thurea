@@ -13,7 +13,7 @@ sed -i 's/^  --target aarch64-linux-android --target armv7-linux-androideabi --t
 export PATH=$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH
 KS=$W/k.p12; echo -n testtest > $W/pw; keytool -genkeypair -noprompt -keystore $KS -storetype PKCS12 -storepass testtest -alias thurea -keyalg RSA -keysize 2048 -validity 9999 -dname CN=t 2>/dev/null
 sudo apt-get install -y -qq imagemagick >/dev/null 2>&1 &
-sed -i 's/^for abi in .*/for abi in x86_64; do cp "$DEPS/aapt2/$abi/libaapt2.so" "$B/apk/lib/$abi/"; done/' android/build.sh
+sed -i "s/^for abi in arm64-v8a armeabi-v7a x86_64;/for abi in x86_64;/" android/build.sh
 THUREA_KEYSTORE=$KS THUREA_KEYSTORE_PASS=$W/pw bash android/build.sh > $W/build.log 2>&1 || { tail -40 $W/build.log; exit 1; }
 tail -1 $W/build.log
 # Stand-in "patched" apps
