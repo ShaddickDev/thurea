@@ -25,6 +25,18 @@ Each release's section below is used as its GitHub release notes (`release/publi
 - **AdultWork is blocked again on every account**: besides adverts it sells porn clips and webcam
   shows. Vivastreet, Massage Republic, Tryst, Slixa and Eros stay open for adults.
 
+### X and Reddit searches
+- **One-word searches count on X and Reddit**: they have no SafeSearch, so "nudes", "tits", "sex",
+  "big ass", "naked women", "rule 34" or "gonewild" are blocked there. Longer ordinary searches
+  ("sex education", "Moby Dick") and foodporn or unixporn still work.
+- **Searches in the address**: X hashtags (x.com/hashtag/…) and Reddit communities and topics
+  (reddit.com/r/gonewild) are read like a search.
+- **Searches made by tapping**: in X's and Reddit's Android apps the search box above the results
+  is read too, so a tapped suggestion, recent search or hashtag is blocked like a typed one. X and
+  Reddit in the phone's Chrome count the same words.
+- **Hidden spellings**: porn in other alphabets, lookalike letters and invisible characters inside
+  the word count everywhere. On Android, text sent before Thurea had read it is now read too.
+
 ### Filtering can only get stricter
 - **A loosening change can't be built or released**: a new check fails any pull request, push or
   release that takes a site, word or rule off a block list, or adds to anything that lets content
