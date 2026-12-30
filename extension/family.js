@@ -3,13 +3,16 @@
 // is and what the family's rules are. For a child's account the extension then sends the
 // child's blocked sites to the family block page (where the child can ask a parent) and forces
 // YouTube Restricted Mode, in this browser profile only (family-rules.js has the rules).
-// Anywhere else (no helper, or an adult's account) nothing changes.
+// Anywhere else (no helper, or an adult's account) nothing changes. If the helper stops answering
+// on a child's account, the last rules stay.
 const FAMILY_HOST = "com.thurea.family";
 
 async function familyRefresh() {
   let r = null;
   try { r = await chrome.runtime.sendNativeMessage(FAMILY_HOST, { type: "rules" }); }
-  catch { r = null; }                     // no helper installed: not a Thurea family computer
+  catch { r = null; }                     // no helper, or it failed
+  const helper = !!r;
+  r = thureaFamilyRules.settle(r, await chrome.storage.local.get(["familyChild", "familyBlocked", "familyRestrict"]));
   const old = (await chrome.declarativeNetRequest.getSessionRules()).filter(x => thureaFamilyRules.ours(x.id)).map(x => x.id);
   const { rules, sites } = thureaFamilyRules.build(r);
   await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: old, addRules: rules });
@@ -22,7 +25,7 @@ async function familyRefresh() {
   const asked = Object.fromEntries(Object.entries(familyAsked).filter(([d, t]) => t > week && sites.includes(d)));
   await chrome.storage.local.set({
     familyChild: r && r.child ? r.child : null, familyAdult: adult, familyBlocked: sites,
-    familyRestrict: r && r.child ? (r.youtube_restrict | 0) : 0, familyHelper: !!r, familyAsked: asked,
+    familyRestrict: r && r.child ? (r.youtube_restrict | 0) : 0, familyHelper: helper, familyAsked: asked,
   });
 }
 

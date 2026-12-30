@@ -172,6 +172,11 @@ final class Policy {
         return r.toString();
     }
 
+    /** Apps the install guard below has paused. */
+    static Set<String> pausedInstallers(Context c) {
+        return new HashSet<>(c.getSharedPreferences("installers", Context.MODE_PRIVATE).getStringSet("frozen", new HashSet<>()));
+    }
+
     /**
      * Installing apps: only Droid-ify and Obtainium (plus Thurea and the Play Store). Android can't
      * block "Install unknown apps" per app, so the blanket block is lifted and Thurea polices it:
@@ -200,6 +205,7 @@ final class Policy {
             if (mode == android.app.AppOpsManager.MODE_ALLOWED) frozen.add(p);
         }
         Set<String> thaw = new HashSet<>(wasFrozen); thaw.removeAll(frozen);
+        thaw.removeAll(FamilyMode.prefs(c).getStringSet("frozen", new HashSet<>()));    // closed on a child's phone: stays closed
         try { if (!frozen.isEmpty()) dpm.setPackagesSuspended(a, frozen.toArray(new String[0]), true); } catch (Exception ignored) {}
         try { if (!thaw.isEmpty()) dpm.setPackagesSuspended(a, thaw.toArray(new String[0]), false); } catch (Exception ignored) {}
         sp.edit().putStringSet("frozen", frozen).apply();

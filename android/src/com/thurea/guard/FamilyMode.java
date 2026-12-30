@@ -65,19 +65,36 @@ final class FamilyMode {
         List<String> apps = apps(c);
         SharedPreferences sp = prefs(c);
         boolean wasChild = sp.getBoolean("child", false);
+        // This may be a fresh process (the 15-minute job): the core must have read the family's
+        // rules before it is asked, or a child's phone would look like an adult's.
+        try { Native.policy(c); } catch (Throwable e) { return unknown(sp, wasChild); }
         Set<String> known = sp.getStringSet("known", new HashSet<>());
         // Ask once without "known" to learn the role; the apps present when the phone first
         // became a child's are not "new" (they're judged by category only).
         JSONObject p;
         String clock = ScreenTime.clockJson(c);
         try { p = new JSONObject(Native.androidPlan(new JSONArray(apps).toString(), new JSONArray(known).toString(), clock)); }
-        catch (Exception e) { return new JSONObject(); }
+        catch (Exception e) { return unknown(sp, wasChild); }
         boolean child = "child".equals(p.optString("role"));
+        if (!child && !"adult".equals(p.optString("role"))) return unknown(sp, wasChild);
         if (child && !wasChild) {
             sp.edit().putBoolean("child", true).putStringSet("known", new HashSet<>(apps)).commit();
             try { p = new JSONObject(Native.androidPlan(new JSONArray(apps).toString(), new JSONArray(apps).toString(), clock)); }
             catch (Exception ignored) {}
         }
+        if (child) sp.edit().putString("plan", p.toString()).apply();
+        return p;
+    }
+
+    /**
+     * No answer from the Rust core. A child's phone keeps its last plan and opens nothing: only a
+     * plan that says "adult" ever lifts child mode.
+     */
+    private static JSONObject unknown(SharedPreferences sp, boolean wasChild) {
+        if (!wasChild) return new JSONObject();
+        JSONObject p;
+        try { p = new JSONObject(sp.getString("plan", "{}")); } catch (Exception e) { p = new JSONObject(); }
+        try { p.put("role", "child").put("hold", true).put("block_debugging", p.optBoolean("block_debugging") || sp.getBoolean("debug-blocked", false)); } catch (Exception ignored) {}
         return p;
     }
 
@@ -121,7 +138,7 @@ final class FamilyMode {
 
         if (!child) {
             if (sp.getBoolean("child", false)) {
-                sp.edit().putBoolean("child", false).remove("known").apply();
+                sp.edit().putBoolean("child", false).remove("known").remove("plan").apply();
                 r.append("✓ No longer a child's phone: child mode lifted\n");
             }
             return r.toString();
@@ -141,6 +158,7 @@ final class FamilyMode {
         r.append("✓ Social media blocked until a parent approves").append(blocked > 0 ? " (" + blocked + " app" + (blocked == 1 ? "" : "s") + ")" : "").append('\n');
         if (held > 0) r.append("✓ ").append(held).append(" new app").append(held == 1 ? "" : "s").append(" waiting for a parent\n");
         r.append("✓ No factory reset, safe mode or clock changes").append(debugging ? ", no USB debugging" : "").append('\n');
+        if (plan.optBoolean("hold")) r.append("! The family's rules couldn't be read on this phone: everything stays closed until another family device sends them\n");
         String line = screenLine(plan);
         if (!line.isEmpty()) r.append("✓ Screen time: ").append(line).append('\n');
         String unfrozen = sp.getString("unfrozen", "");
@@ -170,7 +188,11 @@ final class FamilyMode {
             try { is = dpm.isPackageSuspended(a, p); } catch (Exception e) { is = false; }
             if (!is) send.add(p);
         }
-        for (String p : frozen) if (!suspend.contains(p)) release.add(p);
+        // Rules that couldn't be read ("hold") open nothing.
+        if (plan.optBoolean("hold")) for (String p : frozen) if (!suspend.contains(p)) suspend.add(p);
+        // Nor does this open an app the install guard paused for its own reason.
+        Set<String> guard = Policy.pausedInstallers(c);
+        for (String p : frozen) if (!suspend.contains(p) && !guard.contains(p)) release.add(p);
         // Android won't freeze a protected app (Thurea protects the app stores and pinned apps from
         // being switched off): lift that protection for what has to freeze now.
         if (Build.VERSION.SDK_INT >= 30 && !suspend.isEmpty()) {
@@ -198,7 +220,7 @@ final class FamilyMode {
 
     /** "Lock now" from a parent, and the moment bedtime or a pause starts: lock the screen once. */
     static void applyLock(Context c, DevicePolicyManager dpm, ComponentName a, JSONObject plan) {
-        if (!isChild(plan)) return;
+        if (!isChild(plan) || plan.optBoolean("hold")) return;
         SharedPreferences sp = prefs(c);
         long seq = plan.optLong("lock_seq"), seen = sp.getLong("lockSeen", -1);
         JSONObject sc = plan.optJSONObject("screen");
@@ -230,7 +252,7 @@ final class FamilyMode {
     static List<String[]> frozenApps(Context c) {
         List<String[]> out = new ArrayList<>();
         JSONObject plan;
-        try { plan = new JSONObject(Native.androidPlan(new JSONArray(apps(c)).toString(),
+        try { Native.policy(c); plan = new JSONObject(Native.androidPlan(new JSONArray(apps(c)).toString(),
             new JSONArray(prefs(c).getStringSet("known", new HashSet<>())).toString(), ScreenTime.clockJson(c))); } catch (Exception e) { return out; }
         JSONArray s = plan.optJSONArray("suspend");
         PackageManager pm = c.getPackageManager();
