@@ -400,9 +400,9 @@ pub fn run(station: Arc<Mutex<Station>>, stop: &AtomicBool, on_heard: &mut dyn F
                         continue;
                     }
                 };
-                let stale = addrs.get(&relay).map_or(true, |(_, at)| at.elapsed() > Duration::from_secs(300));
+                let stale = addrs.get(&relay).map_or(true, |(a, at)| at.elapsed() > crate::net::lookup_again(a.is_some()));
                 if stale {
-                    let a = crate::net::resolve(&[relay.clone()], relay::PORT).into_iter().find(|a| a.is_ipv4());
+                    let a = crate::net::resolve_relay(&relay, true);
                     addrs.insert(relay.clone(), (a, Instant::now()));
                 }
                 if let Some((Some(a), _)) = addrs.get(&relay) {

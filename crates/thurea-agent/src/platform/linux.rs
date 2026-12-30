@@ -41,6 +41,16 @@ pub fn is_admin() -> bool {
         .unwrap_or(false)
 }
 
+/// The name of the account this runs as, from its user id (never from the environment).
+pub fn current_user() -> Option<String> {
+    use std::os::unix::fs::MetadataExt;
+    let uid = std::fs::metadata("/proc/self").ok()?.uid().to_string();
+    let passwd = std::fs::read_to_string("/etc/passwd").unwrap_or_default();
+    let local = passwd.lines().map(|l| l.split(':').collect::<Vec<_>>()).find(|f| f.get(2) == Some(&uid.as_str())).map(|f| f[0].to_string());
+    // An account from elsewhere (systemd-homed, a company directory) isn't in /etc/passwd.
+    local.or_else(|| run("/usr/bin/id", &["-un", &uid]).ok().map(|s| s.trim().to_string())).filter(|u| !u.is_empty())
+}
+
 pub fn lock_down_private_dir(dir: &Path) -> Result<(), String> {
     use std::os::unix::fs::PermissionsExt;
     std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700)).map_err(|e| format!("{}: {e}", dir.display()))
@@ -237,7 +247,7 @@ pub fn install() -> Result<String, String> {
     if run("firewall-cmd", &["--state"]).is_ok() {
         let _ = run("firewall-cmd", &["--permanent", "--add-port=47823/udp"]);
         let _ = run("firewall-cmd", &["--reload"]);
-    } else if run("ufw", &["status"]).map(|s| s.contains("active")).unwrap_or(false) {
+    } else if run("ufw", &["status"]).map(|s| s.contains("Status: active")).unwrap_or(false) {
         let _ = run("ufw", &["allow", "47823/udp"]);
     }
     Ok(format!("Installed {BIN} and enabled thurea.service"))

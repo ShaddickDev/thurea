@@ -156,16 +156,16 @@ pub fn parse_query_user(out: &str) -> Vec<Session> {
         .filter_map(|l| {
             let l = l.trim_start_matches('>');
             let f: Vec<&str> = l.split_whitespace().collect();
-            // With a session name (console / rdp-tcp#0) or without (disconnected).
-            let (user, id, state, idle) = if f.len() >= 6 && f[2].chars().all(|c| c.is_ascii_digit()) {
-                (f[0], f[2], f[3], f[4])
-            } else if f.len() >= 5 && f[1].chars().all(|c| c.is_ascii_digit()) {
-                (f[0], f[1], f[2], f[3])
-            } else {
-                return None;
-            };
-            let idle_ok = idle == "." || idle == "none" || idle.parse::<u32>().is_ok_and(|m| m < 2);
-            Some(Session { id: id.into(), user: user.to_ascii_lowercase(), active: state.eq_ignore_ascii_case("Active") && idle_ok })
+            // The session's number is the first number after the name; names can have spaces.
+            let i = (1..f.len().saturating_sub(2)).find(|&i| f[i].bytes().all(|c| c.is_ascii_digit()) && !f[i + 1].starts_with(|c: char| c.is_ascii_digit()))?;
+            // Before it, a connected session also has a name (console / rdp-tcp#0).
+            let connected = i > 1 && (f[i - 1].eq_ignore_ascii_case("console") || f[i - 1].contains('#'));
+            let user = f[..if connected { i - 1 } else { i }].join(" ");
+            // The state and "none" are translated on a Windows in another language: a session with
+            // a name is in use, and idle time is always digits ("5", "1:20", "2+03:04").
+            let idle = f[i + 2];
+            let idle_ok = !idle.starts_with(|c: char| c.is_ascii_digit()) || idle.parse::<u32>().is_ok_and(|m| m < 2);
+            Some(Session { id: f[i].into(), user: user.to_ascii_lowercase(), active: (connected || f[i + 1].eq_ignore_ascii_case("Active")) && idle_ok })
         })
         .collect()
 }
@@ -274,6 +274,12 @@ mod tests {
         assert_eq!(s.len(), 2);
         assert_eq!(s[0], Session { id: "1".into(), user: "sam".into(), active: true });
         assert!(!s[1].active);
+        // Names with spaces, and a Windows in another language.
+        let q = " BENUTZERNAME          SITZUNGSNAME       ID  STATUS  LEERLAUF   ANMELDEZEIT\n>sam smith             console             1  Aktiv    Kein   25.11.2026 19:00\n mum jones                                 2  Getr.        5  25.11.2026 18:00\n dad                   rdp-tcp#4           3  Aktiv     1:20  25.11.2026 18:00\n";
+        let s = parse_query_user(q);
+        assert_eq!(s[0], Session { id: "1".into(), user: "sam smith".into(), active: true });
+        assert_eq!(s[1], Session { id: "2".into(), user: "mum jones".into(), active: false });
+        assert_eq!(s[2], Session { id: "3".into(), user: "dad".into(), active: false });
         assert_eq!(parse_tasklist("\"Discord.exe\",\"1234\",\"Console\",\"1\",\"80,000 K\"\n\"explorer.exe\",\"99\",\"Console\",\"1\",\"9 K\"\n"), ["Discord.exe", "explorer.exe"]);
         assert_eq!(parse_passwd("root:x:0:0::/root:/bin/bash\nluke:x:1000:1000::/home/luke:/bin/zsh\nnobody:x:65534:65534::/:/usr/bin/nologin\nsam:x:1001:1001::/home/sam:/bin/bash\n"), ["luke", "sam"]);
         assert_eq!(catalog_program("C:\\\\Users\\\\sam\\\\AppData\\\\Local\\\\Discord\\\\Discord.exe").unwrap().label, "Discord");

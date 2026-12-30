@@ -336,7 +336,8 @@ impl Policy {
     /// Adds a site; returns false if it was already covered. Raises the version.
     pub fn block(&mut self, site: &str) -> Result<bool, String> {
         let host = normalize_host(site).ok_or_else(|| format!("{site:?} is not a domain"))?;
-        if self.domains().is_blocked(&host) {
+        // (An identity check site never counts as blocked, so look for the rule itself too.)
+        if self.domains().is_blocked(&host) || self.blocklist.iter().any(|r| normalize_host(r).as_deref() == Some(host.as_str())) {
             return Ok(false);
         }
         self.blocklist.push(host);
@@ -550,6 +551,10 @@ mod tests {
         assert_eq!(p.version, 3);
         assert!(!p.unblock("example.org"));
         assert!(p.block("not a domain").is_err());
+        p.block("id2.onlyfans.com").unwrap();
+        let (rules, version) = (p.blocklist.len(), p.version);
+        assert_eq!(p.block("id2.onlyfans.com"), Ok(false), "the same rule isn't added twice");
+        assert_eq!((p.blocklist.len(), p.version), (rules, version));
     }
 
     #[test]
