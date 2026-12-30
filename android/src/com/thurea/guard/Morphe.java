@@ -40,7 +40,7 @@ import org.json.JSONObject;
  */
 final class Morphe {
     static final String API = "https://api.morphe.software/v2/";
-    private static final String MICROG_RELEASES = "https://api.github.com/repos/MorpheApp/MicroG-RE/releases";
+    private static final String MICROG_RELEASES = "https://api.github.com/repos/MorpheApp/morphe-microg/releases";
     static final String[] APPS = { "youtube", "music" };
     private static final long MB = 1 << 20;
 

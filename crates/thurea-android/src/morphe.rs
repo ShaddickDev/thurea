@@ -172,8 +172,10 @@ fn release(body: &str, downloads: &str, name: &str, ext: &str) -> Value {
     json!({"tag": tag, "url": url})
 }
 
-/// MicroG-RE's releases (Morphe's own; the patched apps sign in through it).
-pub const MICROG_DOWNLOADS: &str = "https://github.com/MorpheApp/MicroG-RE/releases/download/";
+/// Morphe's GitHub, where MicroG-RE's releases are (the patched apps sign in through it). The
+/// repository's name isn't counted on: it went from MicroG-RE to morphe-microg, and GitHub sends old
+/// addresses on but names the files by the new one. The APK is trusted by its certificate.
+const MORPHE_GITHUB: &str = "https://github.com/MorpheApp/";
 
 /// `{"tag", "url"}` from GitHub's latest MicroG-RE release: the APK for the phone's first ABI
 /// in `abis` (a JSON array, as Android lists them) with the usual launcher icon
@@ -198,11 +200,13 @@ fn microg_from(r: &Value, abis: &str) -> Value {
     let version = tag.strip_prefix('v').unwrap_or(tag);
     let urls: Vec<&str> = r["assets"].as_array().into_iter().flatten().filter_map(|a| a["browser_download_url"].as_str()).collect();
     let abis: Vec<String> = serde_json::from_str(abis).unwrap_or_default();
-    let base = format!("{MICROG_DOWNLOADS}{tag}/microg-{version}");
+    // The part of the address after the repository, if it's one of Morphe's.
+    let file = |u: &str| u.strip_prefix(MORPHE_GITHUB).and_then(|r| r.split_once('/')).map(|(_, f)| f.to_string());
+    let base = format!("releases/download/{tag}/microg-{version}");
     let wanted = abis.iter().take(1).filter(|a| a.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')).map(|a| format!("{base}-icon-{a}.apk")).chain([format!("{base}.apk")]);
     for w in wanted {
-        if urls.contains(&w.as_str()) {
-            return json!({"tag": version, "url": w});
+        if let Some(url) = urls.iter().find(|u| file(u).as_ref() == Some(&w)) {
+            return json!({"tag": version, "url": url});
         }
     }
     json!({})
@@ -481,11 +485,11 @@ mod tests {
         let elsewhere = body.replace("github.com/MorpheApp", "github.com/someone");
         let list = json!([
             {"tag_name": "pre-vtm", "assets": []},
-            {"tag_name": "8.0.2-dev.11", "prerelease": true, "assets": [{"browser_download_url": format!("{MICROG_DOWNLOADS}8.0.2-dev.11/microg-8.0.2-dev.11.apk")}]},
+            {"tag_name": "8.0.2-dev.11", "prerelease": true, "assets": [{"browser_download_url": format!("{MORPHE_GITHUB}morphe-microg/releases/download/8.0.2-dev.11/microg-8.0.2-dev.11.apk")}]},
             {"tag_name": "8.0.3", "assets": []},
-            {"tag_name": "8.0.1", "assets": [{"browser_download_url": format!("{MICROG_DOWNLOADS}8.0.1/microg-8.0.1.apk")}]},
-            {"tag_name": "8.0.2", "assets": [{"browser_download_url": format!("{MICROG_DOWNLOADS}8.0.2/microg-8.0.2.apk")}]}]).to_string();
-        assert_eq!(microg_release(&list, r#"["x86_64"]"#), json!({"tag": "8.0.2", "url": format!("{MICROG_DOWNLOADS}8.0.2/microg-8.0.2.apk")}));
+            {"tag_name": "8.0.1", "assets": [{"browser_download_url": format!("{MORPHE_GITHUB}MicroG-RE/releases/download/8.0.1/microg-8.0.1.apk")}]},
+            {"tag_name": "8.0.2", "assets": [{"browser_download_url": format!("{MORPHE_GITHUB}morphe-microg/releases/download/8.0.2/microg-8.0.2.apk")}]}]).to_string();
+        assert_eq!(microg_release(&list, r#"["x86_64"]"#), json!({"tag": "8.0.2", "url": format!("{MORPHE_GITHUB}morphe-microg/releases/download/8.0.2/microg-8.0.2.apk")}));
         assert_eq!(microg_release(&elsewhere, "[]"), json!({}));
     }
 

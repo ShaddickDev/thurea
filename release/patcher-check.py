@@ -342,6 +342,22 @@ def main():
         c.ok(f"built-in fallback (patches {old}, Manager {older}) downloads",
              there(f"{pinned('PATCHES_DOWNLOADS', 'morphe.rs')}v{old}/patches-{old}.mpp") and there(f"{base}v{older}/morphe-manager-{older}.apk"))
 
+        # MicroG-RE: as morphe.rs, microg_release. Its repository has changed its name before.
+        source = open(os.path.join(ROOT, "android/src/com/thurea/guard/Morphe.java")).read()
+        url = re.search(r'MICROG_RELEASES = "([^"]+)"', source).group(1) + "/latest"
+        try:
+            r = json.loads(get(url))
+        except (OSError, ValueError) as e:
+            print(f"  warn {url}: {e}")
+        else:
+            tag = str(r.get("tag_name", ""))
+            files = [a["browser_download_url"] for a in r.get("assets", [])]
+            wanted = [u for u in files if re.fullmatch(rf"https://github\.com/MorpheApp/[^/]+/releases/download/{re.escape(tag)}/microg-{re.escape(tag.removeprefix('v'))}(-icon-arm64-v8a)?\.apk", u)]
+            if c.ok(f"MicroG-RE {tag} has an APK Thurea knows", bool(wanted), " ".join(files) or "no files"):
+                apk = get(wanted[0], os.path.join(d, "g.apk"))
+                pin = re.search(r'MICROG_CERT = "([^"]+)"', open(os.path.join(ROOT, "android/src/com/thurea/guard/Pins.java")).read()).group(1)
+                c.ok(f"MicroG-RE {tag} is signed with the pinned certificate", pin in apk_certs(apk))
+
         print("ReVanced (Twitch)")
         api = pinned("API", "twitch.rs")
         primary = pinned("REVANCED_PRIMARY", "twitch.rs")

@@ -27,6 +27,6 @@ if ver | grep -q versionName; then
 fi
 page 3; s input swipe 500 1900 500 300 300; sleep 1; tap "Get Twitch"; sleep 3; watch patcher status 60
 sleep 2; shot 30-twitch; tap Details; sleep 1; shot 31-twitch-details; tap OK
-s monkey -p tv.twitch.android.app -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 15; shot 32-twitch-open
+s monkey -p tv.twitch.android.app -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 15; shot 32-twitch-open; sleep 45; shot 33-twitch-later; adb logcat -d -b crash | head -20; s 'logcat -d --pid=$(pidof tv.twitch.android.app) *:W' | tail -25
 page 3; s input swipe 500 500 500 1900 300
 for t in light black expressive; do die; echo "<map><string name=\"theme\">$t</string></map>" > $W/f; adb push $W/f $D/shared_prefs/prefs.xml >/dev/null; U=$(s stat -c %U $D | tr -d '\r'); s chown $U:$U $D/shared_prefs/prefs.xml; s restorecon $D/shared_prefs/prefs.xml 2>/dev/null; die; sleep 1; page 4; shot 20-$t; done
