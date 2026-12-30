@@ -710,8 +710,34 @@ function Invoke-Install {
         Get-Process ThureaTray -ErrorAction SilentlyContinue | Stop-Process -Force
         Stop-ScheduledTask -TaskPath '\Thurea\' -TaskName 'Thurea Extensions' -ErrorAction SilentlyContinue
         Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.CommandLine -match 'Thurea\.ps1.*-Serve' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
-        & robocopy $src $Home_ /MIR /NFL /NDL /NJH /NJS /XD windows | Out-Null
-        if ($LASTEXITCODE -ge 8) { throw "copy to $Home_ failed ($LASTEXITCODE)" }
+        # thurea.exe is running too: the household service, and helpers the browsers started. Windows
+        # doesn't let a running program be replaced, only moved, so move it out of the way (whatever
+        # still uses it carries on) and clear up what earlier updates moved.
+        Stop-ScheduledTask -TaskPath '\Thurea\' -TaskName 'Thurea Mesh' -ErrorAction SilentlyContinue
+        $exe = Join-Path $Home_ 'thurea.exe'
+        $old = Join-Path $State 'old'
+        $moved = $null
+        New-Item -ItemType Directory -Force -Path $old | Out-Null
+        Get-ChildItem -LiteralPath $old -File -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $exe) {
+            try {
+                $to = Join-Path $old "thurea-$([guid]::NewGuid().ToString('N')).exe"
+                Move-Item -LiteralPath $exe -Destination $to -Force
+                $moved = $to
+            } catch {
+                Log "couldn't move the running thurea.exe ($_): stopping it instead"
+                Get-Process thurea -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe } | Stop-Process -Force -ErrorAction SilentlyContinue
+            }
+        }
+        # (Without /R and /W robocopy waits 30 seconds a million times for a file in use.)
+        & robocopy $src $Home_ /MIR /R:5 /W:2 /NFL /NDL /NJH /NJS /XD windows | Out-Null
+        $copied = $LASTEXITCODE
+        if ($copied -ge 8) {
+            if ($moved -and -not (Test-Path -LiteralPath $exe)) { Copy-Item -LiteralPath $moved -Destination $exe -Force }
+            Start-ScheduledTask -TaskPath '\Thurea\' -TaskName 'Thurea Extensions' -ErrorAction SilentlyContinue
+            Start-ScheduledTask -TaskPath '\Thurea\' -TaskName 'Thurea Mesh' -ErrorAction SilentlyContinue
+            throw "copy to $Home_ failed ($copied)"
+        }
     }
     # "Thurea for Windows" for the tray's QR page: the release zip itself.
     $pkgDir = Join-Path $Home_ 'windows'
@@ -727,6 +753,7 @@ function Invoke-Install {
     Set-FamilyHost
     Register-Tasks
     Start-ScheduledTask -TaskPath '\Thurea\' -TaskName 'Thurea Extensions'
+    Start-ScheduledTask -TaskPath '\Thurea\' -TaskName 'Thurea Mesh' -ErrorAction SilentlyContinue
 
     # Tray app for every user, and the LAN page it opens for the QR code (private networks only).
     $tray = Join-Path $Home_ 'ThureaTray.exe'
