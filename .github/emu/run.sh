@@ -3,7 +3,7 @@ export ANDROID_HOME=${ANDROID_HOME:-/usr/local/lib/android/sdk}; T=$PWD; W=/tmp/
 M=$(ls -d $ANDROID_HOME/cmdline-tools/*/bin/sdkmanager | tail -1)
 echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules >/dev/null; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
 IMG="system-images;android-34;google_apis;x86_64"
-yes | $M --install emulator platform-tools "platforms;android-35" "build-tools;35.0.0" "$IMG" >/dev/null 2>&1 &
+yes | $M --install emulator platform-tools "platforms;android-35" "build-tools;35.0.0" "$IMG" > $W/sdk.log 2>&1 &
 ls $ANDROID_HOME/ndk; mkdir -p ~/Android; ln -sfn $ANDROID_HOME ~/Android/Sdk
 sudo mkdir -p /usr/lib/jvm; sudo ln -sfn "$JAVA_HOME_17_X64" /usr/lib/jvm/java-17-openjdk
 rustup target add x86_64-linux-android aarch64-linux-android armv7-linux-androideabi >/dev/null 2>&1
@@ -28,7 +28,8 @@ mk app.morphe.android.youtube 21.50.524 2 $W/yt2.apk YouTube
 mk app.revanced.android.gms 7.0 1 $W/gms.apk MicroG
 mk com.google.android.apps.youtube.music 1 1 $W/x.apk x
 A=$(ls -d $ANDROID_HOME/cmdline-tools/*/bin/avdmanager | tail -1)
-echo no | $A create avd -n t -k "$IMG" -d pixel_6 --force >/dev/null 2>&1
+export ANDROID_AVD_HOME=$HOME/.android/avd; mkdir -p $ANDROID_AVD_HOME; ls -d $ANDROID_HOME/system-images/*/*/* || { tr "\\r" "\\n" < $W/sdk.log | grep -v "^\\[" | tail -20; }
+echo no | $A create avd -n t -k "$IMG" -d pixel_6 --force 2>&1 | tail -5; ls $ANDROID_AVD_HOME; [ -d $ANDROID_AVD_HOME/t.avd ] || exit 1
 printf 'hw.ramSize=4096\ndisk.dataPartition.size=8G\nhw.keyboard=yes\n' >> ~/.android/avd/t.avd/config.ini
 (emulator -avd t -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot > $W/emu.log 2>&1 &)
 timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done' || { tail $W/emu.log; exit 1; }

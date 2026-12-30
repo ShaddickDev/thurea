@@ -61,10 +61,13 @@ public class PatchService extends Service {
             }
             finally {
                 Progress.unqueue(morphe != null ? morphe : new String[]{ "twitch" });
-                boolean last;
+                final boolean last;
                 synchronized (PatchService.class) { last = --jobs == 0; }
-                if (last) { h.removeCallbacks(tick); stopForeground(STOP_FOREGROUND_REMOVE); }
-                stopSelf(id);
+                // On the main thread, like tick: so it can't put the notification back after this.
+                h.post(() -> {
+                    if (last) { h.removeCallbacks(tick); stopForeground(STOP_FOREGROUND_REMOVE); }
+                    stopSelf(id);
+                });
             }
         }, "thurea-patcher").start();
         return START_NOT_STICKY;
