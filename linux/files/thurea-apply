@@ -17,11 +17,20 @@ put() {
 changed=0
 POLICY=$D/chromium-policy.json
 
-# 1. /etc/hosts: keep your own lines and append the full Thurea block.
+# 1. /etc/hosts: keep your own lines and append the full Thurea block. The first line for a name
+#    wins, so a line of your own that sends a blocked site somewhere is commented out.
 tmp=$(mktemp)
 if [ -f /etc/hosts ]; then sed '/^# >>> thurea/,/^# <<< thurea/d' /etc/hosts > "$tmp"; fi
+own=$(mktemp)
+if awk '
+  function blocked(h) { h = tolower(h); sub(/\.$/, "", h)
+    while (h != "") { if (h in site) return 1; if (!sub(/^[^.]*\./, "", h)) return 0 } return 0 }
+  FILENAME == ARGV[1] { if ($1 == "0.0.0.0") for (i = 2; i <= NF && $i !~ /^#/; i++) if ($i ~ /\./) site[tolower($i)]; next }
+  $1 !~ /^#/ && $1 != "0.0.0.0" && $1 != "::" {
+    for (i = 2; i <= NF && $i !~ /^#/; i++) if (blocked($i)) { print "# Thurea: blocked site: " $0; next } }
+  { print }' "$D/hosts-block" "$tmp" > "$own"; then cat "$own" > "$tmp"; fi
 cat "$D/hosts-block" >> "$tmp"
-put "$tmp" /etc/hosts; rm -f "$tmp"
+put "$tmp" /etc/hosts; hosts_want=$(sha256sum < "$tmp"); rm -f "$tmp" "$own"
 
 # 2. Family DNS for the whole system (blocks porn sites no list knows yet). systemd-resolved
 #    (Arch, Fedora, Ubuntu); else NetworkManager's global DNS (Debian desktops); else resolv.conf.
@@ -155,7 +164,7 @@ fi
 # 8. Report for the tray apps (`thurea desktop-status`): what is actually in place right now.
 ok() { if "$@" >/dev/null 2>&1; then echo true; else echo false; fi; }
 mkdir -p /run/thurea; chmod 755 /run/thurea
-c_hosts=$(ok grep -q '^# >>> thurea' /etc/hosts)
+c_hosts=$(ok test "$hosts_want" = "$(sha256sum < /etc/hosts)")
 case $DNS_MODE in
   resolved) c_dns=$(ok cmp -s "$D/resolved.conf" /etc/systemd/resolved.conf.d/90-thurea.conf) ;;
   networkmanager) c_dns=$(ok cmp -s "$D/networkmanager-dns.conf" /etc/NetworkManager/conf.d/90-thurea-dns.conf) ;;

@@ -22,6 +22,8 @@ final class Native {
     /** Text typed into an app: "porn", "topic" or "" (thurea_core::words). services: an adult's
      *  phone (escort and massage searches pass). finished: the last word counts too. */
     static native String adultText(String text, boolean services, boolean finished);
+    /** The same for X and Reddit, where more counts. sent: the search is made, not still being typed. */
+    static native String adultFeedText(String text, boolean services, boolean finished, boolean sent);
     /** Is the VPN rule off? True on every phone but a child's: any VPN may run. */
     static native boolean vpnFree();
     /** "free" (not a child's phone), "ok", "unknown" (no DNS reported yet) or "bad:<server>". */
@@ -117,6 +119,10 @@ final class Native {
     /** who: "manager" | "youtube" | "music". */
     static native boolean morpheGenuine(String who, String certsJson);
     static native String morphePlan(String app, String haveJson, String patchesTag, String targetsJson);
+    /** The patches and Manager versions to try, in order: [{"patches","manager"}] ("" for a version there isn't). */
+    static native String morpheAttempts(String patches, String manager, String goodPatches, String goodManager, String skip, boolean ours);
+    /** What to do about a patched app that keeps crashing, `days` after it was installed: "back" | "official" | "tell". */
+    static native String morpheCrashed(long days, boolean hasPrevious);
     /** step: "release" (a = version) | "variant" (a = page, b = version, c = Morphe.phone(): ABIs, Android API level, screen density). */
     static native String morpheApkmirror(String step, String app, String a, String b, String c);
     /** Is version a newer than b? Number by number ("1.0.10" is newer than "1.0.9"). */

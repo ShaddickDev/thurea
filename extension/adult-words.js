@@ -74,6 +74,51 @@ globalThis.thureaAdult ||= (() => {
   // Leetspeak inside a word: "p0rn", "pr0n", "p()rn", "porn" with dots or stars between the letters.
   const pornish = tok => /p+[o0]+r+n+|p+r+0+n+/.test(tok);
 
+  // "porn" in other alphabets, anywhere in a search.
+  const FOREIGN = list("порно|порнуха|ポルノ|エロ動画|エロ画像|エロい|無修正|色情|포르노|야동|سكس|إباحي|πορνο|πορνό|पोर्न");
+  // Characters that can't be seen, put inside a word to hide it ("p\u200Born").
+  const INVISIBLE = /[\u00AD\u200B-\u200F\u2060-\u2064\uFEFF]/g;
+
+  // ── X and Reddit ── (opts.feed). They have no SafeSearch: one word that is harmless on Google
+  // ("nudes", "tits", "sex") fills the page with porn there, so more counts on those two:
+  //  - FEED_PORN words and phrases, and FEED_IN inside any word ("asiansgonewild");
+  //  - a whole search that is only SOLO words, with or without hint words ("sex", "big ass");
+  //  - a short search with a SOLO word next to a FEED_HINTS word ("naked women").
+  // "sex education", "Moby Dick" and other longer searches are read as everywhere else.
+  // opts.feed is "typing" while a search isn't finished ("sex" on the way to "sex education"):
+  // then only the first kind counts. Keep words.rs in step (a test checks).
+  const FEED_PORN = list("nudes|milfs|ecchi|pawg|rule 34|blow job|blow jobs|hand job|hand jobs|cum shot|cum shots|cam girl|cam girls|sex tape|sex tapes|strip tease");
+  const FEED_IN = list("gonewild|realgirls|nsfw");
+  const SOLO = list("sex|sexy|sexo|sexe|nude|naked|tit|tits|titty|pussy|pussies|cock|cocks|dick|dicks|anal|cum|ass|asses|busty|bbw|squirt|squirting|jav|nipple|nipples|topless|lingerie|thong|thongs|escort|escorts|hookup|hookups|slut|sluts|whore|whores|horny|kink|kinky|nudity|nudist|nudists|stripper|strippers|striptease|swingers|masturbating|masturbation|penis|vagina|orgasm|orgasms|only fans");
+  const FEED_HINTS = list("women|woman|leak|leaks|leaked|celeb|celebs|celebrity|celebrities|asian|ebony|latina|18");
+  const FILLER = list("r|u|the|a|best|new|top|hd");
+  const LEET = { 0: "o", 1: "i", 3: "e", 4: "a", 5: "s", 7: "t" };
+  const feedPorn = (text, typing) => {
+    // "nud3s" → "nudes", "nùdes" → "nudes"; a plain number ("34", "18") stays one.
+    const plain = t => /\p{L}/u.test(t) ? t.replace(/[013457]/g, d => LEET[d]) : t;
+    const w = words(text.normalize("NFKD").replace(/\p{Mn}/gu, "")).map(plain), line = ` ${w.join(" ")} `;
+    if (w.some(t => FEED_IN.some(s => t.includes(s))) || FEED_PORN.some(p => line.includes(` ${p} `))) return true;
+    if (typing) return false;
+    const solo = new Set(SOLO), hint = new Set(FEED_HINTS);
+    const toks = line.replace(/ only fans /g, " onlyfans ").trim().split(" ").map(t => t === "onlyfans" ? "sex" : t);
+    if (!toks.some(t => solo.has(t))) return false;
+    return toks.every(t => solo.has(t) || HINT.has(t) || hint.has(t) || FILLER.includes(t)) ||
+      (toks.length <= 5 && toks.some(t => hint.has(t)));
+  };
+  const isFeed = host => /(^|\.)(x|twitter|reddit)\.com$/i.test(String(host || ""));
+  // What an address on X or Reddit searches for without a query: /hashtag/<tag> on X, and the
+  // community's name (/r/<name>) or topic (/t/<topic>) on Reddit.
+  const feedPath = url => {
+    try {
+      const u = new URL(url);
+      if (!isFeed(u.hostname)) return null;
+      const m = /^\/(hashtag|r|t)\/([^/]+)/i.exec(u.pathname);
+      if (!m || (/reddit\.com$/i.test(u.hostname) ? /^hashtag$/i : /^[rt]$/i).test(m[1])) return null;
+      // A community's name alone is no search: r/sex is left to social.js, r/gonewild isn't.
+      return { text: decodeURIComponent(m[2]), feed: m[1].toLowerCase() === "r" ? "typing" : true };
+    } catch { return null; }
+  };
+
   // Names and ordinary phrases that contain a context word: taken out of the search before it is
   // read, so "Moby Dick video" stays a book search.
   const SAFE_PHRASES = list("moby dick|dick van dyke|philip k dick|philip k. dick|dick tracy|dick whittington|dick turpin|" +
@@ -119,9 +164,17 @@ globalThis.thureaAdult ||= (() => {
   });
 
   // "porn", "topic" or "" for a search. opts.services: an adult's account (see `services`).
+  // opts.feed: a search on X or Reddit (true, or "typing"; see FEED_PORN).
   const classify = (raw, opts) => {
+    const all = String(raw || ""), seen = all.replace(INVISIBLE, "");
+    if (FOREIGN.some(f => seen.toLowerCase().includes(f))) return "porn";
+    const kind = classifyText(all, opts);
+    return kind === "porn" || seen === all ? kind : classifyText(seen, opts);
+  };
+  const classifyText = (raw, opts) => {
     let text = unstar(String(raw || "").toLowerCase().replace(safeRe, "$1 ").replace(safePornRe, "$1 ").replace(safeWordRe, "$1 "));
     if (opts && opts.services) text = text.replace(servicesRe, "$1 ");
+    if (opts && opts.feed && feedPorn(text, opts.feed === "typing")) return "porn";
     // "porn" anywhere in a word, and spaced or dotted out ("p o r n", "p.o.r.n").
     if (words(text).some(pornish) || /(^|[^\p{L}])p[\s._*-]+[o0][\s._*-]+r[\s._*-]+n(?=[^\p{L}]|$)/u.test(text)) return "porn";
     if (words(text).some(t => STRONG_IN.some(s => t.includes(s)) || STRONG_START.some(s => t.startsWith(s)))) return "porn";
@@ -142,7 +195,8 @@ globalThis.thureaAdult ||= (() => {
   const disguised = "[a-z0-9*]*[a-z][0-9*]+[a-z][a-z0-9*]*";
   return { porn, pair, hints, topic, services, safePorn: SAFE_PORN, safeWords: SAFE_WORDS, strongIn: STRONG_IN, strongStart: STRONG_START,
     compound: ["porn", ...STRONG_IN, ...STRONG_START],
-    words, classify, disguised };
+    feedLists: { FEED_PORN, FEED_IN, SOLO, FEED_HINTS, FILLER, FOREIGN },
+    words, classify, isFeed, feedPath, disguised };
 })();
 
 // The same address with its search parameters made invisible to the search rules, which look

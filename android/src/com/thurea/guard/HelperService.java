@@ -18,6 +18,7 @@ import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityWindowInfo;
 import android.widget.TextView;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.regex.Pattern;
 
@@ -33,7 +34,8 @@ import java.util.regex.Pattern;
  * Porn typed into any app (X, Grok, Reddit, TikTok, any search or chat box): the box is emptied
  * and the app is sent home, on every phone (an adult's too). The text is read only to decide that
  * (thurea_core::words, the same list as the browser) and never kept or sent anywhere. Password
- * boxes are never read. Otherwise only YouTube's screen is read.
+ * boxes are never read. In X and Reddit the search box above the results is read too, for searches
+ * made by tapping. Otherwise only YouTube's screen is read.
  * Policy.apply() switches the service on and back on if it's turned off.
  */
 public class HelperService extends AccessibilityService {
@@ -247,32 +249,41 @@ public class HelperService extends AccessibilityService {
     private AccessibilityNodeInfo typedNode;
     private String typedText = "";
     private long lastTypedBlock;
-    private final Runnable typedPause = () -> checkTyped(true);
+    private boolean typedFeed;
+    private final Runnable typedPause = () -> checkTyped(true, false);
+    // X and Reddit: a longer pause, for one-word searches ("sex") that may still become "sex education".
+    private final Runnable typedLongPause = () -> checkTyped(true, true);
 
     private void typed(AccessibilityEvent e, String from) {
         if (from.isEmpty() || from.equals(getPackageName()) || e.isPassword()) return;
         AccessibilityNodeInfo src = e.getSource();
-        if (src != null && (src.isPassword() || (android.os.Build.VERSION.SDK_INT >= 26 && src.isShowingHintText()))) return;
-        CharSequence t = src != null && src.getText() != null ? src.getText()
+        if (src != null && src.isPassword()) return;
+        boolean hint = src != null && android.os.Build.VERSION.SDK_INT >= 26 && src.isShowingHintText();
+        CharSequence t = hint ? "" : src != null && src.getText() != null ? src.getText()
             : e.getText() != null && !e.getText().isEmpty() ? e.getText().get(0) : null;
         if (t == null) return;
+        // The box was emptied before the pause was over: the text was sent (Grok, a chat) or the
+        // app cleared its search box. Read it now.
+        if (t.toString().trim().isEmpty() && !typedText.trim().isEmpty()
+            && (h.hasCallbacks(typedPause) || (typedFeed && h.hasCallbacks(typedLongPause))) && checkTyped(true, typedFeed)) return;
+        h.removeCallbacks(typedPause);
+        h.removeCallbacks(typedLongPause);
         typedNode = src;
         typedText = t.toString();
-        h.removeCallbacks(typedPause);
+        if (typedText.trim().isEmpty()) return;
+        typedFeed = onFeed(from);
         // Finished words at once ("free porn "); the whole text after a short pause, which is
         // also when a search is sent with the keyboard's search key.
-        if (!checkTyped(false)) h.postDelayed(typedPause, 700);
+        if (checkTyped(false, false)) return;
+        h.postDelayed(typedPause, 700);
+        if (typedFeed) h.postDelayed(typedLongPause, 2500);
     }
 
-    private boolean checkTyped(boolean finished) {
+    private boolean checkTyped(boolean finished, boolean sent) {
         String text = typedText;
-        if (text == null || text.trim().isEmpty()) return false;
-        // Escort and massage searches pass on an adult's phone; porn is blocked on every phone.
-        boolean services = !FamilyMode.prefs(this).getBoolean("child", false);
-        String kind;
-        try { kind = Native.adultText(text.length() > 2000 ? text.substring(0, 2000) : text, services, finished); }
-        catch (Throwable ignored) { return false; }
-        if (!"porn".equals(kind)) return false;
+        if (!isPorn(text, typedFeed, finished, sent)) return false;
+        h.removeCallbacks(typedPause);
+        h.removeCallbacks(typedLongPause);
         typedText = "";
         AccessibilityNodeInfo n = typedNode;
         if (n != null) {
@@ -281,21 +292,94 @@ public class HelperService extends AccessibilityService {
             try { n.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b); } catch (Exception ignored) {}
         }
         performGlobalAction(GLOBAL_ACTION_HOME);
-        long now = SystemClock.elapsedRealtime();
-        if (now - lastTypedBlock > 3000) {
-            lastTypedBlock = now;
-            android.widget.Toast.makeText(this, "Thurea blocked a porn search.", android.widget.Toast.LENGTH_LONG).show();
-        }
+        sayBlocked();
         return true;
+    }
+
+    private boolean isPorn(String text, boolean feed, boolean finished, boolean sent) {
+        if (text == null || text.trim().isEmpty()) return false;
+        // Escort and massage searches pass on an adult's phone; porn is blocked on every phone.
+        boolean services = !FamilyMode.prefs(this).getBoolean("child", false);
+        String t = text.length() > 2000 ? text.substring(0, 2000) : text;
+        try { return "porn".equals(feed ? Native.adultFeedText(t, services, finished, sent) : Native.adultText(t, services, finished)); }
+        catch (Throwable ignored) { return false; }
+    }
+
+    private void sayBlocked() {
+        long now = SystemClock.elapsedRealtime();
+        if (now - lastTypedBlock <= 3000) return;
+        lastTypedBlock = now;
+        android.widget.Toast.makeText(this, "Thurea blocked a porn search.", android.widget.Toast.LENGTH_LONG).show();
+    }
+
+    // ── X and Reddit ──
+    // They have no SafeSearch, so more counts there (thurea_core::words, Feed). A search can also be
+    // made without typing (a suggestion, a recent search, a hashtag): the search box above the
+    // results says what was searched for, so it's read when the screen changes. Nothing else is.
+    private static final java.util.Set<String> FEED_APPS = new java.util.HashSet<>(java.util.Arrays.asList(
+        "com.twitter.android", "com.twitter.android.lite", "com.reddit.frontpage"));
+    private static final Pattern FEED_SITE = Pattern.compile("^(https?://)?([a-z0-9-]+\\.)*(x|twitter|reddit)\\.com([/?#].*)?$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern SEARCH_BOX_ID = Pattern.compile(
+        "/(search_)?(query|query_view|query_text|search_text|search_box|search_bar|search_field|search_src_text|search_edit_text|search_input|search_view)$", Pattern.CASE_INSENSITIVE);
+    private boolean feedQueued;
+
+    /** X's or Reddit's app, or their site in the phone's browser. */
+    private boolean onFeed(String pkg) {
+        if (FEED_APPS.contains(pkg)) return true;
+        if (!"com.android.chrome".equals(pkg)) return false;
+        try {
+            AccessibilityNodeInfo r = getRootInActiveWindow();
+            if (r == null) return false;
+            for (AccessibilityNodeInfo n : r.findAccessibilityNodeInfosByViewId(pkg + ":id/url_bar"))
+                if (n.getText() != null && FEED_SITE.matcher(n.getText().toString().trim()).matches()) return true;
+        } catch (Exception ignored) {}
+        return false;
+    }
+
+    private void queueFeedCheck() {
+        if (feedQueued) return;
+        feedQueued = true;
+        h.postDelayed(() -> { feedQueued = false; checkFeedSearch(); }, 1000);
+    }
+
+    private void checkFeedSearch() {
+        try {
+            AccessibilityNodeInfo r = getRootInActiveWindow();
+            if (r == null || r.getPackageName() == null || !FEED_APPS.contains(r.getPackageName().toString())) return;
+            String q = searchedFor(r);
+            if (!isPorn(q, true, true, true)) return;
+            // Back first, so the app doesn't open on the same results again.
+            performGlobalAction(GLOBAL_ACTION_BACK);
+            h.postDelayed(() -> performGlobalAction(GLOBAL_ACTION_HOME), 400);
+            sayBlocked();
+        } catch (Exception ignored) {}
+    }
+
+    /** What the search box on screen says, when it isn't being typed in (typed() reads that). */
+    private static String searchedFor(AccessibilityNodeInfo root) {
+        java.util.ArrayDeque<AccessibilityNodeInfo> todo = new java.util.ArrayDeque<>();
+        todo.add(root);
+        // The box is near the top of the screen's tree, so a part of it is enough.
+        for (int seen = 0; !todo.isEmpty() && seen < 400; seen++) {
+            AccessibilityNodeInfo n = todo.poll();
+            String id = n.getViewIdResourceName() == null ? "" : n.getViewIdResourceName();
+            boolean hint = android.os.Build.VERSION.SDK_INT >= 26 && n.isShowingHintText();
+            if ((n.isEditable() || SEARCH_BOX_ID.matcher(id).find()) && !n.isPassword() && !n.isFocused() && !hint
+                && n.getText() != null && n.getText().length() > 0) return n.getText().toString();
+            for (int i = 0; i < n.getChildCount(); i++) { AccessibilityNodeInfo c = n.getChild(i); if (c != null) todo.add(c); }
+        }
+        return "";
     }
 
     @Override public void onAccessibilityEvent(AccessibilityEvent e) {
         if (e == null) return;
         String from = e.getPackageName() == null ? "" : e.getPackageName().toString();
         if (e.getEventType() == AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED) { typed(e, from); return; }
+        if (FEED_APPS.contains(from)) queueFeedCheck();
         // Screen time on a child's phone: which app is in front.
         if (e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && FamilyMode.prefs(this).getBoolean("child", false))
             ScreenTime.foreground(this, from);
+        if (e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && "android".equals(from)) crashBox(e);
         if (!YT.equals(from) && !SETTINGS.equals(from) && !Pins.packages(this).contains(from)) {
             if (!covers.isEmpty()) queueScan(60);     // left YouTube: take the covers down
             return;
@@ -303,6 +387,33 @@ public class HelperService extends AccessibilityService {
         prompts(e);                    // (the scan below still runs, so covers clear when you leave YouTube)
         // Scroll events need covers to follow quickly; everything else is batched a little.
         queueScan(e.getEventType() == AccessibilityEvent.TYPE_VIEW_SCROLLED ? 16 : 60);
+    }
+
+    private long lastCrash = -600_000;
+
+    /**
+     * Android's own "YouTube keeps stopping" box, for an app Thurea patched: the build is bad, so
+     * Thurea goes back to one that works (Morphe.crashing). Android's text for it is looked up in
+     * the phone's language; a single crash ("has stopped") isn't counted.
+     */
+    private void crashBox(AccessibilityEvent e) {
+        android.content.res.Resources sys = android.content.res.Resources.getSystem();
+        StringBuilder said = new StringBuilder();
+        for (CharSequence t : e.getText()) said.append(t).append('\n');
+        for (String app : Morphe.APPS) {
+            String pkg = Morphe.patched(app);
+            try {
+                String name = getPackageManager().getApplicationLabel(getPackageManager().getApplicationInfo(pkg, 0)).toString();
+                for (String id : new String[]{ "aerr_application_repeated", "aerr_process_repeated" }) {
+                    int res = sys.getIdentifier(id, "string", "android");
+                    if (res == 0 || !Arrays.asList(said.toString().split("\n")).contains(sys.getString(res, name))) continue;
+                    if (SystemClock.uptimeMillis() - lastCrash < 600_000) return;
+                    lastCrash = SystemClock.uptimeMillis();
+                    new Thread(() -> Morphe.crashing(getApplicationContext(), pkg)).start();
+                    return;
+                }
+            } catch (Exception ignored) {}      // not installed
+        }
     }
 
     private void queueScan(long delay) {

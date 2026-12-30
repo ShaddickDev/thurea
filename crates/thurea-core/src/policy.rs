@@ -147,6 +147,22 @@ impl Default for Policy {
     }
 }
 
+/// Replaces a file in one step (temp file, flushed to disk, then renamed): after a crash or a
+/// flat battery it is the old one or the new one, never half of it.
+pub fn write_atomic(path: &Path, data: &[u8]) -> std::io::Result<()> {
+    use std::io::Write;
+    if let Some(d) = path.parent() {
+        std::fs::create_dir_all(d)?;
+    }
+    let mut tmp = path.as_os_str().to_owned();
+    tmp.push(".tmp");
+    let mut f = std::fs::File::create(&tmp)?;
+    f.write_all(data)?;
+    f.sync_all()?;
+    drop(f);
+    std::fs::rename(&tmp, path)
+}
+
 impl Policy {
     /// A single adult's setup: no family (no parents, no children) and no buddy.
     pub fn single_adult(&self) -> bool {
@@ -168,14 +184,28 @@ impl Policy {
         Self::from_json(&s)
     }
 
-    /// Writes atomically (temp file + rename), so a crash never leaves half a policy.
-    pub fn save(&self, path: &Path) -> std::io::Result<()> {
-        if let Some(d) = path.parent() {
-            std::fs::create_dir_all(d)?;
+    /// Like [`Policy::load`], but a damaged or missing file falls back to the copy `save` keeps
+    /// beside it, so a family's rules never quietly turn into the built-in ones.
+    pub fn load_or_backup(path: &Path) -> Result<Self, String> {
+        let bak = path.with_extension("bak");
+        match Self::load(path) {
+            Ok(p) => {
+                if !bak.exists() {
+                    let _ = write_atomic(&bak, p.to_json().as_bytes()); // saved by an older Thurea
+                }
+                Ok(p)
+            }
+            Err(e) => Self::load(&bak).map_err(|_| e),
         }
-        let tmp = path.with_extension("tmp");
-        std::fs::write(&tmp, self.to_json())?;
-        std::fs::rename(tmp, path)
+    }
+
+    /// Writes atomically, so a crash never leaves half a policy, and keeps a second copy
+    /// (policy.bak) for [`Policy::load_or_backup`].
+    pub fn save(&self, path: &Path) -> std::io::Result<()> {
+        let json = self.to_json();
+        write_atomic(path, json.as_bytes())?;
+        let _ = write_atomic(&path.with_extension("bak"), json.as_bytes());
+        Ok(())
     }
 
     /// Rejects policies that would switch protection off (no resolvers, garbage rules).
@@ -408,6 +438,28 @@ mod tests {
         // AdultWork sells porn clips and webcam shows as well as adverts: blocked on every account.
         assert!(p.domains().is_blocked("www.adultwork.com"));
         assert_eq!(p.ipv4_servers(), ["1.1.1.3", "1.0.0.3"]);
+    }
+
+    #[test]
+    fn a_damaged_policy_falls_back_to_its_copy() {
+        let dir = std::env::temp_dir().join(format!("thurea-policy-bak-{}", std::process::id()));
+        let path = dir.join("policy.json");
+        assert!(Policy::load_or_backup(&path).is_err());
+        let mut p = Policy::default();
+        p.version = 7;
+        p.save(&path).unwrap();
+        for damage in ["", "{\"version\": 7, \"fam"] {
+            std::fs::write(&path, damage).unwrap();
+            assert_eq!(Policy::load_or_backup(&path).unwrap().version, 7);
+        }
+        std::fs::remove_file(&path).unwrap();
+        assert_eq!(Policy::load_or_backup(&path).unwrap().version, 7);
+        // Saved by an older Thurea (no copy yet): reading it makes one.
+        p.save(&path).unwrap();
+        std::fs::remove_file(path.with_extension("bak")).unwrap();
+        Policy::load_or_backup(&path).unwrap();
+        assert!(path.with_extension("bak").exists());
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]

@@ -31,7 +31,10 @@
     return null;
   };
   const textOf = el => el.isContentEditable ? el.innerText || el.textContent || "" : el.value || "";
-  const isPorn = text => !!text.trim() && thureaAdult.classify(text.slice(0, 2000), { services }) === "porn";
+  // X and Reddit have no SafeSearch, so more counts there (opts.feed in adult-words.js).
+  const onFeed = thureaAdult.isFeed(location.hostname);
+  const isPorn = (text, feed = true) => !!text.trim() &&
+    thureaAdult.classify(text.slice(0, 2000), { services, feed: onFeed && feed }) === "porn";
 
   const empty = el => {
     try {
@@ -63,7 +66,7 @@
     last = el;
     const text = textOf(el);
     const done = text.replace(/[\p{L}\p{N}*]+$/u, "");
-    if (isPorn(done)) block(el);
+    if (isPorn(done, "typing")) block(el);
   }, true);
 
   const stop = e => { e.preventDefault(); e.stopImmediatePropagation(); };
@@ -96,7 +99,7 @@
   }, true);
 
   // Pages that change address without loading (X, Reddit, YouTube, Grok): the search in the
-  // new address, including X's ?q= and /search?q= and Reddit's /search/?q=.
+  // new address, including X's /search?q= and /hashtag/… and Reddit's /search/?q= and /r/….
   const KEYS = ["q", "p", "query", "text", "search_query", "keyword", "term", "search"];
   let seen = "";
   const checkAddress = () => {
@@ -104,7 +107,9 @@
     seen = location.href;
     const p = new URLSearchParams(location.search);
     const query = KEYS.map(k => p.get(k)).filter(Boolean).join(" ");
-    if (isPorn(query)) block(null);
+    // X's hashtags and Reddit's communities are searches in the path (/hashtag/porn, /r/gonewild).
+    const path = thureaAdult.feedPath(location.href);
+    if (isPorn(query) || (path && isPorn(path.text, path.feed))) block(null);
   };
   checkAddress();
   setInterval(checkAddress, 500);

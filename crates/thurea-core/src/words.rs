@@ -76,6 +76,17 @@ const SAFE_PHRASES: &str = concat!("moby dick|dick van dyke|philip k dick|dick t
     "coal tit|coal tits|long tailed tit|tit for tat|pussy willow|pussy cat|pussycat dolls|puss in boots|sex education|",
     "sex ed|sex of|same sex|opposite sex|sex discrimination|sex offender|cock a doodle doo|cocker spaniel|",
     "weather cock|ford escort|escort mission|naked eye|naked juice|the naked chef|anal gland|anal glands");
+// "porn" in other alphabets, anywhere in the text.
+const FOREIGN: &str = "порно|порнуха|ポルノ|エロ動画|エロ画像|エロい|無修正|色情|포르노|야동|سكس|إباحي|πορνο|πορνό|पोर्न";
+// X and Reddit have no SafeSearch, so more counts there (see `Feed` and adult-words.js):
+// these words and phrases, and FEED_IN inside any word;
+const FEED_PORN: &str = "nudes|milfs|ecchi|pawg|rule 34|blow job|blow jobs|hand job|hand jobs|cum shot|cum shots|cam girl|cam girls|sex tape|sex tapes|strip tease";
+const FEED_IN: &str = "gonewild|realgirls|nsfw";
+// a whole search of only these words, with or without hint words ("sex", "big ass");
+const SOLO: &str = "sex|sexy|sexo|sexe|nude|naked|tit|tits|titty|pussy|pussies|cock|cocks|dick|dicks|anal|cum|ass|asses|busty|bbw|squirt|squirting|jav|nipple|nipples|topless|lingerie|thong|thongs|escort|escorts|hookup|hookups|slut|sluts|whore|whores|horny|kink|kinky|nudity|nudist|nudists|stripper|strippers|striptease|swingers|masturbating|masturbation|penis|vagina|orgasm|orgasms|only fans";
+// and a short search with one of those next to one of these ("naked women").
+const FEED_HINTS: &str = "women|woman|leak|leaks|leaked|celeb|celebs|celebrity|celebrities|asian|ebony|latina|18";
+const FILLER: &str = "r|u|the|a|best|new|top|hd";
 // Countdown-style instruction videos: these words only count together.
 const COMBOS: &[(&str, &str)] = &[
     ("asmr", "countdown|countdowns|edging|edge|stroke|stroking|jerk|instruction|instructions|cum|goon"),
@@ -148,8 +159,109 @@ fn pornish(t: &str) -> bool {
     s.contains("porn") || t.contains("pr0n") || squeeze(t).contains("pr0n")
 }
 
+/// Where the text was typed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Feed {
+    /// Any app or site but the two below.
+    No,
+    /// X or Reddit, the search not finished ("sex" on the way to "sex education").
+    Typing,
+    /// X or Reddit, the whole search.
+    Search,
+}
+
+/// Lookalike letters as plain ones: full-width ("ｐｏｒｎ"), mathematical ("𝗽𝗼𝗿𝗻") and, in a word
+/// that also has Latin letters, Cyrillic ("pоrn") and accented ones ("pórn"). Characters that can't be seen are dropped.
+fn plain(text: &str) -> String {
+    let wide: String = text
+        .chars()
+        .filter(|c| !matches!(*c as u32, 0xAD | 0x200B..=0x200F | 0x2060..=0x2064 | 0xFEFF))
+        .map(|c| match c as u32 {
+            u @ 0xFF01..=0xFF5E => char::from_u32(u - 0xFEE0).unwrap_or(c),
+            u @ 0x1D400..=0x1D6A3 => {
+                let i = ((u - 0x1D400) % 52) as u8;
+                (if i < 26 { b'A' + i } else { b'a' + i - 26 }) as char
+            }
+            _ => c,
+        })
+        .collect();
+    wide.split_inclusive(|c: char| !c.is_alphanumeric())
+        .map(|w| {
+            if !w.chars().any(|c| c.is_ascii_alphabetic()) {
+                return w.to_string();
+            }
+            w.chars()
+                .filter(|c| !('\u{300}'..='\u{36f}').contains(c))
+                .flat_map(char::to_lowercase)
+                .map(|c| match c {
+                    'à'..='å' | 'ā' | 'ă' | 'ą' => 'a',
+                    'è'..='ë' | 'ē' | 'ė' | 'ę' | 'ě' => 'e',
+                    'ì'..='ï' | 'ī' | 'į' | 'ı' => 'i',
+                    'ò'..='ö' | 'ø' | 'ō' | 'ő' => 'o',
+                    'ù'..='ü' | 'ū' | 'ů' | 'ű' => 'u',
+                    'ñ' | 'ń' | 'ň' | 'ɴ' => 'n',
+                    'ŕ' | 'ř' => 'r',
+                    'ç' | 'ć' | 'č' => 'c',
+                    'ś' | 'š' | 'ş' => 's',
+                    'ý' | 'ÿ' => 'y',
+                    'а' | 'А' => 'a',
+                    'е' | 'Е' => 'e',
+                    'о' | 'О' => 'o',
+                    'р' | 'Р' => 'p',
+                    'с' | 'С' => 'c',
+                    'х' | 'Х' => 'x',
+                    'і' | 'І' => 'i',
+                    'ѕ' | 'Ѕ' => 's',
+                    c => c,
+                })
+                .collect()
+        })
+        .collect()
+}
+
+/// More counts on X and Reddit: see FEED_PORN, FEED_IN, SOLO and FEED_HINTS.
+fn feed_porn(toks: &[String], feed: Feed) -> bool {
+    if feed == Feed::No {
+        return false;
+    }
+    let toks: Vec<String> = toks.iter().map(|t| unleet_word(t)).collect();
+    let line = format!(" {} ", toks.join(" "));
+    if toks.iter().any(|t| list(FEED_IN).any(|s| t.contains(s))) || list(FEED_PORN).any(|p| line.contains(&format!(" {p} "))) {
+        return true;
+    }
+    if feed == Feed::Typing {
+        return false;
+    }
+    let line = line.replace(" only fans ", " sex ");
+    let toks: Vec<&str> = line.split_whitespace().collect();
+    if !toks.iter().any(|t| has(SOLO, t)) {
+        return false;
+    }
+    toks.iter().all(|t| has(SOLO, t) || has(HINTS, t) || has(FEED_HINTS, t) || has(FILLER, t))
+        || (toks.len() <= 5 && toks.iter().any(|t| has(FEED_HINTS, t)))
+}
+/// "nud3s" → "nudes"; a plain number ("34", "18") stays one.
+fn unleet_word(t: &str) -> String {
+    if t.chars().any(char::is_alphabetic) { unleet(t) } else { t.to_string() }
+}
+
 /// What `text` is. `services`: an adult's device, where escort, massage and hook-up searches pass.
 pub fn classify(text: &str, services: bool) -> Kind {
+    classify_in(text, services, Feed::No)
+}
+
+/// The same for text typed on X or Reddit, where more counts (`feed`).
+pub fn classify_in(text: &str, services: bool, feed: Feed) -> Kind {
+    let seen = plain(text);
+    let lower = seen.to_lowercase();
+    if list(FOREIGN).any(|f| lower.contains(f)) {
+        return Kind::Porn;
+    }
+    let kind = classify_text(text, services, feed);
+    if kind == Kind::Porn || seen == text { kind } else { classify_text(&seen, services, feed) }
+}
+
+fn classify_text(text: &str, services: bool, feed: Feed) -> Kind {
     let mut toks = tokens(text);
     // Names and ordinary phrases out first.
     for phrase in list(SAFE_PHRASES) {
@@ -168,6 +280,9 @@ pub fn classify(text: &str, services: bool) -> Kind {
         toks.retain(|t| !has(SERVICES, t));
     }
     let toks: Vec<String> = toks.iter().map(|t| unstar(t)).collect();
+    if feed_porn(&toks, feed) {
+        return Kind::Porn;
+    }
     // "p o r n", "p.o.r.n"
     let spaced = toks.windows(4).any(|w| w[0] == "p" && (w[1] == "o" || w[1] == "0") && w[2] == "r" && w[3] == "n");
     if spaced || toks.iter().any(|t| pornish(t)) {
@@ -197,11 +312,18 @@ pub fn classify(text: &str, services: bool) -> Kind {
 /// Text being typed: only finished words count ("free sex " does, "free sexual" doesn't, and
 /// "join" never stops at "joi"). `finished`: the whole text (Enter, a pause, the box left).
 pub fn classify_typing(text: &str, services: bool, finished: bool) -> Kind {
-    if finished {
-        return classify(text, services);
-    }
-    let done = text.trim_end_matches(|c: char| c.is_alphanumeric() || c == '*');
-    classify(done, services)
+    classify(if finished { text } else { finished_words(text) }, services)
+}
+
+/// The same in X's and Reddit's own apps (and their sites in the phone's browser). `finished`:
+/// the words are; `sent`: so is the search, so "sex" won't become "sex education" any more.
+pub fn classify_feed(text: &str, services: bool, finished: bool, sent: bool) -> Kind {
+    let text = if finished || sent { text } else { finished_words(text) };
+    classify_in(text, services, if sent { Feed::Search } else { Feed::Typing })
+}
+
+fn finished_words(text: &str) -> &str {
+    text.trim_end_matches(|c: char| c.is_alphanumeric() || c == '*')
 }
 
 #[cfg(test)]
@@ -251,6 +373,40 @@ mod tests {
     }
 
     #[test]
+    fn x_and_reddit_count_more() {
+        // The same searches as extension/tests/feed-search.test.js.
+        let t = include_str!("../../../extension/tests/feed-searches.txt");
+        let mut n = 0;
+        for l in t.lines().filter(|l| !l.is_empty() && !l.starts_with('#')) {
+            let (want, q) = l.split_once(' ').unwrap();
+            let got = [classify_feed(q, false, true, false) == P, classify_feed(q, false, true, true) == P];
+            let want = match want {
+                "block" => [true, true],
+                "sent" => [false, true],
+                "pass" => [false, false],
+                w => panic!("{w}"),
+            };
+            assert_eq!(got, want, "{q}");
+            n += 1;
+        }
+        assert!(n > 60);
+        assert_eq!(classify_feed("escorts", true, true, true), Kind::None);
+        assert_eq!(classify_feed("nudes", false, false, false), Kind::None);
+        // Elsewhere nothing changed.
+        assert_eq!(classify("nudes", false), Kind::None);
+    }
+
+    #[test]
+    fn hidden_and_foreign_porn() {
+        for q in ["p\u{200b}orn", "ｐｏｒｎ", "𝗽𝗼𝗿𝗻", "pоrn", "роrn", "pórn", "pörnstar", "po\u{301}rn", "порно", "ポルノ", "야동"] {
+            assert_eq!(classify(q, true), P, "{q}");
+        }
+        for q in ["погода", "Eloise エロイーズ", "ヒエログリフ", "сорока"] {
+            assert_eq!(classify(q, false), Kind::None, "{q}");
+        }
+    }
+
+    #[test]
     fn typing_counts_finished_words() {
         assert_eq!(classify_typing("free sex", false, false), Kind::None);
         assert_eq!(classify_typing("free sex ", false, false), P);
@@ -266,7 +422,9 @@ mod tests {
     fn lists_agree_with_the_browser_extension() {
         let js = include_str!("../../../extension/adult-words.js");
         for (name, l) in [("PORN", PORN), ("SAFE_PORN", SAFE_PORN), ("SAFE_WORDS", SAFE_WORDS), ("STRONG_IN", STRONG_IN),
-            ("STRONG_START", STRONG_START), ("SERVICES", SERVICES), ("TOPIC", TOPIC), ("HINTS", HINTS)] {
+            ("STRONG_START", STRONG_START), ("SERVICES", SERVICES), ("TOPIC", TOPIC), ("HINTS", HINTS),
+            ("FEED_PORN", FEED_PORN), ("FEED_IN", FEED_IN), ("SOLO", SOLO), ("FEED_HINTS", FEED_HINTS), ("FILLER", FILLER),
+            ("FOREIGN", FOREIGN)] {
             for w in list(l) {
                 let quoted = [format!("|{w}|"), format!("\"{w}|"), format!("|{w}\""), format!("\"{w}\"")];
                 assert!(quoted.iter().any(|q| js.contains(q.as_str())), "{name}: \"{w}\" is missing from adult-words.js");

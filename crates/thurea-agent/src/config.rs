@@ -106,9 +106,10 @@ impl Config {
     }
 }
 
-/// The policy on disk, or the built-in default if there is none yet.
+/// The policy on disk (or its copy, if the file is damaged), or the built-in default if there is
+/// none yet.
 pub fn load_policy() -> Policy {
-    match Policy::load(&policy_path()) {
+    match Policy::load_or_backup(&policy_path()) {
         Ok(p) => p,
         Err(e) => {
             if policy_path().exists() {

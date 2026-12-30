@@ -67,7 +67,7 @@ final class Morphe {
     static void patch(Context c, String app, File apk) {
         Context a = c.getApplicationContext();
         if (running(a) || Patcher.running(a)) { status(a, app, "Already patching…"); return; }
-        prefs(a).edit().putBoolean("auto." + app, true).apply();
+        prefs(a).edit().putBoolean("auto." + app, true).remove(app + ".skip").apply();     // asked for: try even patches that failed before
         PatchService.startMorphe(a, new String[]{ app }, apk);
     }
 
@@ -86,6 +86,10 @@ final class Morphe {
         return Pins.isPinned(c, app) && "thurea".equals(Pins.prefs(c).getString(app + ".source", ""))
             && Pins.installed(c, patched(app)) && c.getPackageName().equals(Pins.installer(c, patched(app)));
     }
+
+    /** The Morphe patches release the pinned `app` was made with ("" if unknown). Only an install that worked changes it. */
+    private static String tag(Context c, String app) { return tag(Pins.prefs(c).getString(app + ".patches", "")); }
+    private static String tag(String patches) { return patches.startsWith("Morphe ") ? patches.substring(7) : ""; }
 
     /**
      * From ReapplyJob (background thread), at most every 20 hours: patches each wanted app the first
@@ -107,7 +111,8 @@ final class Morphe {
         if (tag.isEmpty()) return;
         p.edit().putLong("tried", now).putString("tried.build", build).apply();
         List<String> due = new ArrayList<>();
-        for (String a : apps) if (!ours(c, a) || !tag.equals(p.getString(a + ".patches", ""))) due.add(a);
+        for (String a : apps) 
+            if (!tag.equals(p.getString(a + ".skip", "")) && (!ours(c, a) || !tag.equals(tag(c, a)))) due.add(a);
         if (!due.isEmpty()) PatchService.startMorphe(c, due.toArray(new String[0]), null);
     }
 
@@ -127,7 +132,10 @@ final class Morphe {
                 catch (Throwable t) {
                     String why = t.getMessage() == null ? t.toString() : t.getMessage();
                     status(c, app, "! Couldn't patch " + Pins.label(app) + ": " + why);
-                    Pins.notify(c, 5, "Couldn't patch " + Pins.label(app), why + "\n\nYour current " + Pins.label(app) + " is untouched. Thurea tries again tomorrow.");
+                    // Tried every day until it works: tell you once, not daily.
+                    if (why.equals(prefs(c).getString(app + ".told", ""))) continue;
+                    prefs(c).edit().putString(app + ".told", why).apply();
+                    Pins.notify(c, 5, "Couldn't patch " + Pins.label(app), why + "\n\nYour current " + Pins.label(app) + " is untouched and keeps working. Thurea tries again every day.");
                 }
             }
         } finally {
@@ -135,43 +143,98 @@ final class Morphe {
         }
     }
 
+    /** Morphe's patches or patcher didn't work (not the network, the storage or the download): worth trying others. */
+    private static final class Broken extends Exception {
+        Broken(Throwable t) { super(t.getMessage() == null ? t.toString() : t.getMessage(), t); }
+    }
+
+    /**
+     * Patches `app`, trying in turn (morphe.rs, attempts): Morphe's newest patches with its newest
+     * patcher; the newest patches with the last patcher that worked here; and, if this phone has no
+     * patched `app` yet, the last patches and patcher that worked. Whatever fails, nothing that's
+     * installed is touched until a new build is patched, signed and checked.
+     */
     private static void run(Context c, String app, File given) throws Exception {
         if (!Policy.isOwner(c)) throw new Exception("Thurea isn't the device owner");
         waitForPins(c);
         String label = Pins.label(app);
         File w = work(c); w.mkdirs();
+        if (w.getUsableSpace() < Patcher.ROOM) Pins.dropPrevious(c, app);     // a full phone: the current build stays the backup
         Patcher.needRoom(w, label);
 
+        SharedPreferences p = prefs(c);
+        String goodPatches = p.getString("good.patches", ""), goodManager = p.getString("good.manager", "");
+        if (!patchesFile(w, goodPatches).isFile() || !managerFile(w, goodManager).isFile()) goodPatches = goodManager = "";
+        JSONObject rel = new JSONObject(), mgr = new JSONObject();
+        Throwable first = null, last = null;       // what went wrong with the newest; with the try before this one
+        status(c, app, "Checking Morphe's patches and patcher…");
+        try {
+            rel = new JSONObject(Native.morpheRelease("patches", Patcher.text(API + "patches", MB), ""));
+            if (!rel.has("tag")) throw new Exception("Morphe's patches release couldn't be read");
+            mgr = new JSONObject(Native.morpheRelease("manager", Patcher.text(API + "manager", MB), ""));
+            if (!mgr.has("tag")) throw new Exception("Morphe Manager's release couldn't be read");
+        } catch (Exception e) { first = e; }
+        JSONArray tries = new JSONArray(Native.morpheAttempts(rel.optString("tag"), mgr.optString("tag"), goodPatches, goodManager,
+            p.getString(app + ".skip", ""), ours(c, app)));
+        for (int i = 0; i < tries.length(); i++) {
+            JSONObject t = tries.getJSONObject(i);
+            // The same patches with an older patcher only help if it was the patching that failed.
+            if (last != null && !(last instanceof Broken) && t.getString("patches").equals(rel.optString("tag"))) continue;
+            try {
+                attempt(c, app, given, t.getString("patches"), rel, t.getString("manager"), mgr);
+                return;
+            } catch (Throwable e) {
+                android.util.Log.e("Thurea", "Couldn't patch " + label + " with patches " + t.optString("patches") + ", Manager " + t.optString("manager"), e);
+                last = e;
+                if (first == null) first = e;
+            }
+        }
+        if (first == null) throw new Exception("Morphe's patches " + rel.optString("tag") + " didn't work here; waiting for newer ones");
+        if (first instanceof Exception) throw (Exception) first;
+        throw new Exception(first);
+    }
+
+    private static File patchesFile(File w, String tag) { return new File(w, "patches-" + tag + ".mpp"); }
+    private static File managerFile(File w, String tag) { return new File(w, "manager-" + tag + ".apk"); }
+
+    /** One try, with patches `tag` and the patcher from Manager `manager`; downloads (rel, mgr) what isn't on the phone. */
+    private static void attempt(Context c, String app, File given, String tag, JSONObject rel, String manager, JSONObject mgr) throws Exception {
+        String label = Pins.label(app);
+        File w = work(c);
         status(c, app, "Checking Morphe's patches…");
-        JSONObject rel = new JSONObject(Native.morpheRelease("patches", Patcher.text(API + "patches", MB), ""));
-        if (!rel.has("tag")) throw new Exception("Morphe's patches release couldn't be read");
-        String tag = rel.getString("tag");
-        File mpp = new File(w, "patches-" + tag + ".mpp");
+        File mpp = patchesFile(w, tag);
         if (!mpp.isFile() || !Native.morpheSigned(mpp.getPath()).isEmpty()) {
+            mpp.delete();
+            if (!tag.equals(rel.optString("tag"))) throw new Exception("Morphe's patches " + tag + " are no longer on the phone");
             Patcher.download(rel.getString("url"), mpp, 128 * MB);
             String why = Native.morpheSigned(mpp.getPath());
             if (!why.isEmpty()) { mpp.delete(); throw new Exception(mpp.getName() + ": " + why); }
         }
 
         status(c, app, "Checking Morphe's patcher…");
-        JSONObject mgr = new JSONObject(Native.morpheRelease("manager", Patcher.text(API + "manager", MB), ""));
-        if (!mgr.has("tag")) throw new Exception("Morphe Manager's release couldn't be read");
-        File mApk = new File(w, "manager-" + mgr.getString("tag") + ".apk");
+        File mApk = managerFile(w, manager);
         if (!genuineManager(c, mApk)) {
             mApk.delete();
+            if (!manager.equals(mgr.optString("tag"))) throw new Exception("Morphe Manager " + manager + " is no longer on the phone");
             Patcher.download(mgr.getString("url"), mApk, 200 * MB);
             if (!genuineManager(c, mApk)) { mApk.delete(); throw new Exception("Morphe Manager's APK isn't signed with Manager's certificate"); }
         }
-        prune(w, mpp, mApk);
-        Mo mo = new Mo(c, mApk);
+        SharedPreferences p = prefs(c);
+        prune(w, mpp, mApk, patchesFile(w, p.getString("good.patches", "")), managerFile(w, p.getString("good.manager", "")));
 
         status(c, app, "Loading Morphe's patches " + tag + "…");
-        Set<Object> chosen = mo.patchesFor(mpp, official(app));
-        JSONArray targets = mo.targets(chosen, official(app));
+        Mo mo;
+        Set<Object> chosen;
+        JSONArray targets;
+        try {
+            mo = new Mo(c, mApk);
+            chosen = mo.patchesFor(mpp, official(app));
+            targets = mo.targets(chosen, official(app));
+        } catch (Throwable t) { throw new Broken(t); }
         String version = null;
         if (targets.length() > 0) {
             JSONObject have = new JSONObject();
-            if (ours(c, app)) have.put("patches", prefs(c).getString(app + ".patches", "")).put("version", Pins.installedVersion(c, patched(app)));
+            if (ours(c, app)) have.put("patches", tag(c, app)).put("version", Pins.installedVersion(c, patched(app)));
             JSONObject plan = new JSONObject(Native.morphePlan(app, have.toString(), tag, targets.toString()));
             if ("error".equals(plan.optString("action"))) throw new Exception(plan.optString("note"));
             if (given == null && "current".equals(plan.optString("action"))) { status(c, app, "✓ " + plan.optString("note")); return; }
@@ -186,28 +249,34 @@ final class Morphe {
             apkmirror(app, version, apk);
         }
 
-        status(c, app, "Checking the " + label + " download…");
-        PackageInfo pi = c.getPackageManager().getPackageArchiveInfo(apk.getPath(), 0);
-        if (pi == null || !official(app).equals(pi.packageName)) { if (given == null) apk.delete(); throw new Exception("the download isn't " + label); }
-        if (!Native.morpheGenuine(app, mo.rv.verifiedCerts(c, apk))) { if (given == null) apk.delete(); throw new Exception(label + " isn't signed by Google — not used"); }
-        String got = pi.versionName;
-        if (targets.length() > 0) {
-            boolean supported = false;
-            for (int i = 0; i < targets.length(); i++) supported |= targets.getJSONObject(i).optString("version").equals(got);
-            if (!supported) throw new Exception("Morphe's patches " + tag + " don't support " + label + " " + got);
+        File unsigned = new File(w, app + "-patched-unsigned.apk"), signed = new File(Pins.dir(c), app + "-patched.apk");
+        String got;
+        try {
+            status(c, app, "Checking the " + label + " download…");
+            PackageInfo pi = c.getPackageManager().getPackageArchiveInfo(apk.getPath(), 0);
+            if (pi == null || !official(app).equals(pi.packageName)) throw new Exception("the download isn't " + label);
+            if (!Native.morpheGenuine(app, mo.rv.verifiedCerts(c, apk))) throw new Exception(label + " isn't signed by Google — not used");
+            got = pi.versionName;
+            if (targets.length() > 0) {
+                boolean supported = false;
+                for (int i = 0; i < targets.length(); i++) supported |= targets.getJSONObject(i).optString("version").equals(got);
+                if (!supported) throw new Exception("Morphe's patches " + tag + " don't support " + label + " " + got);
+            }
+
+            status(c, app, "Patching " + label + " " + got + " (this takes a few minutes)…");
+            try {
+                List<String> failed = mo.patch(c, apk, chosen, unsigned);
+                if (!failed.isEmpty()) throw new Exception("patches failed: " + String.join("; ", failed));
+                status(c, app, "Signing " + label + "…");
+                Pins.dir(c).mkdirs();
+                mo.sign(c, unsigned, signed);
+                String bad = "[]".equals(mo.rv.verifiedCerts(c, signed)) ? "its signature doesn't verify" : unusable(c, app, signed);
+                if (bad != null) { signed.delete(); throw new Exception("the patched " + label + " can't be used: " + bad); }
+            } catch (Throwable t) { throw new Broken(t); }
+        } finally {
+            if (given == null) apk.delete();
+            unsigned.delete();
         }
-
-        status(c, app, "Patching " + label + " " + got + " (this takes a few minutes)…");
-        File unsigned = new File(w, app + "-patched-unsigned.apk");
-        List<String> failed = mo.patch(c, apk, chosen, unsigned);
-        if (given == null) apk.delete();
-        if (!failed.isEmpty()) { unsigned.delete(); throw new Exception("patches failed: " + String.join("; ", failed)); }
-
-        status(c, app, "Signing " + label + "…");
-        Pins.dir(c).mkdirs();
-        File signed = new File(Pins.dir(c), app + "-patched.apk");
-        mo.sign(c, unsigned, signed);
-        unsigned.delete();
 
         File microg = null;
         if (!Pins.installed(c, Pins.MICROG)) {
@@ -216,7 +285,80 @@ final class Morphe {
         }
 
         status(c, app, "Installing patched " + label + " " + got + "…");
+        p.edit().putString("built.patches", tag).putString("built.manager", manager).apply();
         install(c, app, signed, got, tag, microg);
+    }
+
+    /**
+     * Why a finished build mustn't be installed, or null. Checked before Pins touches the installed
+     * app, because a build for another version replaces it by removing it first.
+     */
+    static String unusable(Context c, String app, File apk) {
+        PackageInfo pi = c.getPackageManager().getPackageArchiveInfo(apk.getPath(), 0);
+        if (pi == null || pi.applicationInfo == null) return "Android can't read it";
+        if (!patched(app).equals(pi.packageName)) return "it's named " + pi.packageName;
+        if (pi.applicationInfo.minSdkVersion > Build.VERSION.SDK_INT) return "it needs a newer Android";
+        return null;
+    }
+
+    // ── What became of a build (from Pins) ──
+
+    /** Android installed `app` `version`, made with `patches` ("Morphe 2.4.0"): a new build, a repair or an earlier one. */
+    static void installed(Context c, String app, String version, String patches) {
+        String tag = tag(patches);
+        SharedPreferences p = prefs(c);
+        SharedPreferences.Editor e = p.edit().remove(app + ".told");
+        // These patches and this patcher work here: kept for when newer ones don't.
+        if (!tag.isEmpty() && tag.equals(p.getString("built.patches", "")))
+            e.putString("good.patches", tag).putString("good.manager", p.getString("built.manager", ""));
+        e.commit();
+        status(c, app, "✓ " + Pins.label(app) + " " + version + (tag.isEmpty() ? "" : ", patched with Morphe's patches " + tag) + ", is installed");
+    }
+
+    /** Android refused the new build: say so, and try again at the next daily check. */
+    static void notInstalled(Context c, String app, String why) {
+        status(c, app, "! Couldn't install the new " + Pins.label(app) + ": " + why);
+    }
+
+    /** The build in use doesn't work: leave its patches release out for `app` until there's a newer one. */
+    static void skip(Context c, String app) {
+        SharedPreferences p = prefs(c);
+        String tag = tag(c, app);
+        if (tag.isEmpty()) return;
+        SharedPreferences.Editor e = p.edit().putString(app + ".skip", tag);
+        if (tag.equals(p.getString("good.patches", ""))) e.remove("good.patches").remove("good.manager");
+        e.commit();
+    }
+
+    /**
+     * Android says `pkg` keeps crashing (HelperService saw its "keeps stopping" box). In the first
+     * week of a build Thurea made, the build is taken to be the cause: back to the one before it, or
+     * to the official app if there is none. Later than that it only tells you what you can do.
+     */
+    static void crashing(Context c, String pkg) {
+        for (String app : APPS) {
+            if (!patched(app).equals(pkg) || !ours(c, app) || Pins.busy(c)) continue;
+            String label = Pins.label(app);
+            long days = (System.currentTimeMillis() - Pins.prefs(c).getLong(app + ".since", 0)) / 86_400_000L;
+            switch (Native.morpheCrashed(days, Pins.hasPrevious(c, app))) {
+                case "back":
+                    String to = Pins.previousVersion(c, app);
+                    Pins.goBack(c, app);
+                    status(c, app, "! The new " + label + " kept crashing, so Thurea is going back to " + to);
+                    Pins.notify(c, 5, label + " kept crashing", "Thurea is putting back " + label + " " + to
+                        + ", which worked before. It updates again when Morphe releases newer patches.");
+                    break;
+                case "official":
+                    skip(c, app);
+                    prefs(c).edit().putBoolean("auto." + app, true).apply();       // still wanted, once there are newer patches
+                    status(c, app, "! The patched " + label + " kept crashing, so the official one is back until Morphe releases newer patches");
+                    Pins.officialForNow(c, app);
+                    break;
+                default:
+                    Pins.notify(c, 5, label + " keeps crashing", "Restart the phone first. If it still crashes, open Pinned apps in Thurea: "
+                        + (Pins.hasPrevious(c, app) ? "Go back puts the earlier version back." : "Unpin brings the official " + label + " back."));
+            }
+        }
     }
 
     /** Waits (up to 10 minutes) for Pins to finish installing, e.g. YouTube before YouTube Music. */
@@ -292,13 +434,11 @@ final class Morphe {
         SharedPreferences.Editor e = Pins.prefs(c).edit();
         for (String[] kv : new String[][]{ { "package", pkg }, { "official", official(app) }, { "version", version }, { "patches", "Morphe " + tag } })
             e.putString("new." + app + "." + kv[0], kv[1]);
-        e.putString("new." + app + ".src", apk.getPath()).putBoolean("new." + app + ".fresh", fresh).putString(app + ".source", "thurea");
+        e.putString("new." + app + ".src", apk.getPath()).putBoolean("new." + app + ".fresh", fresh)
+         .putString("new." + app + ".source", "thurea").remove("new." + app + ".back");
         if (microg != null) e.putString("new.microg.src", microg.getPath()).remove("new.microg.update");
         e.putString("queue", "microg," + app).putString("log", "").commit();
-        prefs(c).edit().putString(app + ".patches", tag).putString(app + ".version", version).apply();
-        Pins.next(c);
-        status(c, app, "✓ Patched " + Pins.label(app) + " " + version + " with Morphe's patches " + tag
-            + (fresh ? " (the old copy was replaced, so open it and sign in once)" : ""));
+        Pins.next(c);       // Android's answer comes back through Pins.done → installed() or notInstalled()
     }
 
     /** Is the installed `pkg` signed with the same key as `apk` (so it can update in place)? */
@@ -317,8 +457,8 @@ final class Morphe {
     /**
      * The patcher (app.morphe.patcher), its Kotlin runtime, coroutines and apksig, from Manager's
      * APK in a class loader of their own, driven by reflection. Written against Morphe Patcher 2.8.2
-     * (Manager 2.10.2); if a later Manager changes this API, patching stops with an error and the
-     * pinned app stays as it is.
+     * (Manager 2.10.2); if a later Manager changes this API, the last patcher that worked is used
+     * instead (run); if there is none, patching stops with an error and the pinned app stays as it is.
      */
     static final class Mo {
         final Patcher.Rv rv;

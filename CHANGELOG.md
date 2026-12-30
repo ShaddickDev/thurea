@@ -45,6 +45,18 @@ Each release's section below is used as its GitHub release notes (`release/publi
 - **AdultWork is blocked again on every account**: besides adverts it sells porn clips and webcam
   shows. Vivastreet, Massage Republic, Tryst, Slixa and Eros stay open for adults.
 
+### X and Reddit searches
+- **One-word searches count on X and Reddit**: they have no SafeSearch, so "nudes", "tits", "sex",
+  "big ass", "naked women", "rule 34" or "gonewild" are blocked there. Longer ordinary searches
+  ("sex education", "Moby Dick") and foodporn or unixporn still work.
+- **Searches in the address**: X hashtags (x.com/hashtag/…) and Reddit communities and topics
+  (reddit.com/r/gonewild) are read like a search.
+- **Searches made by tapping**: in X's and Reddit's Android apps the search box above the results
+  is read too, so a tapped suggestion, recent search or hashtag is blocked like a typed one. X and
+  Reddit in the phone's Chrome count the same words.
+- **Hidden spellings**: porn in other alphabets, lookalike letters and invisible characters inside
+  the word count everywhere. On Android, text sent before Thurea had read it is now read too.
+
 ### Filtering can only get stricter
 - **A loosening change can't be built or released**: a new check fails any pull request, push or
   release that takes a site, word or rule off a block list, or adds to anything that lets content
@@ -53,6 +65,28 @@ Each release's section below is used as its GitHub release notes (`release/publi
 - **Nobody else's pull request can change Thurea** without the owner's review, and AI coding
   agents working on Thurea are told to refuse any change that loosens filtering.
 - The porn-site list update never drops a site that is already blocked.
+
+### YouTube keeps working when a patch breaks (Android)
+- **A new build that keeps crashing is undone**: Thurea keeps the YouTube and YouTube Music that
+  worked before and puts it back, or the official app if there is none, then waits for newer patches.
+- **"Go back"** in Pinned apps does the same by hand, for a build that opens but doesn't work well.
+- **A broken patcher release doesn't stop patching**: Thurea tries again with the last one that worked.
+- An update Android refuses no longer costs you the app: the version from before is put back, and
+  the update is tried again. An install cut off by a restart is picked up again too.
+
+### A child's device stays a child's
+- **When something goes wrong on a child's phone, it stays in child mode.** A damaged file, or
+  Thurea's 15-minute check starting before the family's rules were read, could make the phone look
+  like an adult's: blocked apps opened, factory reset and safe mode came back, and new apps no longer
+  waited for a parent. Now only the family's rules can lift child mode. If they can't be read,
+  everything that is closed stays closed until another family device sends them again.
+- The family's rules and this device's household identity are saved in two copies, and a flat battery
+  or crash can't leave half a file.
+- **In the browser**, a child's rules stay on when Thurea's helper doesn't answer. Before, one missed
+  answer removed them until the next check.
+- An app paused for installing other apps and an app closed for a child no longer reopen each other.
+- **Linux**: a line in /etc/hosts that sends a blocked site somewhere else is switched off, and the
+  status check notices any change to the file, not only a missing block list.
 
 ## 1.1.8
 

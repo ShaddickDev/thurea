@@ -161,6 +161,7 @@ final class Policy {
                 usb ? PackageManager.COMPONENT_ENABLED_STATE_DEFAULT : PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP);
         } catch (Exception ignored) {}
         r.append(helperService(c)).append('\n');
+        r.append(Pins.unstick(c));
         r.append(Pins.adopt(c));
         r.append(Pins.takeOver(c));
         r.append(Pins.enforce(c));
@@ -179,6 +180,11 @@ final class Policy {
         // 8. The household mesh (only once this phone was paired from a computer over USB).
         MeshService.start(c);
         return r.toString();
+    }
+
+    /** Apps the install guard below has paused. */
+    static Set<String> pausedInstallers(Context c) {
+        return new HashSet<>(c.getSharedPreferences("installers", Context.MODE_PRIVATE).getStringSet("frozen", new HashSet<>()));
     }
 
     /**
@@ -209,6 +215,7 @@ final class Policy {
             if (mode == android.app.AppOpsManager.MODE_ALLOWED) frozen.add(p);
         }
         Set<String> thaw = new HashSet<>(wasFrozen); thaw.removeAll(frozen);
+        thaw.removeAll(FamilyMode.prefs(c).getStringSet("frozen", new HashSet<>()));    // closed on a child's phone: stays closed
         try { if (!frozen.isEmpty()) dpm.setPackagesSuspended(a, frozen.toArray(new String[0]), true); } catch (Exception ignored) {}
         try { if (!thaw.isEmpty()) dpm.setPackagesSuspended(a, thaw.toArray(new String[0]), false); } catch (Exception ignored) {}
         sp.edit().putStringSet("frozen", frozen).apply();

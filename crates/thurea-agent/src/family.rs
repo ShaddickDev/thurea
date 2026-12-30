@@ -534,6 +534,15 @@ fn current_user() -> String {
 }
 
 pub fn host_reply(user: &str) -> Value {
+    // Rules that can't be read are an error, never "an adult's account": the extension then
+    // keeps the last ones it had.
+    let public = config::public_policy_path();
+    if public.exists() && Policy::load(&public).is_err() && Policy::load(&config::policy_path()).is_err() {
+        return json!({ "ok": false, "error": "The family's rules can't be read on this computer." });
+    }
+    if config::state_path().exists() && std::fs::read_to_string(config::state_path()).ok().and_then(|s| serde_json::from_str::<Value>(&s).ok()).is_none() {
+        return json!({ "ok": false, "error": "Thurea's state can't be read on this computer." });
+    }
     let state: Value = std::fs::read_to_string(config::state_path()).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
     let Some(device) = state["id"].as_str() else { return json!({ "child": null, "single": current_policy().single_adult() }) };
     let plan = thurea_core::desktop::desktop_plan(&current_policy(), device, user, &[], &thurea_core::screen::Used::new(), None, 0);
