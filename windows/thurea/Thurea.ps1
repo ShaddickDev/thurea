@@ -324,7 +324,8 @@ function Test-ExtensionInstalled {
             }
         }
     }
-    return , $missing.ToArray()
+    # Not "return ,": the caller's @() would wrap that, and even an empty list would count as one missing.
+    return $missing.ToArray()
 }
 
 # The Firefox-family rules that fit in the registry, from the same firefox-policies.json (the site
@@ -437,7 +438,8 @@ function Write-Status {
     if (Test-Path (Join-Path $State 'remove-edge')) { $checks.edgeRemoved = -not (Test-Path "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe") }
     $checks.tasks = Test-Tasks
     $checks.uninstallBlock = (Get-Reg 'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Thurea' 'NoRemove') -eq 1
-    $ok = -not ($checks.Values | Where-Object { -not $_ })
+    # Counted: a single failed check comes out of the pipeline as plain $false, and -not $false is $true.
+    $ok = @($checks.Values | Where-Object { -not $_ }).Count -eq 0
     $s = [ordered]@{ protected = $ok; checks = $checks; extensionMissing = @($missing | Select-Object -First 20); at = (Get-Date).ToString('o'); epoch = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds(); version = [string]("$(Get-Content (Join-Path $Home_ 'VERSION') -ErrorAction SilentlyContinue | Select-Object -First 1)".Trim()) }
     New-Item -ItemType Directory -Force -Path $State | Out-Null
     [IO.File]::WriteAllText((Join-Path $State 'status.json'), ($s | ConvertTo-Json -Depth 3), (New-Object Text.UTF8Encoding $false))
