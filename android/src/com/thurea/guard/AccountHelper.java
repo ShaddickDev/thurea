@@ -80,16 +80,16 @@ public class AccountHelper extends AccessibilityService {
 
     static boolean microgExempt(Context c) {
         android.os.PowerManager pm = c.getSystemService(android.os.PowerManager.class);
-        return pm != null && pm.isIgnoringBatteryOptimizations(Pins.MICROG);
+        return pm != null && pm.isIgnoringBatteryOptimizations(Pins.microg(c));
     }
 
     static boolean batteryPending(Context c) {
-        return Pins.installed(c, Pins.MICROG) && !microgExempt(c) && System.currentTimeMillis() < battery(c).getLong("until", 0);
+        return Pins.installed(c, Pins.microg(c)) && !microgExempt(c) && System.currentTimeMillis() < battery(c).getLong("until", 0);
     }
 
     /** Arms the battery step (if MicroG still needs it). */
     static void fixMicrogBattery(Context c) {
-        if (!Pins.installed(c, Pins.MICROG) || microgExempt(c)) return;
+        if (!Pins.installed(c, Pins.microg(c)) || microgExempt(c)) return;
         battery(c).edit().putLong("until", System.currentTimeMillis() + 24 * 3600_000L).apply();
         setEnabled(c, true);
     }
@@ -99,7 +99,7 @@ public class AccountHelper extends AccessibilityService {
         android.accessibilityservice.AccessibilityServiceInfo info = getServiceInfo();
         if (info != null && info.packageNames != null) {
             java.util.Set<String> pk = new java.util.LinkedHashSet<>(java.util.Arrays.asList(info.packageNames));
-            pk.addAll(Pins.packages(this));
+            pk.addAll(Pins.watched(this));
             info.packageNames = pk.toArray(new String[0]);
             setServiceInfo(info);
         }
@@ -115,7 +115,7 @@ public class AccountHelper extends AccessibilityService {
         }
         if (root == null || !has(root, n -> str(n.getText()).toLowerCase().contains("microg"))) return false;
         String pkg = str(root.getPackageName());
-        Pattern button = Pins.packages(this).contains(pkg) ? CONTINUE : ALLOW;
+        Pattern button = Pins.watched(this).contains(pkg) ? CONTINUE : ALLOW;
         AccessibilityNodeInfo b = find(root, n -> button.matcher(str(n.getText()).trim()).matches());
         return b != null && tap(b);
     }

@@ -191,7 +191,7 @@ final class Morphe {
         } else if (have != null) versions.put(have);        // these patches take any version: the one in use will do
 
         // Before the long part: without it the new app couldn't sign in, and all that work would be for nothing.
-        if (!Pins.installed(c, Pins.MICROG) && !Pins.genuineMicrog(c, Builds.readyFile(c, "microg"))) {
+        if (!Pins.installed(c, Pins.MICROG) && !Pins.MICROG.equals(Pins.microgOf(c, Builds.readyFile(c, "microg")))) {
             Builds.step(c, app, "Downloading MicroG-RE for Google sign-in", 20, 26);
             microg(c);
         }
@@ -218,6 +218,8 @@ final class Morphe {
             signed.getParentFile().mkdirs();
             mo.sign(c, unsigned, signed);
             String bad = "[]".equals(mo.rv.verifiedCerts(c, signed)) ? "its signature doesn't verify" : Builds.unusable(c, app, signed);
+            // Older patches sign in through the old MicroG: fine where it's installed, no use on a new phone.
+            if (bad == null && Pins.MICROG_OLD.equals(Pins.signIn(c, signed)) && !Pins.installed(c, Pins.MICROG_OLD)) bad = "it needs an older MicroG-RE to sign in";
             if (bad != null) { signed.delete(); throw new Exception("the patched " + label + " can't be used: " + bad); }
         } catch (Throwable t) { throw new Builds.Broken(t); }
         finally { unsigned.delete(); }
@@ -324,7 +326,7 @@ final class Morphe {
         File f = Builds.readyFile(c, "microg");
         f.getParentFile().mkdirs();
         Patcher.download(r.getString("url"), f, 400 * MB);
-        if (!Pins.genuineMicrog(c, f)) { f.delete(); throw new Exception("MicroG-RE's download isn't signed with MicroG-RE's key — not used"); }
+        if (!Pins.MICROG.equals(Pins.microgOf(c, f))) { f.delete(); throw new Exception("MicroG-RE's download isn't signed with MicroG-RE's key — not used"); }
         return f;
     }
 

@@ -4,6 +4,8 @@ upd() { s dumpsys package app.morphe.android.youtube | grep -m1 lastUpdateTime |
 watch() { # until the status in $1 (key $2) ends, or $3 x 10 s
 old=; for i in $(seq 1 $3); do sleep 10; st=$(s cat $D/shared_prefs/$1.xml | grep "\"$2\""); [ "$st" != "$old" ] && { echo "$i $st"; old=$st; }
   case "$st" in *"! "*|*"✓"*) return;; esac; done; }
+# The MicroG of before December 2026, as on phones that have had YouTube for a while.
+curl -sL -o $W/old.apk https://github.com/MorpheApp/morphe-microg/releases/download/7.6.2/microg-7.6.2.apk; adb install -g $W/old.apk | tail -1
 page 6; shot 01-first
 s input swipe 500 1800 500 500 300; sleep 1; shot 02-first-scrolled; s input swipe 500 500 500 1800 300; sleep 1
 # The real thing: Morphe's patches on the real YouTube, if this network can get it.
@@ -25,8 +27,8 @@ if ver | grep -q versionName; then
   s input keyevent 3; for i in $(seq 1 24); do sleep 5; [ "$(upd)" != "$before" ] && { echo "installed $((i*5)) s after leaving: $(upd)"; break; }; done
   s cmd statusbar expand-notifications; sleep 2; shot 13-no-notification; s cmd statusbar collapse; page 4; shot 14-after
 fi
-page 3; s input swipe 500 1900 500 300 300; sleep 1; tap "Get Twitch"; sleep 3; watch patcher status 60
-sleep 2; shot 30-twitch; tap Details; sleep 1; shot 31-twitch-details; tap OK
-s monkey -p tv.twitch.android.app -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 15; shot 32-twitch-open; sleep 45; shot 33-twitch-later; adb logcat -d -b crash | head -20; s 'logcat -d --pid=$(pidof tv.twitch.android.app) *:W' | tail -25
+s "cat $D/shared_prefs/pins.xml" | grep -v bk
+for g in app.revanced.android.gms app.morphe.android.gms; do s dumpsys package $g | grep -m3 "versionName\|installerPackageName\|blockUninstall"; done
+s monkey -p app.morphe.android.gms -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 10; shot 15-microg
 page 3; s input swipe 500 500 500 1900 300
 for t in light black expressive; do die; echo "<map><string name=\"theme\">$t</string></map>" > $W/f; adb push $W/f $D/shared_prefs/prefs.xml >/dev/null; U=$(s stat -c %U $D | tr -d '\r'); s chown $U:$U $D/shared_prefs/prefs.xml; s restorecon $D/shared_prefs/prefs.xml 2>/dev/null; die; sleep 1; page 4; shot 20-$t; done

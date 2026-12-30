@@ -59,24 +59,79 @@ final class Pins {
     static boolean needsMicrog(String app) { return !"twitch".equals(app); }
 
     static boolean selfPatched(Context c, String app) { return "manager".equals(prefs(c).getString(app + ".source", "")); }
-    static final String MICROG = "app.revanced.android.gms";
+    static final String MICROG = "app.morphe.android.gms";
+    /**
+     * MicroG up to version 7. Version 8 (December 2026) is a new app beside it, signed with the same
+     * key, and apps made with Morphe's patches from 2.8.0 on only sign in through that one.
+     */
+    static final String MICROG_OLD = "app.revanced.android.gms";
+    static final String[] MICROGS = { MICROG, MICROG_OLD };
     /** MicroG-RE's signing certificate (SHA-256), as published in its README. */
     static final String MICROG_CERT = "0b6c9515afb195fac59601696ba0a7907a0b217ccf720b43148427ccf64343e7";
 
     /** True if the APK file is MicroG-RE signed with its published key. */
-    static boolean genuineMicrog(Context c, File f) {
+    static boolean genuineMicrog(Context c, File f) { return microgOf(c, f) != null; }
+
+    /** Which MicroG the APK is ({@link #MICROG} or {@link #MICROG_OLD}); null unless it's MicroG's own build. */
+    static String microgOf(Context c, File f) {
+        if (f == null || !f.isFile()) return null;
         try {
             android.content.pm.PackageInfo pi = c.getPackageManager().getPackageArchiveInfo(f.getPath(), PackageManager.GET_SIGNING_CERTIFICATES);
-            if (pi == null || !MICROG.equals(pi.packageName) || pi.signingInfo == null) return false;
+            if (pi == null || !(MICROG.equals(pi.packageName) || MICROG_OLD.equals(pi.packageName)) || pi.signingInfo == null) return null;
             java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
             for (android.content.pm.Signature s : pi.signingInfo.getApkContentsSigners()) {
                 StringBuilder h = new StringBuilder();
                 for (byte b : md.digest(s.toByteArray())) h.append(String.format("%02x", b));
-                if (MICROG_CERT.equals(h.toString())) return true;
+                if (MICROG_CERT.equals(h.toString())) return pi.packageName;
             }
         } catch (Exception ignored) {}
+        return null;
+    }
+
+    /** The MicroG on this phone: the new one if it's there, else the old one. */
+    static String microg(Context c) { return installed(c, MICROG) || !installed(c, MICROG_OLD) ? MICROG : MICROG_OLD; }
+
+    /** The MicroG a patched app signs in through: the patches name it in the app's manifest. */
+    static String signIn(Context c, android.content.pm.PackageInfo app) {
+        android.os.Bundle m = app == null || app.applicationInfo == null ? null : app.applicationInfo.metaData;
+        if (m != null) for (String g : MICROGS) if (m.containsKey(g + ".SPOOFED_PACKAGE_NAME")) return g;
+        return microg(c);
+    }
+
+    /** The same for the pinned `app` on this phone. */
+    private static String signIn(Context c, String app) {
+        try { return signIn(c, c.getPackageManager().getPackageInfo(prefs(c).getString(app + ".package", ""), PackageManager.GET_META_DATA)); }
+        catch (Exception e) { return microg(c); }
+    }
+
+    /** The same for a build kept on the phone. */
+    static String signIn(Context c, File apk) {
+        return signIn(c, c.getPackageManager().getPackageArchiveInfo(apk.getPath(), PackageManager.GET_META_DATA));
+    }
+
+    /** Can the pinned `app` not sign in, because the MicroG it uses isn't here? */
+    private static boolean noMicrog(Context c, String app) { return needsMicrog(app) && !installed(c, signIn(c, app)); }
+
+    /** Does a pinned app, or a build kept to go back to, sign in through the MicroG named `g`? */
+    private static boolean wanted(Context c, String g) {
+        for (String app : APPS) {
+            if (!needsMicrog(app) || !isPinned(c, app)) continue;
+            if (g.equals(signIn(c, app)) || (hasPrevious(c, app) && g.equals(signIn(c, previous(c, app))))) return true;
+        }
         return false;
     }
+
+    /**
+     * MicroG and the pinned apps' uninstall lock. The old MicroG is let go once nothing here needs it:
+     * the new one takes the accounts over by itself, and then offers to remove it.
+     */
+    private static void lockMicrog(Context c) {
+        DevicePolicyManager dpm = c.getSystemService(DevicePolicyManager.class);
+        for (String g : MICROGS) if (installed(c, g)) {
+            try { dpm.setUninstallBlocked(Policy.admin(c), g, g.equals(MICROG) || !installed(c, MICROG) || wanted(c, MICROG_OLD)); } catch (Exception ignored) {}
+        }
+    }
+
     private static final String PREFS = "pins";
 
     static String label(String app) { return "youtube".equals(app) ? "YouTube" : "twitch".equals(app) ? "Twitch" : "YouTube Music"; }
@@ -121,7 +176,7 @@ final class Pins {
         if (!isPinned(c, app)) return null;
         String pkg = prefs(c).getString(app + ".package", "");
         if (!installed(c, pkg)) return "missing";
-        if (needsMicrog(app) && !installed(c, MICROG)) return "MicroG-RE (sign-in) is missing";
+        if (noMicrog(c, app)) return "MicroG-RE (sign-in) is missing";
         if (Build.VERSION.SDK_INT >= 30 && !trustedInstaller(c, app, installer(c, pkg))) return "replaced outside Thurea";
         String v = installedVersion(c, pkg);
         if (v != null && !v.equals(prefs(c).getString(app + ".version", v))) return "version changed to " + v;
@@ -173,7 +228,7 @@ final class Pins {
             e.commit();
             try { dpm.setUninstallBlocked(a, pkg, true); } catch (Exception ignored) {}
             if (!official.isEmpty()) { try { dpm.setApplicationHidden(a, official, true); } catch (Exception ignored) {} }
-            if (needsMicrog(app) && installed(c, MICROG)) { try { dpm.setUninstallBlocked(a, MICROG, true); } catch (Exception ignored) {} }
+            if (needsMicrog(app)) lockMicrog(c);
             String what = pinned ? label(app) + " updated to " + v : label(app) + " " + v + " pinned";
             r.append("✓ ").append(what).append(" (patched by you in ").append(patches).append(")\n");
             notify(c, 3, pinned ? label(app) + " updated" : label(app) + " pinned",
@@ -223,11 +278,11 @@ final class Pins {
             queue.add(app);
             r.append("✓ Taking over the pinned ").append(label(app)).append(' ').append(v).append('\n');
         }
-        if (installed(c, MICROG)) {
-            try { dpm.setUninstallBlocked(a, MICROG, true); } catch (Exception ignored) {}
+        if (installed(c, microg(c))) {
+            lockMicrog(c);
             if (!hasBackup(c, "microg")) {
                 try {
-                    File m = new File(c.getPackageManager().getApplicationInfo(MICROG, 0).sourceDir);
+                    File m = new File(c.getPackageManager().getApplicationInfo(microg(c), 0).sourceDir);
                     if (genuineMicrog(c, m)) keep(m, backup(c, "microg"));
                 } catch (Exception ignored) {}
             }
@@ -254,8 +309,15 @@ final class Pins {
     /** Packages Thurea must never hide or treat as browsers. */
     static Set<String> packages(Context c) {
         Set<String> s = new HashSet<>();
-        s.add(MICROG);
+        s.add(MICROG_OLD);
         for (String a : APPS) { String p = prefs(c).getString(a + ".package", null); if (p != null) s.add(p); }
+        return s;
+    }
+
+    /** The apps whose own boxes Thurea answers: the pinned ones and both MicroGs. */
+    static Set<String> watched(Context c) {
+        Set<String> s = packages(c);
+        s.add(MICROG);
         return s;
     }
 
@@ -278,7 +340,8 @@ final class Pins {
             }
             queue.add(a);
         }
-        boolean needMicrog = !installed(c, MICROG) && p.getProperty("microg.apk") != null;
+        String pushed = p.getProperty("microg.apk") == null ? null : microgOf(c, new File(dir(c), p.getProperty("microg.apk")));
+        boolean needMicrog = pushed != null && !installed(c, pushed);
         if (queue.isEmpty() && !needMicrog) { result(c, skipped.length() > 0 ? skipped.toString() : "Nothing to install."); return skipped.toString(); }
         queue.add(0, "microg");
         SharedPreferences.Editor e = prefs(c).edit().putString("queue", String.join(",", queue)).putString("log", skipped.toString());
@@ -300,18 +363,18 @@ final class Pins {
         if (q.isEmpty()) { finish(c); return; }
         sp.edit().putLong("queue.at", System.currentTimeMillis()).commit();
         String item = q.split(",")[0];
-        String pkg = "microg".equals(item) ? MICROG : sp.getString("new." + item + ".package", null);
         String src = sp.getString("new." + item + ".src", null);
         File f = src == null ? null : new File(src);
-        if ("microg".equals(item) && installed(c, MICROG) && !sp.getBoolean("new.microg.update", false)) {   // already there: keep it (it holds your sign-in)
+        String pkg = "microg".equals(item) ? microgOf(c, f) : sp.getString("new." + item + ".package", null);
+        if ("microg".equals(item) && installed(c, pkg != null ? pkg : microg(c)) && !sp.getBoolean("new.microg.update", false)) {   // already there: keep it (it holds your sign-in)
             new Thread(() -> {
-                if (f != null && f.isFile() && !f.equals(backup(c, "microg"))) keep(f, backup(c, "microg"));
+                if (pkg != null && !f.equals(backup(c, "microg"))) keep(f, backup(c, "microg"));
                 done(c, item, true, "MicroG-RE already installed");
             }).start();
             return;
         }
-        if (pkg == null || f == null || !f.isFile()) { done(c, item, false, "file missing"); return; }
-        if ("microg".equals(item) && !genuineMicrog(c, f)) { done(c, item, false, "not MicroG-RE's official signature — not installed"); return; }
+        if (f == null || !f.isFile()) { done(c, item, false, "file missing"); return; }
+        if (pkg == null) { done(c, item, false, "microg".equals(item) ? "not MicroG-RE's official signature — not installed" : "file missing"); return; }
         // Repair of a build that can't go on top of what's installed (other version / signature): remove it first.
         if (sp.getBoolean("new." + item + ".fresh", false) && installed(c, pkg)) {
             try { c.getSystemService(DevicePolicyManager.class).setUninstallBlocked(Policy.admin(c), pkg, false); } catch (Exception ignored) {}
@@ -467,13 +530,13 @@ final class Pins {
             if (ok) {
                 promote(c, "microg");
                 if (sp.getBoolean("new.microg.update", false)) {
-                    log.append("✓ MicroG-RE updated to ").append(installedVersion(c, MICROG)).append('\n');
+                    log.append("✓ MicroG-RE updated to ").append(installedVersion(c, microg(c))).append('\n');
                     new File(c.getFilesDir(), "microg-update.apk").delete();
                 }
                 e.remove("new.microg.update");
-                try { dpm.setUninstallBlocked(a, MICROG, true); } catch (Exception ignored) {}
+                lockMicrog(c);
                 AccountHelper.fixMicrogBattery(c);      // no-op once the computer has set it
-                try { dpm.setPermissionGrantState(a, MICROG, "android.permission.POST_NOTIFICATIONS", DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED); } catch (Exception ignored) {}
+                try { dpm.setPermissionGrantState(a, microg(c), "android.permission.POST_NOTIFICATIONS", DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED); } catch (Exception ignored) {}
                 log.append("✓ MicroG-RE ready (Google sign-in for pinned apps)\n");
             } else {
                 log.append("! MicroG-RE failed: ").append(msg).append(" — pinned apps can't sign in without it\n");
@@ -583,9 +646,11 @@ final class Pins {
         boolean any = false;
         for (String a : APPS) any |= isPinned(c, a) && needsMicrog(a);
         if (!any) {        // nothing left that signs in through MicroG-RE
-            try { dpm.setUninstallBlocked(Policy.admin(c), MICROG, false); } catch (Exception ignored) {}
-            c.getPackageManager().getPackageInstaller().uninstall(MICROG,
-                PendingIntent.getBroadcast(c, 99, new Intent(c, PinReceiver.class).putExtra("op", "noop"), PendingIntent.FLAG_MUTABLE).getIntentSender());
+            for (String g : MICROGS) if (installed(c, g)) {
+                try { dpm.setUninstallBlocked(Policy.admin(c), g, false); } catch (Exception ignored) {}
+                c.getPackageManager().getPackageInstaller().uninstall(g,
+                    PendingIntent.getBroadcast(c, 99, new Intent(c, PinReceiver.class).putExtra("op", "noop"), PendingIntent.FLAG_MUTABLE).getIntentSender());
+            }
         }
         notify(c, 3, label(app) + " unpinned", "twitch".equals(app) ? "The patched Twitch is removed. Get the official Twitch from the Play Store if you want it."
             : "The official " + label(app) + " is back and updates from the Play Store again.");
@@ -601,7 +666,7 @@ final class Pins {
         // MicroG-RE must be exempt from battery optimisation, or the pinned apps ask on every launch.
         boolean anyPinned = false;
         for (String app : APPS) anyPinned |= isPinned(c, app) && needsMicrog(app);
-        if (anyPinned && installed(c, MICROG) && !AccountHelper.microgExempt(c) && !AccountHelper.batteryPending(c)) AccountHelper.fixMicrogBattery(c);
+        if (anyPinned && installed(c, microg(c)) && !AccountHelper.microgExempt(c) && !AccountHelper.batteryPending(c)) AccountHelper.fixMicrogBattery(c);
         else if (AccountHelper.battery(c).contains("until") && !AccountHelper.batteryPending(c)) {    // done: switch the helper off
             AccountHelper.battery(c).edit().clear().apply();
             if (AccountHelper.prefs(c).getString("mode", "").isEmpty()) AccountHelper.setEnabled(c, false);
@@ -616,14 +681,14 @@ final class Pins {
             if (installed(c, pkg)) {
                 try { dpm.setUninstallBlocked(a, pkg, true); } catch (Exception ignored) {}
                 if (!official.isEmpty()) { try { dpm.setApplicationHidden(a, official, true); } catch (Exception ignored) {} }
-                if (needsMicrog(app)) { try { dpm.setUninstallBlocked(a, MICROG, true); } catch (Exception ignored) {} }
+                if (needsMicrog(app)) lockMicrog(c);
                 String v = installedVersion(c, pkg);
                 // Replaced outside Thurea (only possible over USB debugging, and only with this computer's
                 // signing key)? Android then drops Thurea's update ownership — say so.
                 boolean outside = Build.VERSION.SDK_INT >= 30 && !trustedInstaller(c, app, installer(c, pkg));
                 boolean changed = v != null && !v.equals(sp.getString(app + ".version", v));
-                boolean noMicrog = needsMicrog(app) && !installed(c, MICROG);
-                if (noMicrog && hasBackup(c, "microg") && !busy(c) && autoOk(c, "microg")) {
+                boolean noMicrog = noMicrog(c, app);
+                if (noMicrog && !busy(c) && signIn(c, app).equals(microgOf(c, backup(c, "microg"))) && autoOk(c, "microg")) {
                     repair(c, app);       // MicroG-RE only (the app itself is the same version, so it stays as is)
                     r.append("! ").append(label(app)).append(": MicroG-RE was missing — reinstalling it from the backup\n");
                     continue;
@@ -653,12 +718,16 @@ final class Pins {
 
     /** Every 6 hours (from ReapplyJob), or right away when MicroG shows "Update available". Background thread. */
     static synchronized void updateMicrog(Context c, boolean now) {
-        if (!Policy.isOwner(c) || !installed(c, MICROG) || busy(c)) return;
+        if (!Policy.isOwner(c) || busy(c)) return;
+        // Not here, but a pinned app signs in through it: made with newer patches while the old MicroG was all there was.
+        boolean missing = !installed(c, MICROG);
+        if (missing && !wanted(c, MICROG)) return;
         SharedPreferences sp = prefs(c);
-        if (!now && System.currentTimeMillis() - sp.getLong("microg.checked", 0) < 6 * 3600_000L) return;
+        String checked = missing ? "microg.fetched" : "microg.checked";
+        if (!now && System.currentTimeMillis() - sp.getLong(checked, 0) < (missing ? 1 : 6) * 3600_000L) return;
         android.net.ConnectivityManager cm = c.getSystemService(android.net.ConnectivityManager.class);
         if (cm == null || cm.getActiveNetwork() == null || cm.isActiveNetworkMetered()) return;     // Wi-Fi only (it's ~100 MB)
-        sp.edit().putLong("microg.checked", System.currentTimeMillis()).apply();
+        sp.edit().putLong(checked, System.currentTimeMillis()).apply();
         String tag, url;
         try {
             // The build for this phone's processor (the release has one per ABI, and one for all).
@@ -667,7 +736,7 @@ final class Pins {
             tag = r.getString("tag"); url = r.getString("url");
         } catch (Exception e) { return; }
         String have = installedVersion(c, MICROG);
-        if (have == null || !newer(tag, have)) return;
+        if (!missing && (have == null || !newer(tag, have))) return;
         File f = new File(c.getFilesDir(), "microg-update.apk");
         try {
             HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
@@ -681,13 +750,13 @@ final class Pins {
         // Must be MicroG-RE, newer, and signed by the same key as the one installed.
         PackageManager pm = c.getPackageManager();
         android.content.pm.PackageInfo pi = pm.getPackageArchiveInfo(f.getPath(), PackageManager.GET_SIGNING_CERTIFICATES);
-        if (pi == null || !MICROG.equals(pi.packageName) || pi.signingInfo == null || !sameSigner(c, pi) || !genuineMicrog(c, f)) {
+        if (pi == null || pi.signingInfo == null || (!missing && !sameSigner(c, pi)) || !MICROG.equals(microgOf(c, f))) {
             f.delete();
             notify(c, 6, "MicroG-RE update skipped", "The download for " + tag + " didn't match the installed MicroG-RE's signature, so Thurea didn't install it.");
             return;
         }
         sp.edit().putString("queue", "microg").putString("log", "").putString("new.microg.src", f.getPath())
-          .putBoolean("new.microg.update", true).commit();
+          .putBoolean("new.microg.update", true).putBoolean("quiet", true).commit();
         next(c);
     }
 
@@ -720,7 +789,7 @@ final class Pins {
     static List<String> guarded(Context c) {
         List<String> l = new ArrayList<>();
         l.add(c.getPackageName());
-        if (installed(c, MICROG)) l.add(MICROG);
+        for (String g : MICROGS) if (installed(c, g) && (g.equals(MICROG) || !installed(c, MICROG) || wanted(c, g))) l.add(g);
         for (String a : APPS) { String p = prefs(c).getString(a + ".package", null); if (p != null && installed(c, p)) l.add(p); }
         for (String p : Policy.allowedInstallers(c)) if (installed(c, p)) l.add(p);
         return l;
@@ -749,7 +818,7 @@ final class Pins {
             if (frozen) { try { dpm.setPackagesSuspended(a, new String[]{ p }, false); } catch (Exception ignored) {} }
             String app = null;
             for (String x : APPS) if (p.equals(prefs(c).getString(x + ".package", ""))) app = x;
-            if (off && (app != null || MICROG.equals(p)) && !busy(c) && autoOk(c, "enable." + p)) {
+            if (off && (app != null || microg(c).equals(p)) && !busy(c) && autoOk(c, "enable." + p)) {
                 repair(c, app != null ? app : firstPinned(c));       // a fresh install switches it back on
                 fixed.add(p);
             } else if (off || suspended(c, p)) stuck.add(p);

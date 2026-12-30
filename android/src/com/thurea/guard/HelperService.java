@@ -166,7 +166,7 @@ public class HelperService extends AccessibilityService {
 
     private boolean prompts(AccessibilityEvent e) {
         String pkg = e.getPackageName() == null ? "" : e.getPackageName().toString();
-        boolean pinned = Pins.packages(this).contains(pkg) || YT.equals(pkg);
+        boolean pinned = Pins.watched(this).contains(pkg) || YT.equals(pkg);
         if (!pinned && !SETTINGS.equals(pkg)) return false;
         if (!promptQueued) {
             promptQueued = true;
@@ -206,7 +206,7 @@ public class HelperService extends AccessibilityService {
             android.util.Log.i("Thurea", "install switch for a non-allowed app: backing out");
             performGlobalAction(GLOBAL_ACTION_BACK);
             android.widget.Toast.makeText(this, "Thurea: this app isn't allowed to install apps", android.widget.Toast.LENGTH_LONG).show();
-        } else if (Pins.MICROG.equals(pkg)) {
+        } else if ((Pins.MICROG.equals(pkg) || Pins.MICROG_OLD.equals(pkg))) {
             // MicroG-RE's own "Update available" box: its updater can't install here, Thurea does it.
             if (findText(r, "update available") == null) return;
             AccessibilityNodeInfo cancel = findMatch(r, Pattern.compile("^cancel$", Pattern.CASE_INSENSITIVE));
@@ -418,8 +418,8 @@ public class HelperService extends AccessibilityService {
         if (e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && FamilyMode.prefs(this).getBoolean("child", false))
             ScreenTime.foreground(this, from);
         if (e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && "android".equals(from)) crashBox(e);
-        if (e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && !Pins.packages(this).contains(from)) leftApp(30_000);
-        if (!YT.equals(from) && !SETTINGS.equals(from) && !Pins.packages(this).contains(from)) {
+        if (e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && !Pins.watched(this).contains(from)) leftApp(30_000);
+        if (!YT.equals(from) && !SETTINGS.equals(from) && !Pins.watched(this).contains(from)) {
             if (!covers.isEmpty()) queueScan(60);     // left YouTube: take the covers down
             return;
         }

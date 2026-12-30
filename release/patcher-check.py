@@ -330,6 +330,10 @@ def main():
         mpp = get(url, os.path.join(d, "p.mpp"))
         with zipfile.ZipFile(mpp) as z:
             comment = z.comment.decode("utf8", "replace").split()
+        with zipfile.ZipFile(mpp) as z:     # the MicroG apps made with these patches sign in through
+            uses = b"".join(z.read(n) for n in z.namelist() if re.search(r"/shared/misc/gms/\w*SupportPatchKt\.class$", n))
+        name = re.search(r'String MICROG = "([^"]+)"', open(os.path.join(ROOT, "android/src/com/thurea/guard/Pins.java")).read()).group(1)
+        c.ok(f"patches {patches} sign in through {name}", name.encode() in uses)
         c.ok(f"patches {patches} carry Morphe's key", comment[:2] == ["MorpheSig1", pinned("MORPHE_KEY", "morphe.rs")], " ".join(comment[:2]))
         base = pinned("MANAGER_DOWNLOADS", "morphe.rs")
         url = f"{base}v{manager}/morphe-manager-{manager}.apk"
@@ -355,7 +359,12 @@ def main():
             wanted = [u for u in files if re.fullmatch(rf"https://github\.com/MorpheApp/[^/]+/releases/download/{re.escape(tag)}/microg-{re.escape(tag.removeprefix('v'))}(-icon-arm64-v8a)?\.apk", u)]
             if c.ok(f"MicroG-RE {tag} has an APK Thurea knows", bool(wanted), " ".join(files) or "no files"):
                 apk = get(wanted[0], os.path.join(d, "g.apk"))
-                pin = re.search(r'MICROG_CERT = "([^"]+)"', open(os.path.join(ROOT, "android/src/com/thurea/guard/Pins.java")).read()).group(1)
+                pins = open(os.path.join(ROOT, "android/src/com/thurea/guard/Pins.java")).read()
+                pin = re.search(r'MICROG_CERT = "([^"]+)"', pins).group(1)
+                name = re.search(r'String MICROG = "([^"]+)"', pins).group(1)
+                with zipfile.ZipFile(apk) as z:
+                    manifest = z.read("AndroidManifest.xml")
+                c.ok(f"MicroG-RE {tag} is still the app {name}", name.encode("utf-16le") in manifest or name.encode() in manifest)
                 c.ok(f"MicroG-RE {tag} is signed with the pinned certificate", pin in apk_certs(apk))
 
         print("ReVanced (Twitch)")
