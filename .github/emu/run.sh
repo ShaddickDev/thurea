@@ -2,7 +2,7 @@ set -uo pipefail
 export ANDROID_HOME=${ANDROID_HOME:-/usr/local/lib/android/sdk}; T=$PWD; W=/tmp/w; mkdir -p $W
 M=$(ls -d $ANDROID_HOME/cmdline-tools/*/bin/sdkmanager | tail -1)
 echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules >/dev/null; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
-IMG="system-images;android-34;google_apis;x86_64"
+IMG="system-images;android-34;default;x86_64"
 yes | $M --install emulator platform-tools "platforms;android-35" "build-tools;35.0.0" "$IMG" > $W/sdk.log 2>&1 &
 ls $ANDROID_HOME/ndk; mkdir -p ~/Android; ln -sfn $ANDROID_HOME ~/Android/Sdk
 sudo mkdir -p /usr/lib/jvm; sudo ln -sfn "$JAVA_HOME_17_X64" /usr/lib/jvm/java-17-openjdk

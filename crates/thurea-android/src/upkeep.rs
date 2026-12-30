@@ -151,6 +151,11 @@ pub fn card(s: &str) -> Value {
         let title = if ours { "Update not finished yet".to_string() } else { format!("{label} isn't ready yet") };
         return say("warn", title, format!("{}{keeps} Thurea tries again {when}.", plainly(t("error"), yes("broken"), label)), "update", "Try now");
     }
+    if !t("error").is_empty() {
+        // Stopped before it got to the patches (no room, or not set up): nothing is counted, so say so here.
+        let title = if ours { "Update not finished yet".to_string() } else { format!("{label} isn't ready yet") };
+        return say("warn", title, plainly(t("error"), false, label), "update", "Try now");
+    }
     if !newest.is_empty() && newest != t("have") && (ours || !t("hold").is_empty()) {
         let title = if ours { "An update is available".to_string() } else { format!("Ad-free {label} is available") };
         let why = match t("hold") {
@@ -179,6 +184,8 @@ fn plainly(error: &str, broken: bool, label: &str) -> String {
     let e = error.to_lowercase();
     if e.contains("storage free") || e.contains("enospc") || e.contains("no space") {
         "The phone needs more free storage (Settings → Storage).".into()
+    } else if e.contains("device owner") {
+        "Finish setting Thurea up on this phone first: it can't install apps yet.".into()
     } else if broken {
         "The newest patches didn't work on this phone.".into()
     } else if e.contains("apkmirror") {
@@ -292,6 +299,7 @@ mod tests {
         is(json!({"newest": "2.9.0", "failures": 2, "hours": 1, "error": "https://x: HTTP 403"}), "warn", "Update not finished yet | The download didn't come through. Your YouTube keeps working. Thurea tries again in about 2 hours.", "update", -1);
         is(json!({"newest": "2.9.0", "failures": 1, "hours": 0, "broken": true}), "warn", "Update not finished yet | The newest patches didn't work on this phone. Your YouTube keeps working. Thurea tries again tomorrow.", "update", -1);
         is(json!({"ours": false, "have": "", "failures": 1, "hours": 0, "error": "this phone has 90 MB of storage free"}), "warn", "YouTube isn't ready yet | The phone needs more free storage (Settings → Storage). Thurea tries again within an hour.", "update", -1);
+        is(json!({"ours": false, "have": "", "newest": "", "error": "! Couldn't patch YouTube: Thurea isn't the device owner"}), "warn", "YouTube isn't ready yet | Finish setting Thurea up on this phone first: it can't install apps yet.", "update", -1);
         is(json!({"ours": false, "have": ""}), "idle", " | ", "", -1);
         assert_eq!(card("x")["tone"], "idle");
     }

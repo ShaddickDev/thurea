@@ -958,7 +958,7 @@ public class PageActivity extends Activity {
         if (tone.isEmpty() || "idle".equals(tone)) return;
         int color = "good".equals(tone) ? Ui.GOOD : "warn".equals(tone) ? Ui.WARN : Ui.ACCENT;
         LinearLayout box = Ui.column(this);
-        box.setBackground(Ui.shape(Ui.FIELD, Ui.dp(this, 14), 0, 0));
+        box.setBackground(Ui.shape(Ui.BG, Ui.dp(this, 14), 0, 0));
         box.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 14), Ui.dp(this, 12));
         LinearLayout head = new LinearLayout(this);
         head.setGravity(Gravity.CENTER_VERTICAL);
