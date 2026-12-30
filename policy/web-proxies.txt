@@ -1,0 +1,27 @@
+# Web proxies and Tor gateways: sites that open any other site inside their own page, so a blocked
+# site would load under an address no list knows. Blocked on every account, on every platform.
+# Kept in step with extension/wrapped.js (extension/tests/wrapped.test.js).
+croxyproxy.com
+croxyproxy.net
+croxyproxy.rocks
+croxy.network
+croxy.org
+proxysite.com
+proxyium.com
+blockaway.net
+4everproxy.com
+hidester.com
+kproxy.com
+proxfree.com
+zend2.com
+filterbypass.me
+genmirror.com
+megaproxy.com
+weboproxy.com
+youtubeunblocked.live
+onion.ws
+onion.ly
+onion.pet
+onion.to
+tor2web.org
+tor2web.io

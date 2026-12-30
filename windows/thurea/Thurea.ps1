@@ -17,7 +17,8 @@ What it keeps in place (like /usr/lib/thurea/thurea-apply on Linux):
                   Firefox family: private browsing off, harmful sites blocked.
   managed         this PC is marked as managed, which Chromium browsers require before they accept
                   an extension that isn't from the Chrome Web Store
-  blocked apps    Tor Browser, Mullvad Browser and Opera can't run
+  blocked apps    Tor Browser, Mullvad Browser, Opera, and browsers that can't take the Thurea
+                  extension (Internet Explorer, Arc, DuckDuckGo, Pale Moon...) can't run
   Edge            stays removed (PCs set up from the Thurea Windows ISO only)
   uninstall block Thurea's tasks put each other back if one is deleted or disabled, and Thurea shows
                   in Settings > Apps without an Uninstall button
@@ -68,9 +69,16 @@ $Chromium = [ordered]@{
     'Yandex'   = 'SOFTWARE\Policies\YandexBrowser'
 }
 # Browsers that may not run at all (as on Linux, where pacman refuses to install them).
-$Blocked = @('tor.exe', 'mullvadbrowser.exe', 'opera.exe', 'opera_gx_splash.exe', 'opera_autoupdate.exe')
+$Blocked = @('tor.exe', 'mullvadbrowser.exe', 'opera.exe', 'opera_gx_splash.exe', 'opera_autoupdate.exe',
+    # These take neither the Thurea extension nor a browser policy, so nothing would be filtered in them.
+    'iexplore.exe', 'arc.exe', 'duckduckgo.exe', 'maxthon.exe', 'ucbrowser.exe', 'palemoon.exe', 'basilisk.exe',
+    'seamonkey.exe', 'k-meleon.exe', 'qutebrowser.exe', 'falkon.exe', 'midori.exe', 'ladybird.exe')
+# Firefox-family policy in the registry as well (SOFTWARE\Policies\Mozilla\<name>): it reaches copies
+# policies.json can't be put beside (a portable Firefox in Downloads or on a USB stick), and Windows
+# checks it when Shift or -safe-mode asks for Troubleshoot Mode, which starts without extensions.
+$FirefoxPolicyNames = @('Firefox', 'LibreWolf', 'Waterfox', 'Zen', 'Floorp')
 # Firefox family executables: Thurea writes distribution\policies.json next to each one found.
-$FirefoxExes = @('firefox.exe', 'librewolf.exe', 'waterfox.exe', 'floorp.exe', 'zen.exe', 'palemoon.exe')
+$FirefoxExes = @('firefox.exe', 'librewolf.exe', 'waterfox.exe', 'floorp.exe', 'zen.exe')
 
 $EdgeStable = '{56EB18F8-B008-4CBD-B6D2-8C97FE7E9062}'
 $Enroll = 'FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF'
@@ -262,6 +270,15 @@ function Set-ChromiumPolicy([string]$key) {
     $c = (Set-Reg $key 'IncognitoModeAvailability' 1 'DWord') -or $c
     $c = (Set-Reg $key 'InPrivateModeAvailability' 1 'DWord') -or $c
     $c = (Set-Reg $key 'BrowserGuestModeEnabled' 0 'DWord') -or $c
+    # Nothing outside the browser may drive it or reach inside the Thurea extension
+    # (--remote-debugging-port); Brave's private windows with Tor stay off.
+    $c = (Set-Reg $key 'RemoteDebuggingAllowed' 0 'DWord') -or $c
+    if ($key -like '*\Brave') { $c = (Set-Reg $key 'TorDisabled' 1 'DWord') -or $c }
+    # Edge's Internet Explorer mode shows a page in the old engine, where no extension runs.
+    if ($key -like '*\Edge') {
+        $c = (Set-Reg $key 'InternetExplorerIntegrationLevel' 0 'DWord') -or $c
+        $c = (Set-Reg $key 'InternetExplorerIntegrationReloadInIEModeAllowed' 0 'DWord') -or $c
+    }
     return $c
 }
 # When Thurea last changed a browser policy: profiles used after that (plus a grace period)
@@ -310,6 +327,26 @@ function Test-ExtensionInstalled {
     return , $missing.ToArray()
 }
 
+# The Firefox-family rules that fit in the registry, from the same firefox-policies.json (the site
+# list is too big for it). Firefox reads both: the registry wins for the names it has, and
+# policies.json adds the rest.
+function Set-FirefoxRegistry([string]$json) {
+    $p = ($json | ConvertFrom-Json).policies
+    $c = $false
+    foreach ($name in $FirefoxPolicyNames) {
+        $key = "SOFTWARE\Policies\Mozilla\$name"
+        foreach ($k in 'ExtensionSettings', '3rdparty', 'Preferences') {
+            if ($p.PSObject.Properties.Name -contains $k) {
+                $c = (Set-Reg $key $k ([string[]]@($p.$k | ConvertTo-Json -Compress -Depth 8)) 'MultiString') -or $c
+            }
+        }
+        foreach ($k in 'DisablePrivateBrowsing', 'DisableSafeMode', 'BlockAboutConfig', 'BlockAboutProfiles') {
+            $c = (Set-Reg $key $k 1 'DWord') -or $c
+        }
+    }
+    return $c
+}
+
 function Set-Browsers {
     # Optional, and the sturdier way for Chrome: Chrome Browser Cloud Management (free, from a
     # Google Admin console). An enrolled Chrome accepts the Thurea extension without relying on
@@ -330,6 +367,7 @@ function Set-Browsers {
     # The shared Firefox policy (Linux too) locks DNS over HTTPS to family DNS: on Windows Thurea
     # leaves DNS alone, so that part is taken out. Writing the file replaces an older version's lock.
     $ff = [regex]::Replace($ff, '"DNSOverHTTPS"\s*:\s*\{[^{}]*\}\s*,?\s*', '')
+    if (Set-FirefoxRegistry $ff) { Log 'browsers: Firefox-family registry policy set'; Set-Since 'firefox' }
     $dirs = New-Object System.Collections.Generic.HashSet[string]([StringComparer]::OrdinalIgnoreCase)
     foreach ($root in @($env:ProgramFiles, ${env:ProgramFiles(x86)}) + @(Get-ChildItem 'C:\Users' -Directory -ErrorAction SilentlyContinue | ForEach-Object { Join-Path $_.FullName 'AppData\Local' })) {
         if (-not $root -or -not (Test-Path $root)) { continue }
@@ -390,7 +428,8 @@ function Write-Status {
     $checks = [ordered]@{}
     $h = if (Test-Path $HostsFile) { [IO.File]::ReadAllText($HostsFile) } else { '' }
     if (Test-Path (Join-Path $Data 'hosts-block')) { $checks.hosts = $h.Contains($Begin) }
-    $checks.browsers = -not ($Chromium.Values | Where-Object { (Get-Reg $_ 'ForceGoogleSafeSearch') -ne 1 -or (Get-Reg $_ 'IncognitoModeAvailability') -ne 1 })
+    $checks.browsers = -not ($Chromium.Values | Where-Object { (Get-Reg $_ 'ForceGoogleSafeSearch') -ne 1 -or (Get-Reg $_ 'IncognitoModeAvailability') -ne 1 -or (Get-Reg $_ 'RemoteDebuggingAllowed') -ne 0 })
+    $checks.firefox = -not ($FirefoxPolicyNames | Where-Object { (Get-Reg "SOFTWARE\Policies\Mozilla\$_" 'DisableSafeMode') -ne 1 -or -not (Get-Reg "SOFTWARE\Policies\Mozilla\$_" 'ExtensionSettings') })
     $checks.managed = Test-Managed
     $checks.extensionServer = Test-Server
     $missing = @(Test-ExtensionInstalled)

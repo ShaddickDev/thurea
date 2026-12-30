@@ -61,6 +61,7 @@ fn check_label(id: &str) -> &str {
     match id {
         "hosts" => "hosts file block list",
         "browsers" => "browser policies",
+        "firefox" => "Firefox policies",
         "managed" => "browsers accept the Thurea extension",
         "extensionServer" => "extension update server",
         "extensionInstalled" => "Thurea extension installed in every browser",

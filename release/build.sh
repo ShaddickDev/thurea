@@ -118,6 +118,8 @@ fi
          if (skip) next
          print "0.0.0.0 " $1; if (split($1, p, ".") == 2) print "0.0.0.0 www." $1 }' \
       "$R/policy/adult-services.txt" "$R/extension/filters/porn-domains.txt"
+  # Web proxies and Tor gateways: they'd open any site above under their own address.
+  awk '$1 !~ /^#/ && NF { print "0.0.0.0 " $1; print "0.0.0.0 www." $1 }' "$R/policy/web-proxies.txt"
   for d in dns.google dns64.dns.google cloudflare-dns.com mozilla.cloudflare-dns.com chrome.cloudflare-dns.com \
            one.one.one.one 1dot1dot1dot1.cloudflare-dns.com security.cloudflare-dns.com dns.quad9.net dns9.quad9.net \
            dns10.quad9.net dns11.quad9.net dns12.quad9.net doh.opendns.com dns.opendns.com dns.adguard-dns.com \
@@ -145,6 +147,10 @@ pol = {
   "DnsOverHttpsTemplates": "https://family.cloudflare-dns.com/dns-query",
   "IncognitoModeAvailability": 1,
   "BrowserGuestModeEnabled": False,
+  # Nothing outside the browser may drive it or reach inside the Thurea extension
+  # (--remote-debugging-port); Brave's private windows with Tor stay off.
+  "RemoteDebuggingAllowed": False,
+  "TorDisabled": True,
   "URLAllowlist": idv
 }
 json.dump(pol, open(f"{out}/chromium-policy.json", "w"), indent=2)
@@ -162,6 +168,11 @@ json.dump({"policies": {
   "Preferences": {"xpinstall.signatures.required": {"Value": False, "Status": "locked"}},
   "DNSOverHTTPS": {"Enabled": True, "ProviderURL": "https://family.cloudflare-dns.com/dns-query", "Locked": True, "Fallback": False},
   "DisablePrivateBrowsing": True,
+  # Troubleshoot Mode starts Firefox without any extension, Thurea's included; about:config and
+  # about:profiles could undo the rest.
+  "DisableSafeMode": True,
+  "BlockAboutConfig": True,
+  "BlockAboutProfiles": True,
   "WebsiteFilter": {"Block": [f"*://*.{d}/*" for d in top] + [f"*://{d}/*" for d in top],
                     # Identity and age verification pages: never blocked (policy/identity-verification.txt).
                     "Exceptions": [f"*://{d}/*" for d in idv] + [f"*://*.{d}/*" for d in idv]}

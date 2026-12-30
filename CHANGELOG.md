@@ -4,6 +4,26 @@ Each release's section below is used as its GitHub release notes (`release/publi
 
 ## 1.1.9
 
+### Harder to get around
+- **The browser lockout can't be skipped with the clock.** It counts time that really passed while
+  the browser is open, so moving the computer's clock doesn't end it, and neither does a restart.
+- **Web proxies and Tor gateways are blocked** on every account (CroxyProxy, ProxySite, onion.ws…), and
+  a porn site opened through Google Translate, the Wayback Machine, archive.today and similar gets
+  the block page. On phones, Google's translated copies of whole sites (translate.goog) are blocked;
+  Chrome's own Translate still works.
+- **Firefox**: no Troubleshoot Mode (it starts without Thurea), about:config or about:profiles. On
+  Windows the rules now reach portable copies too.
+- **Chrome, Edge, Brave…**: no remote debugging from outside the browser, and no Internet Explorer mode
+  in Edge, where no extension runs.
+- **Windows**: browsers that can't take the Thurea extension can't run (Internet Explorer, Arc,
+  DuckDuckGo, Maxthon, UC Browser, Pale Moon, SeaMonkey, qutebrowser and a few more).
+- **Linux**: Tor Browser, Mullvad Browser and Opera are stopped when they come from Flatpak or are just
+  unpacked in a home folder. Masking, replacing or overriding Thurea's services is undone, and the
+  update check now also puts the protection back.
+- **Android**: no work profile, private space or cloned apps (a second phone inside the phone), and
+  no network reset, on every phone. Safe mode, which starts the phone without Thurea's helper, is now
+  off on adults' phones too; factory reset stays available there for recovery.
+
 ### Porn searches: blocked everywhere, on every account
 - **"porn" inside a word is porn**: "pornstar", "hotporn", "pornvideos", "pornography", "xxxvideos",
   "hentaihaven", and spaced-out or disguised spellings ("p o r n", "p0rn", "pr0n"). These slipped

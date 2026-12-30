@@ -11,6 +11,7 @@ use std::path::Path;
 const DEFAULT_BLOCKLIST: &str = include_str!("../../../policy/blocklist.txt");
 const ADULT_SERVICES: &str = include_str!("../../../policy/adult-services.txt");
 const IDENTITY_VERIFICATION: &str = include_str!("../../../policy/identity-verification.txt");
+const WEB_PROXIES: &str = include_str!("../../../policy/web-proxies.txt");
 
 fn list(text: &str) -> Vec<String> {
     text.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')).map(String::from).collect()
@@ -28,6 +29,12 @@ pub fn adult_services() -> Vec<String> {
 /// and [`Policy::domains`] lets them through. In the browser extension see pornblock-bg.js.
 pub fn identity_verification() -> Vec<String> {
     list(IDENTITY_VERIFICATION)
+}
+
+/// Web proxies and Tor gateways (policy/web-proxies.txt): they open any blocked site under their own
+/// address. On Chrome's URLBlocklist on every phone; in the browser extension see wrapped.js.
+pub fn web_proxies() -> Vec<String> {
+    list(WEB_PROXIES)
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -362,6 +369,7 @@ impl Policy {
             "IncognitoModeAvailability": if self.browser.block_private_windows { 1 } else { 0 },
             "InPrivateModeAvailability": if self.browser.block_private_windows { 1 } else { 0 },
             "TorDisabled": true,
+            "RemoteDebuggingAllowed": false,
             "BrowserGuestModeEnabled": !self.browser.block_private_windows,
             "URLBlocklist": self.blocklist,
             "URLAllowlist": identity_verification(),
@@ -377,6 +385,8 @@ impl Policy {
                 "DisablePrivateBrowsing": self.browser.block_private_windows,
                 "WebsiteFilter": { "Block": block, "Exceptions": firefox_patterns(&identity_verification()) },
                 "BlockAboutConfig": true,
+                "BlockAboutProfiles": true,
+                "DisableSafeMode": true,
                 "SearchSuggestEnabled": false,
             }
         })
@@ -479,6 +489,17 @@ mod tests {
         for d in &list {
             assert!(js.contains(&format!("\"{d}\"")), "{d} is missing from extension/adult-services.js");
         }
+    }
+
+    #[test]
+    fn web_proxies_are_domains_and_never_an_allowed_site() {
+        let list = web_proxies();
+        assert!(list.iter().any(|d| d == "croxyproxy.com"));
+        for d in &list {
+            assert_eq!(normalize_host(d).as_deref(), Some(d.as_str()), "{d} is not a plain domain");
+        }
+        let set = DomainSet::new(&list);
+        assert!(identity_verification().iter().chain(&adult_services()).all(|d| !set.is_blocked(d)));
     }
 
     #[test]
