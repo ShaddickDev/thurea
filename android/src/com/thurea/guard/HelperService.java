@@ -2,6 +2,8 @@ package com.thurea.guard;
 
 import android.accessibilityservice.AccessibilityService;
 import android.accessibilityservice.GestureDescription;
+import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Path;
 import android.graphics.PixelFormat;
@@ -78,6 +80,46 @@ public class HelperService extends AccessibilityService {
 
     private static java.lang.ref.WeakReference<HelperService> running = new java.lang.ref.WeakReference<>(null);
 
+    /** The apps on screen now, also in split screen or a corner (picture in picture); null if the helper is off or can't tell. */
+    static java.util.Set<String> onScreen() {
+        HelperService h = running.get();
+        if (h == null) return null;
+        java.util.Set<String> s = new java.util.HashSet<>();
+        boolean app = false;
+        try {
+            android.content.pm.ResolveInfo home = h.getPackageManager().resolveActivity(
+                new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY);
+            for (android.view.accessibility.AccessibilityWindowInfo w : h.getWindows()) {
+                AccessibilityNodeInfo r = w.getRoot();
+                if (r == null || r.getPackageName() == null) continue;
+                String p = r.getPackageName().toString();
+                s.add(p);
+                app |= w.getType() == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION
+                    && ((home != null && p.equals(home.activityInfo.packageName)) || h.getPackageManager().getLaunchIntentForPackage(p) != null);
+            }
+        } catch (Exception e) { return null; }
+        // Only Android's own box (a permission question, the share sheet): the app behind it isn't listed.
+        return app ? s : null;
+    }
+
+    /** A finished build may be waiting for you to leave its app: installed a little after you do, or once the screen is off. */
+    private final Runnable installReady = () -> new Thread(() -> {
+        try { Builds.installReady(getApplicationContext()); } catch (Exception ignored) {}
+    }).start();
+
+    private void leftApp(long delay) {
+        if (!Builds.anyReady(this)) return;
+        h.removeCallbacks(installReady);
+        h.postDelayed(installReady, delay);
+    }
+
+    @Override public void onDestroy() {
+        try { if (screenOff != null) unregisterReceiver(screenOff); } catch (Exception ignored) {}
+        super.onDestroy();
+    }
+
+    private android.content.BroadcastReceiver screenOff;
+
     /** Locks the screen through accessibility (works where the device owner can't: phones whose
      *  device owner was set up before Thurea asked for the "force lock" policy). */
     static boolean lockScreen() {
@@ -110,6 +152,12 @@ public class HelperService extends AccessibilityService {
         // anything that isn't YouTube, a pinned app, MicroG-RE, the Play Store or Settings.
         android.accessibilityservice.AccessibilityServiceInfo info = getServiceInfo();
         if (info != null) { info.packageNames = null; setServiceInfo(info); }
+        if (screenOff == null) {
+            screenOff = new android.content.BroadcastReceiver() {
+                @Override public void onReceive(android.content.Context c, android.content.Intent i) { leftApp(20_000); }
+            };
+            registerReceiver(screenOff, new android.content.IntentFilter(android.content.Intent.ACTION_SCREEN_OFF));
+        }
         // A newly installed app: re-apply now (hide it if it's a browser, check what may install apps).
         android.content.IntentFilter f = new android.content.IntentFilter(android.content.Intent.ACTION_PACKAGE_ADDED);
         f.addAction(android.content.Intent.ACTION_PACKAGE_REPLACED);
@@ -128,7 +176,7 @@ public class HelperService extends AccessibilityService {
 
     private boolean prompts(AccessibilityEvent e) {
         String pkg = e.getPackageName() == null ? "" : e.getPackageName().toString();
-        boolean pinned = Pins.packages(this).contains(pkg) || YT.equals(pkg);
+        boolean pinned = Pins.watched(this).contains(pkg) || YT.equals(pkg);
         if (!pinned && !SETTINGS.equals(pkg)) return false;
         if (!promptQueued) {
             promptQueued = true;
@@ -168,7 +216,7 @@ public class HelperService extends AccessibilityService {
             android.util.Log.i("Thurea", "install switch for a non-allowed app: backing out");
             performGlobalAction(GLOBAL_ACTION_BACK);
             android.widget.Toast.makeText(this, "Thurea: this app isn't allowed to install apps", android.widget.Toast.LENGTH_LONG).show();
-        } else if (Pins.MICROG.equals(pkg)) {
+        } else if ((Pins.MICROG.equals(pkg) || Pins.MICROG_OLD.equals(pkg))) {
             // MicroG-RE's own "Update available" box: its updater can't install here, Thurea does it.
             if (findText(r, "update available") == null) return;
             AccessibilityNodeInfo cancel = findMatch(r, Pattern.compile("^cancel$", Pattern.CASE_INSENSITIVE));
@@ -380,7 +428,8 @@ public class HelperService extends AccessibilityService {
         if (e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && FamilyMode.prefs(this).getBoolean("child", false))
             ScreenTime.foreground(this, from);
         if (e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && "android".equals(from)) crashBox(e);
-        if (!YT.equals(from) && !SETTINGS.equals(from) && !Pins.packages(this).contains(from)) {
+        if (e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && !Pins.watched(this).contains(from)) leftApp(30_000);
+        if (!YT.equals(from) && !SETTINGS.equals(from) && !Pins.watched(this).contains(from)) {
             if (!covers.isEmpty()) queueScan(60);     // left YouTube: take the covers down
             return;
         }

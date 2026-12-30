@@ -240,7 +240,10 @@ public class MainActivity extends Activity {
         List<String> p = new ArrayList<>();
         for (String app : Pins.APPS)
             if (Pins.isPinned(this, app)) p.add(Pins.label(app) + " " + Pins.prefs(this).getString(app + ".version", ""));
-        for (String app : Pins.APPS) if (Pins.problem(this, app) != null) return "! Needs repair — tap to fix";
+        for (String app : Pins.APPS) if (!Pins.busy(this) && Pins.problem(this, app) != null) return "! Needs repair — tap to fix";
+        Progress.Now now = Progress.now();
+        if (now.app != null) return (Builds.ours(this, now.app) ? "Updating " : "Making ad-free ") + Pins.label(now.app) + " · " + now.percent + "%";
+        for (String app : Pins.APPS) if (!Builds.readyVersion(this, app).isEmpty()) return Pins.label(app) + " " + Builds.readyVersion(this, app) + " is ready to install";
         return p.isEmpty() ? "Ad-free YouTube, YT Music & Twitch" : String.join(" · ", p);
     }
 
