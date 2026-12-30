@@ -84,17 +84,20 @@ fn save(key: &str, v: serde_json::Value) -> Result<(), String> {
 
 /// Seconds east of UTC for today's date ("verse of the day" changes at local midnight).
 pub fn utc_offset() -> i64 {
-    #[cfg(unix)]
-    if let Ok(o) = std::process::Command::new("date").arg("+%z").output() {
-        let s = String::from_utf8_lossy(&o.stdout).trim().to_string();
+    #[cfg(windows)]
+    return crate::platform::utc_offset();
+    #[cfg(not(windows))]
+    {
+        let out = std::process::Command::new("date").arg("+%z").output();
+        let s = out.map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default();
         if s.len() == 5 {
             let sign = if s.starts_with('-') { -1 } else { 1 };
             if let (Ok(h), Ok(m)) = (s[1..3].parse::<i64>(), s[3..5].parse::<i64>()) {
                 return sign * (h * 3600 + m * 60);
             }
         }
+        0
     }
-    0
 }
 
 #[cfg(test)]

@@ -279,7 +279,7 @@ impl ChildRules {
     /// Approves a request: for good (`minutes` None) or for a while.
     pub fn approve(&mut self, r: &Request, minutes: Option<u64>, now: u64) {
         match minutes {
-            Some(m) => self.grants.push(Grant { item: r.item.clone(), until: now + m * 60 }),
+            Some(m) => self.grants.push(Grant { item: r.item.clone(), until: now.saturating_add(m.saturating_mul(60)) }),
             None => {
                 let list = if r.kind == ItemKind::App { &mut self.allowed_apps } else { &mut self.allowed_sites };
                 if !list.contains(&r.item) {
@@ -357,7 +357,8 @@ impl Family {
     pub fn acceptable(&self, r: &Request) -> bool {
         match r.kind {
             ItemKind::Parent => is_public_key(&r.item) && !self.parents.is_empty(),
-            _ => self.child_of(&r.device).is_some(),
+            // A child's own device, or a shared computer where one of the accounts is this child's.
+            _ => self.child_of(&r.device).is_some() || self.devices.get(&r.device).is_some_and(|d| d.accounts.values().any(|c| *c == r.child)),
         }
     }
 
@@ -385,9 +386,10 @@ impl Family {
         }
     }
 
-    /// The child a user account on a shared computer belongs to, with their rules.
+    /// The child a user account on a computer belongs to, with their rules. On a computer that is
+    /// a child's own device, every account is that child's unless it was given to another child.
     pub fn child_of_account(&self, device: &str, user: &str) -> Option<(String, ChildRules)> {
-        let child = self.devices.get(device)?.accounts.get(&user.to_ascii_lowercase())?.clone();
+        let Some(child) = self.devices.get(device)?.accounts.get(&user.to_ascii_lowercase()).cloned() else { return self.child_of(device) };
         let rules = self.children.get(&child).cloned().unwrap_or_default();
         Some((child, rules))
     }
@@ -652,6 +654,27 @@ mod tests {
         let mut f = p.family.clone();
         f.answer(&bad, true, None, 100);
         assert_eq!(f.parents.len(), 1);
+    }
+
+    #[test]
+    fn a_child_can_ask_from_an_account_on_a_shared_computer() {
+        let mut p = child_policy();
+        p.family.set_account("pc", "Family PC", "Alex", Some("Alex"));
+        let ask = |child: &str| Request::new("pc", child, ItemKind::Site, "tiktok.com", "TikTok", 100);
+        assert!(p.family.acceptable(&ask("Alex")), "the parents see it");
+        assert!(!p.family.acceptable(&ask("Sam")), "Sam has no account on that computer");
+        p.family.set_account("pc", "Family PC", "alex", None);
+        assert!(!p.family.acceptable(&ask("Alex")), "an adult's computer asks for nothing");
+    }
+
+    #[test]
+    fn a_computer_that_is_a_childs_device_holds_every_account() {
+        let mut p = child_policy();
+        assert!(p.family.child_of_account("pc", "anyone").is_none());
+        p.family.set_role("pc", "Sam's PC", Role::Child, Some("Sam"));
+        assert_eq!(p.family.child_of_account("pc", "anyone").unwrap().0, "Sam");
+        p.family.set_account("pc", "Sam's PC", "alex", Some("Alex"));
+        assert_eq!(p.family.child_of_account("pc", "alex").unwrap().0, "Alex");
     }
 
     #[test]
