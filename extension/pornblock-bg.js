@@ -234,7 +234,10 @@ chrome.webRequest.onBeforeRequest.addListener(d => {
   let host = ""; try { host = new URL(d.url).hostname; } catch { return; }
   const social = pbHostIn(host, PB_SOCIAL_DOMAINS);
   if (!social && d.type !== "main_frame") return;
-  if (thureaAdult.classify(pbQueryOf(d.url), { services: pbServices }) !== "porn") return;
+  // On X and Reddit more counts (opts.feed). Their suggestions are asked for at every letter, so
+  // only a page load or X's own search request is a finished search.
+  const feed = thureaAdult.isFeed(host) && (d.type === "main_frame" || /\/SearchTimeline\b/.test(d.url) ? true : "typing");
+  if (thureaAdult.classify(pbQueryOf(d.url), { services: pbServices, feed }) !== "porn") return;
   lockStrike().catch(e => thureaError("lockout", e));
   if (d.type !== "main_frame") chrome.tabs.update(d.tabId, { url: chrome.runtime.getURL("porn-block.html") }).catch(() => {});
 }, { urls: [...PB_SOCIAL_DOMAINS, ...PB_ENGINE_DOMAINS].flatMap(h => [`*://${h}/*`, `*://*.${h}/*`]),

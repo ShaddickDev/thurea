@@ -13,7 +13,7 @@
   const KEYS = ["q", "p", "query", "text", "search_query"];
   const query = KEYS.map(k => url.searchParams.get(k)).filter(Boolean).join(" ");
   const decide = services => {
-    const kind = thureaAdult.classify(query, { services });
+    const kind = thureaAdult.classify(query, { services, feed: thureaAdult.isFeed(url.hostname) });
     const social = !/(^|\.)(google\.[a-z.]+|bing\.com|duckduckgo\.com|yahoo\.com|brave\.com|startpage\.com|ecosia\.org|yandex\.[a-z]+|qwant\.com)$/i.test(url.hostname);
     // Porn: the block page, on every site. An adult topic on a search engine: Google AI Mode.
     if (kind === "porn") { location.replace(chrome.runtime.getURL("porn-block.html")); return; }

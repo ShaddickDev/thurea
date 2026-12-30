@@ -156,7 +156,7 @@ async function drawFamily() {
   card.replaceChildren();
   const row = (label, value, cls = "") => el("div", { className: "row" }, el("span", { className: "label", textContent: label }), el("span", { className: "pill " + cls, textContent: value }));
   $("famBtns").hidden = !s.familyHelper;
-  if (!s.familyHelper) {
+  if (!s.familyHelper && !s.familyChild) {
     $("famLead").textContent = "Thurea's family rules come from Thurea on this computer, which isn't installed here.";
     card.append(el("div", { className: "row" }, el("span", { className: "label" },
       el("span", { textContent: "Not a Thurea family computer" }),

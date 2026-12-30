@@ -25,10 +25,22 @@ pub use self::windows::*;
 pub const HOSTS_BEGIN: &str = "# >>> Thurea (managed: edits here are replaced) >>>";
 pub const HOSTS_END: &str = "# <<< Thurea <<<";
 
-/// Replaces Thurea's block in a hosts file, keeping everything else exactly as it was.
+/// Does a hosts line send a site the policy blocks somewhere? (The first line for a name wins,
+/// so one above Thurea's block would undo it.) "0.0.0.0 site" blocks too, so that's fine.
+fn unblocks(line: &str, blocked: &thurea_core::matcher::DomainSet) -> bool {
+    let mut words = line.split('#').next().unwrap_or("").split_whitespace();
+    match words.next() {
+        None | Some("0.0.0.0" | "::") => false,
+        Some(_) => words.any(|h| blocked.is_blocked(h)),
+    }
+}
+
+/// Replaces Thurea's block in a hosts file, keeping everything else exactly as it was, except
+/// that lines sending a blocked site elsewhere are commented out.
 pub fn merge_hosts(existing: &str, policy: Option<&Policy>, newline: &str) -> String {
     let mut out = String::new();
     let mut inside = false;
+    let blocked = policy.map(Policy::domains);
     for line in existing.lines() {
         let t = line.trim();
         if t == HOSTS_BEGIN {
@@ -36,6 +48,9 @@ pub fn merge_hosts(existing: &str, policy: Option<&Policy>, newline: &str) -> St
         } else if t == HOSTS_END {
             inside = false;
         } else if !inside {
+            if blocked.as_ref().is_some_and(|b| unblocks(line, b)) {
+                out.push_str("# Thurea: blocked site: ");
+            }
             out.push_str(line);
             out.push_str(newline);
         }
@@ -162,6 +177,11 @@ mod tests {
         let tampered = once.replace("0.0.0.0 example.org\n", "") + "10.0.0.2 nas\n";
         let fixed = merge_hosts(&tampered, Some(&p), "\n");
         assert!(fixed.contains("0.0.0.0 example.org\n") && fixed.contains("10.0.0.2 nas"));
+        // a line of its own for a blocked site can't undo the block; one that blocks it may stay
+        let own = format!("93.184.216.34 nas example.org\n0.0.0.0 example.org\n{once}");
+        let fixed = merge_hosts(&own, Some(&p), "\n");
+        assert!(fixed.starts_with("# Thurea: blocked site: 93.184.216.34 nas example.org\n0.0.0.0 example.org\n"));
+        assert_eq!(merge_hosts(&fixed, Some(&p), "\n"), fixed);
         // removal restores the original
         assert_eq!(merge_hosts(&once, None, "\n").trim_end(), orig.trim_end());
     }
