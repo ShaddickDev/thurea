@@ -61,6 +61,9 @@ anti-cheat (Valorant's Vanguard, Easy Anti-Cheat, BattlEye) keep working: see
 * *No computer:* host `thurea-android.apk` yourself and make a setup code with
   `android/make-qr.sh https://…/Thurea.apk`.
 
+* *Only someone's buddy:* install `thurea-android.apk` like any app. Nothing is reset, and the
+  phone isn't protected: see [buddy.md](buddy.md).
+
 **Browser extension.** Nothing to do on a Thurea computer: every desktop package
 force-installs it in every Chromium browser (Chrome, Edge, Brave, Vivaldi…) and every
 Firefox-family one (Firefox, LibreWolf, Waterfox, Zen, Floorp), snap and Flatpak copies included,

@@ -163,8 +163,17 @@ pub fn invite_json(b: &Buddy, policy: &Policy, key: &[u8]) -> String {
     let place = policy.relay.clone().filter(|r| !r.trim().is_empty()).unwrap_or_else(|| buddynet::DEFAULT_MAILBOX.to_string());
     let i = Invite::new(b, key, &place);
     let code = i.encode();
-    let rows = thurea_core::qr::QrCode::encode(code.as_bytes(), thurea_core::qr::Ecc::Low).map(|q| q.to_matrix()).unwrap_or_default();
-    json!({ "code": code, "qr": rows, "buddy": b.name, "person": b.person }).to_string()
+    let rows = thurea_core::qr::QrCode::encode(i.link().as_bytes(), thurea_core::qr::Ecc::Low).map(|q| q.to_matrix()).unwrap_or_default();
+    json!({ "code": code, "message": i.message(), "qr": rows, "buddy": b.name, "person": b.person }).to_string()
+}
+
+/// Whose invite this is, before accepting it: {"person"} or {"error"}.
+pub fn peek(code: &str) -> String {
+    match Invite::decode(code) {
+        Ok(i) => json!({ "person": i.person }),
+        Err(e) => json!({ "error": e }),
+    }
+    .to_string()
 }
 
 pub fn accept(code: &str) -> String {
@@ -257,6 +266,7 @@ mod tests {
         let hh = vec![3u8; 32];
         let b = Buddy { id: "00000000000000e1".into(), name: "Sam".into(), person: "Luke".into(), added: 1 };
         let code = Invite::new(&b, &hh, buddynet::DEFAULT_MAILBOX).encode();
+        assert!(peek(&format!("hi {code}")).contains("Luke") && peek("hi").contains("error"));
         assert!(accept(&code).starts_with('✓'));
         let boxes: Value = serde_json::from_str(&mailboxes()).unwrap();
         let topic = boxes[0]["topic"].as_str().unwrap().to_string();

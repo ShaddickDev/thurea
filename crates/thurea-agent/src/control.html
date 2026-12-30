@@ -530,10 +530,11 @@ async function showInvite(v) {
   let j = null; try { j = JSON.parse(v.msg); } catch { }
   if (!j || !j.code) { toast(friendly(v), !v.ok); return; }
   const qr = h("div", { style: "width:220px;margin:14px auto 0" }); qr.innerHTML = qrStyled(j.qr, false); // our own drawing
-  const code = h("div.code.small", { style: "user-select:all;overflow-wrap:anywhere;font-size:12px;letter-spacing:0;margin-top:12px" }, j.code);
-  const copy = async () => { try { await navigator.clipboard.writeText(j.code); toast("Copied. Paste it in a message to " + j.buddy); } catch { toast("Select the code and copy it", true); } return false; };
-  await dialog(`Invite for ${j.buddy}`, `Send this to ${j.buddy}, or let them scan it. In their Thurea: Buddy → I'm someone's buddy → paste it. On a phone: Thurea → Buddy.`,
-    h("div", qr, code), [["Copy the invite", "", copy], ["Done", "primary", true]]);
+  if (qr.firstElementChild) qr.firstElementChild.style.cssText = "display:block;width:100%;height:auto;stroke:none";  // not an icon: big enough to scan
+  const code = h("div.muted", { style: "user-select:all;overflow-wrap:anywhere;white-space:pre-wrap;max-height:170px;overflow:auto;font-size:12.5px;line-height:1.5;margin-top:14px" }, j.message);
+  const copy = async () => { try { await navigator.clipboard.writeText(j.message); toast("Copied. Paste it in a message to " + j.buddy); } catch { toast("Select the message and copy it", true); } return false; };
+  await dialog(`Invite for ${j.buddy}`, `Send ${j.buddy} this message. It tells them how to join: install an app on their Android phone and paste it. Nothing on their phone is reset. If they have Thurea already, their phone's camera can scan the code.`,
+    h("div", qr, code), [["Done", "", true], ["Copy the message", "primary", copy]]);
 }
 function buddyPage(s) {
   const b = s.buddy || {}, buddies = b.buddies || [], watches = b.watches || [], now = s.now;
@@ -581,7 +582,7 @@ function buddyPage(s) {
   }
   const code = h("input", { type: "text", placeholder: "THUREA-BUDDY-…", "aria-label": "Invite code" });
   out.push(h("div.card.pad", { style: watches.length ? "margin-top:12px" : "" }, h("div", { style: "font-weight:600" }, watches.length ? "Add someone else" : "Someone asked you to be their buddy?"),
-    h("p.muted", { style: "margin:6px 0 0" }, "Paste the invite they sent you. You'll hear when something happens on their devices, never what they looked at."),
+    h("p.muted", { style: "margin:6px 0 0" }, "Paste the invite they sent you (the whole message is fine). You'll hear when something happens on their devices, never what they looked at."),
     h("div.field", code, btn("Accept", { cls: "primary" }, async b2 => { const v = await act({ action: "buddy-accept", code: code.value.trim() }, b2); if (v.ok) code.value = ""; }))));
 
   out.push(h("p.muted", { style: "margin:18px 6px 0;font-size:12px" },

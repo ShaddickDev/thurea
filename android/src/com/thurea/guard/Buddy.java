@@ -35,6 +35,28 @@ final class Buddy {
         } catch (Exception e) { return false; }
     }
 
+    /**
+     * An ordinary phone with Thurea just installed as an app, to be someone's buddy: never set up
+     * as a protected phone, so it isn't asked to finish that setup. Changes only what's shown.
+     */
+    static boolean only(Context c) {
+        try {
+            if (Policy.isOwner(c) || c.getSystemService(android.app.admin.DevicePolicyManager.class).isAdminActive(Policy.admin(c))) return false;
+            if (Setup.helperOn(c) || c.getSharedPreferences("setup", Context.MODE_PRIVATE).getBoolean("helperWasOn", false)) return false;
+            Native.policy(c);
+            return !new JSONObject(Native.household()).optBoolean("joined");
+        } catch (Exception e) { return false; }
+    }
+
+    /** What was copied last (an invite, or the message it came in). Only on a tap. */
+    static String clipboard(Context c) {
+        try {
+            android.content.ClipData d = c.getSystemService(android.content.ClipboardManager.class).getPrimaryClip();
+            CharSequence t = d == null || d.getItemCount() == 0 ? null : d.getItemAt(0).coerceToText(c);
+            return t == null ? "" : t.toString();
+        } catch (Exception e) { return ""; }
+    }
+
     /** One exchange, off the main thread: post what waits, read every topic once. */
     static void round(Context c) {
         if (running) return;

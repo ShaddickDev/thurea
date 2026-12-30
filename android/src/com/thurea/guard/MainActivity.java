@@ -116,6 +116,7 @@ public class MainActivity extends Activity {
     private void render() {
         if (col == null) return;
         col.removeAllViews();
+        if (Buddy.only(this)) { buddyHome(); return; }
         // The hierarchy of Thurea's window: whether this phone is protected comes first and biggest.
         col.addView(statusCard());
         if (Verses.on(this)) col.addView(verseCard());
@@ -167,6 +168,26 @@ public class MainActivity extends Activity {
         l.addView(Ui.divider(this));
         l.addView(Ui.row(this, "📌", "Pinned apps", pinSummary(), () -> PageActivity.open(this, PageActivity.PINS)));
         col.addView(l);
+    }
+
+    /** An ordinary phone, here to be someone's buddy: paste the invite, and that's all. */
+    private void buddyHome() {
+        String who = "";
+        try {
+            org.json.JSONArray w = new org.json.JSONObject(Native.buddyView()).optJSONArray("watches");
+            for (int i = 0; w != null && i < w.length(); i++) if (!w.optJSONObject(i).optBoolean("ended"))
+                who += (who.isEmpty() ? "" : ", ") + w.optJSONObject(i).optString("person");
+        } catch (Exception ignored) {}
+        LinearLayout c = Ui.card(this);
+        c.addView(Ui.title(this, who.isEmpty() ? "Someone asked you to be their buddy?" : "You look out for " + who, 20));
+        c.addView(Ui.text(this, who.isEmpty()
+            ? "Copy the whole message they sent you, then tap the button. You'll hear when something happens on their devices, never what they looked at."
+            : "Thurea tells you when something happens, never what they looked at.", 14, Ui.MUTED), Ui.gapTop(this, 6));
+        if (who.isEmpty()) c.addView(Ui.button(this, "Paste the invite", true, Ui.ACCENT, () -> PageActivity.openInvite(this, Buddy.clipboard(this))), Ui.gapTop(this, 14));
+        else c.addView(Ui.button(this, "See what happened", true, Ui.ACCENT, () -> PageActivity.open(this, PageActivity.BUDDY)), Ui.gapTop(this, 14));
+        col.addView(c);
+        if (Verses.on(this)) col.addView(verseCard());
+        col.addView(Ui.text(this, "Nothing on this phone is blocked or changed, and it isn't protected by Thurea. To protect it too, open Thurea on a computer → Phones.", 13, Ui.MUTED), Ui.gapTop(this, 14));
     }
 
     /** Child's phone: what's frozen and the way to ask a parent. */
