@@ -418,6 +418,36 @@ final class Ui {
         return b;
     }
 
+    /** A rounded progress bar that glides to each new value. */
+    static final class Bar extends View {
+        private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private float shown = -1;
+        private android.animation.ValueAnimator glide;
+
+        Bar(Context c) { super(c); setLayoutParams(new LinearLayout.LayoutParams(MATCH, dp(c, 8))); }
+
+        /** `percent` (0 to 100). The first value shows at once. */
+        void set(int percent) {
+            setContentDescription(percent + "%");
+            if (shown < 0) { shown = percent; invalidate(); return; }
+            if (glide != null) glide.cancel();
+            glide = android.animation.ValueAnimator.ofFloat(shown, percent).setDuration(500);
+            glide.setInterpolator(new android.view.animation.DecelerateInterpolator());
+            glide.addUpdateListener(a -> { shown = (Float) a.getAnimatedValue(); invalidate(); });
+            glide.start();
+        }
+
+        @Override protected void onDetachedFromWindow() { if (glide != null) glide.cancel(); super.onDetachedFromWindow(); }
+
+        @Override protected void onDraw(android.graphics.Canvas c) {
+            float w = getWidth(), h = getHeight(), r = h / 2;
+            paint.setColor(RAISED);
+            c.drawRoundRect(0, 0, w, h, r, r, paint);
+            paint.setColor(ACCENT);
+            c.drawRoundRect(0, 0, Math.max(h, w * Math.max(0, shown) / 100), h, r, r, paint);
+        }
+    }
+
     static LinearLayout.LayoutParams gapTop(Context c, int dpTop) {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(MATCH, WRAP);
         lp.topMargin = dp(c, dpTop);

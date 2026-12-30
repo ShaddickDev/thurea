@@ -75,13 +75,14 @@ final class Patcher {
                 + ROOM / MB + " MB. Free up some space (Settings → Storage)");
     }
 
-    /** Patching now? (A run killed halfway counts as over after an hour.) */
-    static boolean running(Context c) {
-        return System.currentTimeMillis() - prefs(c).getLong("running", 0) < 3600_000L;
-    }
+    private static volatile boolean running;
+
+    static boolean running(Context c) { return running; }
 
     /** The last status line, for the Pinned apps screen. */
     static String status(Context c) { return prefs(c).getString("status", ""); }
+
+    private static void step(Context c, String text, int from, int to) { Builds.step(c, "twitch", text, from, to); }
 
     static void status(Context c, String s) { prefs(c).edit().putString("status", s).putLong("at", System.currentTimeMillis()).apply(); }
 
@@ -92,7 +93,7 @@ final class Patcher {
      */
     static void patchTwitch(Context c, File bundle) {
         Context app = c.getApplicationContext();
-        if (running(app)) { status(app, "Already patching Twitch…"); return; }
+        if (Progress.running("twitch") || Progress.queued("twitch")) return;        // on its way already
         prefs(app).edit().putBoolean("auto", true).remove("twitch.skip").remove("twitch.failed.tag").apply();
         PatchService.start(app, bundle);
     }
@@ -105,22 +106,19 @@ final class Patcher {
     }
 
     /** Stops the daily updates (Twitch was unpinned). */
-    static void stop(Context c) { prefs(c).edit().putBoolean("auto", false).apply(); }
+    static void stop(Context c) {
+        prefs(c).edit().putBoolean("auto", false).apply();
+        Builds.drop(c, "twitch");
+    }
 
     /**
-     * From ReapplyJob (background thread): looks for new patches every hour (Builds.timeToCheck),
+     * From ReapplyJob or "Check now" (background thread): looks for new patches (Builds.update),
      * and patches Twitch the first time (a new phone, or one whose Twitch isn't patched by Thurea yet), and again when ReVanced
      * releases new patches; those name the Twitch version to use, so Twitch updates follow them.
      */
-    static void update(Context c) {
-        if (!Policy.isOwner(c) || running(c) || Pins.busy(c) || !wanted(c)) return;
-        if (!Builds.timeToCheck(c, "twitch")) return;
-        String tag;
-        try { tag = release().optString("tag"); }
-        catch (Exception e) { return; }      // offline (or the job ran without network): try again in 15 minutes
-        if (tag.isEmpty()) return;
-        Builds.checked(c, "twitch");
-        if (Builds.due(c, "twitch", tag)) PatchService.start(c, null);
+    static boolean update(Context c, boolean now) {
+        if (!Policy.isOwner(c) || running(c) || Morphe.running(c) || Pins.busy(c) || !wanted(c)) return true;
+        return Builds.update(c, java.util.Collections.singletonList("twitch"), now, () -> release().optString("tag"), due -> PatchService.start(c, null));
     }
 
     /** ReVanced's newest patches: {"tag", "rvp", "asc"}. */
@@ -128,11 +126,11 @@ final class Patcher {
 
     /** Runs the whole job on this thread (PatchService). */
     static void runNow(Context app, File bundle) {
-        if (running(app)) return;
-        prefs(app).edit().putLong("running", System.currentTimeMillis()).apply();
+        running = true;
+        Progress.begin("twitch");
         try { run(app, bundle); }
         catch (Throwable t) { Builds.couldnt(app, "twitch", t); }
-        finally { prefs(app).edit().remove("running").apply(); }
+        finally { Progress.end(); running = false; }
     }
 
     private static void run(Context c, File given) throws Exception {
@@ -145,7 +143,7 @@ final class Patcher {
         try { k = text(API + "patches/keys", MB); } catch (Exception ignored) {}   // the built-in key then
         String keys = k;
 
-        status(c, "Checking ReVanced's patches and patcher…");
+        step(c, "Looking for the newest patches", 0, 2);
         JSONObject r = new JSONObject();
         String manager = "";
         Exception offline = null;
@@ -168,13 +166,13 @@ final class Patcher {
      */
     private static void attempt(Context c, File given, JSONObject rel, String keys, String tag, String manager, File merged) throws Exception {
         File w = work(c);
-        status(c, "Checking ReVanced's patches…");
+        step(c, "Getting ReVanced's patches", 2, 6);
         File rvp = new File(w, "patches-" + tag + ".rvp"), rvpSig = new File(w, "patches-" + tag + ".rvp.asc");
         if (tag.equals(rel.optString("tag"))) fetchSigned(c, rel.getString("rvp"), rvp, rel.getString("asc"), rvpSig, keys, 64 * MB);
         else if (!rvp.isFile() || !Native.revancedSigned(rvp.getPath(), rvpSig.getPath(), keys).isEmpty())     // ReVanced only serves the newest
             throw new Exception("ReVanced's patches " + tag + " are no longer on the phone");
 
-        status(c, "Checking ReVanced's patcher…");
+        step(c, "Getting ReVanced's patcher", 6, 16);
         File mApk = new File(w, "manager-" + manager + ".apk"), mSig = new File(mApk.getPath() + ".asc");
         String url = Native.patcherDownload("revanced-manager", manager);
         fetchSigned(c, url, mApk, url + ".asc", mSig, keys, 200 * MB);
@@ -182,7 +180,7 @@ final class Patcher {
         String gp = "patches-" + prefs(c).getString("good.patches", "") + ".rvp", gm = "manager-" + prefs(c).getString("good.manager", "") + ".apk";
         prune(w, rvp, rvpSig, mApk, mSig, new File(w, gp), new File(w, gp + ".asc"), new File(w, gm), new File(w, gm + ".asc"));
 
-        status(c, "Loading ReVanced's patches " + tag + "…");
+        step(c, "Reading ReVanced's patches " + tag, 16, 20);
         Rv rv;
         Set<Object> chosen;
         JSONArray compatible;
@@ -199,18 +197,19 @@ final class Patcher {
             JSONObject plan = new JSONObject(Native.twitchPlan(now.toString(), tag, compatible.toString()));
             if ("error".equals(plan.optString("action"))) throw new Exception(plan.optString("note"));
             if (given == null && "current".equals(plan.optString("action"))) { status(c, "✓ " + plan.optString("note")); return; }
+            if (given == null && Builds.ours(c, "twitch") && plan.optBoolean("fresh")) { Morphe.older(c, "twitch", tag); return; }
             if (plan.has("versions")) versions = plan.getJSONArray("versions");
         } else if (have != null) versions.put(have);        // the one in use will do
 
         if (!merged.isFile()) {
             File bundle = given != null ? given : fetch(c, versions, w);
             try {
-                status(c, "Checking the Twitch download…");
+                step(c, "Checking the Twitch download", 45, 47);
                 File parts = new File(w, "parts"); wipe(parts); parts.mkdirs();
                 List<File> apks = unpack(bundle, parts);
                 for (File f : apks)
                     if (!Native.genuineTwitch(rv.verifiedCerts(c, f))) throw new Exception(f.getName() + " isn't signed by Twitch — not used");
-                status(c, "Merging Twitch's split APKs…");
+                step(c, "Putting Twitch's parts together", 47, 52);
                 File part = new File(w, "twitch-merged.part");
                 part.delete();
                 merge(parts, keep(apks), part);
@@ -228,23 +227,22 @@ final class Patcher {
             if (!supported) throw new Exception("ReVanced's patches " + tag + " don't support Twitch " + version);
         }
 
-        status(c, "Patching Twitch " + version + " (this takes a few minutes)…");
-        File patched = new File(w, "twitch-patched-unsigned.apk"), signed = new File(Pins.dir(c), "twitch-patched.apk");
+        step(c, "Patching Twitch " + version + ", a few minutes", 52, 88);
+        File patched = new File(w, "twitch-patched-unsigned.apk"), signed = Builds.readyFile(c, "twitch");
         try {
             List<String> failed = rv.patch(c, merged, chosen, patched);
             if (!failed.isEmpty()) throw new Exception("patches failed: " + String.join("; ", failed));
-            status(c, "Signing Twitch…");
-            Pins.dir(c).mkdirs();
+            step(c, "Signing and checking Twitch", 88, 96);
+            Builds.drop(c, "twitch");             // an older one still waiting makes way
+            signed.getParentFile().mkdirs();
             rv.sign(c, patched, signed);
             String bad = "[]".equals(rv.verifiedCerts(c, signed)) ? "its signature doesn't verify" : Builds.unusable(c, "twitch", signed);
             if (bad != null) { signed.delete(); throw new Exception("the patched Twitch can't be used: " + bad); }
         } catch (Throwable t) { throw new Builds.Broken(t); }
         finally { patched.delete(); }
 
-        status(c, "Installing patched Twitch " + version + "…");
-        String on = Pins.installedVersion(c, TWITCH);
-        boolean fresh = on != null && (!sameSigner(c, signed) || Native.newerVersion(on, version));
-        Builds.install(c, "twitch", signed, version, tag, manager, fresh, null);
+        step(c, "Installing Twitch " + version, 98, 100);
+        Builds.finished(c, "twitch", version, tag, manager);
     }
 
     /** Twitch from APKMirror, in the first of `versions` it has. */
@@ -253,7 +251,7 @@ final class Patcher {
         for (int i = 0; i < versions.length(); i++) {
             String version = versions.getString(i);
             File bundle = new File(w, "twitch-" + version + ".apkm");
-            status(c, "Downloading Twitch " + version + " from APKMirror…");
+            step(c, "Downloading Twitch " + version, 20, 45);
             try { apkmirror(version, bundle); return bundle; }
             catch (Exception e) { if (first == null) first = e; }
         }
@@ -282,18 +280,19 @@ final class Patcher {
 
     static String text(String url, long limit) throws Exception {
         ByteArrayOutputStream bo = new ByteArrayOutputStream();
-        fetch(url, bo, limit);
+        fetch(url, bo, limit, false);
         return bo.toString("UTF-8");
     }
 
     static void download(String url, File f, long limit) throws Exception {
         File part = new File(f.getPath() + ".part");
-        try (OutputStream o = new FileOutputStream(part)) { fetch(url, o, limit); }
+        try (OutputStream o = new FileOutputStream(part)) { fetch(url, o, limit, true); }
         catch (Exception e) { part.delete(); throw e; }
         if (!part.renameTo(f)) { part.delete(); throw new Exception("couldn't save " + f.getName()); }
     }
 
-    private static void fetch(String url, OutputStream out, long limit) throws Exception {
+    /** `show`: count it in Progress (a file, not a page). */
+    private static void fetch(String url, OutputStream out, long limit, boolean show) throws Exception {
         for (int hop = 0; hop < 6; hop++) {   // GitHub and APKMirror redirect downloads to their CDNs
             if (!url.startsWith("https://")) throw new Exception("not HTTPS: " + url);
             HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
@@ -308,8 +307,8 @@ final class Patcher {
             }
             if (code != 200) throw new Exception(url + ": HTTP " + code);
             try (InputStream in = h.getInputStream()) {
-                byte[] buf = new byte[1 << 16]; int n; long total = 0;
-                while ((n = in.read(buf)) > 0) { total += n; if (total > limit) throw new Exception(url + ": too large"); out.write(buf, 0, n); }
+                byte[] buf = new byte[1 << 16]; int n; long total = 0, size = h.getContentLengthLong();
+                while ((n = in.read(buf)) > 0) { total += n; if (total > limit) throw new Exception(url + ": too large"); out.write(buf, 0, n); if (show) Progress.bytes(total, size); }
                 return;
             }
         }
@@ -716,7 +715,10 @@ final class Patcher {
             // Both the File and the String fit either slot, so a swap still runs and only fails later inside apktool.
             Object run = call(k, "patcher", apk, tmp, aapt, framework.getPath(), getPatches);
             List<String> failed = new ArrayList<>();
+            int[] did = { 0 };
             Object onResult = fn(1, a -> {
+                did[0]++;
+                Progress.part(.95 * did[0] / Math.max(did[0], patches.size()));
                 try {
                     Object ex = call(a[0], "getException");
                     if (ex != null) failed.add(call(call(a[0], "getPatch"), "getName") + ": " + ((Throwable) ex).getMessage());
