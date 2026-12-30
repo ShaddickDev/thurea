@@ -413,13 +413,13 @@ final class Pins {
 
     /**
      * Puts back the build before the current one, which doesn't work. Its Morphe patches release is
-     * skipped from then on (Morphe.skip), so the next check doesn't install it again.
+     * skipped from then on (Builds.skip), so the next check doesn't install it again.
      */
     static String goBack(Context c, String app) {
         if (!Policy.isOwner(c)) return "Thurea isn't the device owner — can't go back.";
         if (busy(c)) return "Already working on it…";
         if (!hasPrevious(c, app)) return "No earlier " + label(app) + " on the phone.";
-        Morphe.skip(c, app);
+        Builds.skip(c, app);
         reinstall(c, app, "prev", previous(c, app));
         return "Going back to " + label(app) + " " + previousVersion(c, app) + "…";
     }
@@ -440,7 +440,7 @@ final class Pins {
 
     /**
      * The pinned app keeps crashing and there's no earlier build to go back to: removes it and
-     * brings the official one back, until newer patches are out (Morphe.skip was called). Unlike
+     * brings the official one back, until newer patches are out (Builds.skip was called). Unlike
      * unpinning, automatic patching stays on.
      */
     static void officialForNow(Context c, String app) {
@@ -491,8 +491,8 @@ final class Pins {
                  .remove(item + ".warned");
                 String source = sp.getString("new." + item + ".source", null);
                 if (source != null) e.putString(item + ".source", source);
-                if (!"twitch".equals(item) && "thurea".equals(source == null ? sp.getString(item + ".source", "") : source))
-                    Morphe.installed(c, item, sp.getString("new." + item + ".version", "?"), sp.getString("new." + item + ".patches", ""));
+                if ("thurea".equals(source == null ? sp.getString(item + ".source", "") : source))
+                    Builds.installed(c, item, sp.getString("new." + item + ".version", "?"), sp.getString("new." + item + ".patches", ""));
                 log.append("✓ ").append(label(item)).append(' ').append(sp.getString("new." + item + ".version", ""))
                    .append(" pinned (official app hidden until you unpin)\n");
             } else {
@@ -500,7 +500,7 @@ final class Pins {
                 log.append("! ").append(label(item)).append(" failed: ").append(msg).append('\n');
                 boolean gone = isPinned(c, item) && !installed(c, sp.getString(item + ".package", ""));
                 boolean wasNew = sp.contains("new." + item + ".source");       // a new build, not a repair or going back
-                if (wasNew && !"twitch".equals(item)) Morphe.notInstalled(c, item, msg);
+                if (wasNew) Builds.notInstalled(c, item, sp.getString("new." + item + ".patches", ""), msg);
                 // Never leave you without the app: if the pinned one is gone (it was removed to make
                 // way), put back the build from before; failing that, bring back the official one.
                 if (gone && wasNew && hasBackup(c, item)) {

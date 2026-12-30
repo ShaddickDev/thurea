@@ -66,11 +66,18 @@ Each release's section below is used as its GitHub release notes (`release/publi
   agents working on Thurea are told to refuse any change that loosens filtering.
 - The porn-site list update never drops a site that is already blocked.
 
-### YouTube keeps working when a patch breaks (Android)
-- **A new build that keeps crashing is undone**: Thurea keeps the YouTube and YouTube Music that
-  worked before and puts it back, or the official app if there is none, then waits for newer patches.
+### YouTube and Twitch stay patched by themselves (Android)
+- **Thurea looks for new patches every hour**, and right after Thurea itself is updated, then
+  downloads, patches, checks and installs YouTube, YouTube Music and Twitch with nobody stepping in.
+- **A change to the patcher rarely needs a new Thurea**: added or dropped options are handled, and
+  if that isn't enough it uses the last patcher that worked, or the one this Thurea was tested with.
+- **If the app version the patches prefer can't be downloaded**, the next one they support is used.
+- **A failed try is repeated by itself**: a download after 1, 3, 6 and 12 hours, then daily; failed
+  patching daily; and newer patches at once.
+- **Twitch has all of YouTube's protection now**, including Go back.
+- **A new build that keeps crashing is undone**: Thurea keeps the build that worked
+  before and puts it back, or the official YouTube if there is none, then waits for newer patches.
 - **"Go back"** in Pinned apps does the same by hand, for a build that opens but doesn't work well.
-- **A broken patcher release doesn't stop patching**: Thurea tries again with the last one that worked.
 - An update Android refuses no longer costs you the app: the version from before is put back, and
   the update is tried again. An install cut off by a restart is picked up again too.
 

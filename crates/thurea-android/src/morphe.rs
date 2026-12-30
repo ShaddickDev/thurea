@@ -312,40 +312,6 @@ fn dpi_range(cell: &str) -> Option<(u64, u64)> {
     }
 }
 
-// ── When Morphe's newest doesn't work ──
-
-/// The patches and Manager (patcher) versions to try, in order: `[{"patches","manager"}]`.
-///
-/// `patches`, `manager`: Morphe's newest ("" if they couldn't be read). `good_*`: the last pair
-/// that made a working build here, still on the phone ("" if none). `skip`: a patches release that
-/// made a build that didn't work. `ours`: this phone has a patched app from Thurea already; then
-/// older patches have nothing to add, and the app simply stays as it is.
-pub fn attempts(patches: &str, manager: &str, good_patches: &str, good_manager: &str, skip: &str, ours: bool) -> Value {
-    let mut out: Vec<(&str, &str)> = Vec::new();
-    let mut add = |p, m| {
-        if plain(p) && plain(m) && p != skip && !out.contains(&(p, m)) {
-            out.push((p, m));
-        }
-    };
-    add(patches, manager);
-    add(patches, good_manager);
-    if !ours {
-        add(good_patches, good_manager);
-    }
-    out.iter().map(|(p, m)| json!({"patches": p, "manager": m})).collect()
-}
-
-/// A patched app keeps crashing, `days` after it was installed. In its first week the build is to
-/// blame: "back" to the previous one, or to the "official" app if there is none. After that
-/// something else is likelier, and going back loses downloads: "tell" the owner.
-pub fn crashed(days: i64, has_previous: bool) -> &'static str {
-    match (days, has_previous) {
-        (0..=6, true) => "back",
-        (0..=6, false) => "official",
-        _ => "tell",
-    }
-}
-
 // ── Which version ──
 
 /// What to do about patched `app`.
@@ -355,9 +321,10 @@ pub fn crashed(days: i64, has_previous: bool) -> &'static str {
 /// the app, as the patcher reads them: `[{"version", "experimental"}]`.
 ///
 /// `{"action":"current","note"}`, `{"action":"error","note"}`, or
-/// `{"action":"patch","patches","version","fresh"}`: patch `version` (the newest non-experimental
+/// `{"action":"patch","patches","version","versions","fresh"}`: patch `version` (the newest non-experimental
 /// one) with patches `patches`; `fresh` when it is older than the one installed (Android can't
-/// install an older version on top, so the old one is removed first).
+/// install an older version on top, so the old one is removed first). `versions`: what to look
+/// for, that one first, then the next best (`upkeep::candidates`) in case it can't be downloaded.
 pub fn plan(name: &str, have: &str, tag: &str, targets: &str) -> Value {
     let Some(app) = app(name) else { return json!({"action": "error", "note": "Not an app Thurea patches with Morphe."}) };
     let label = if app.name == "music" { "YouTube Music" } else { "YouTube" };
@@ -367,20 +334,20 @@ pub fn plan(name: &str, have: &str, tag: &str, targets: &str) -> Value {
         return json!({"action": "error", "note": "The patches release has no plain version number."});
     }
     let targets: Vec<Value> = serde_json::from_str(targets).unwrap_or_default();
-    let stable = targets
+    let stable: Vec<String> = targets
         .iter()
         .filter(|t| t["experimental"].as_bool() != Some(true))
-        .filter_map(|t| t["version"].as_str())
-        .filter(|v| plain(v))
-        .max_by(|a, b| crate::update::compare(a, b));
-    let Some(version) = stable else {
+        .filter_map(|t| t["version"].as_str().map(String::from))
+        .collect();
+    let versions = crate::upkeep::candidates(&stable, have_version);
+    let Some(version) = versions.first() else {
         return json!({"action": "error", "note": format!("Morphe's patches {tag} don't name a {label} version to patch.")});
     };
     if have_patches == tag && have_version == version {
         return json!({"action": "current", "note": format!("{label} {version} is patched with Morphe's patches {tag}.")});
     }
     let fresh = !have_version.is_empty() && crate::update::compare(version, have_version) == Ordering::Less;
-    json!({"action": "patch", "patches": tag, "version": version, "fresh": fresh})
+    json!({"action": "patch", "patches": tag, "version": version, "versions": versions, "fresh": fresh})
 }
 
 #[cfg(test)]
@@ -491,35 +458,6 @@ mod tests {
     }
 
     #[test]
-    fn what_to_try() {
-        let pairs = |v: Value| -> Vec<String> { v.as_array().unwrap().iter().map(|t| format!("{}+{}", t["patches"].as_str().unwrap(), t["manager"].as_str().unwrap())).collect() };
-        // Nothing has worked here yet: only the newest.
-        assert_eq!(pairs(attempts("2.5.0", "2.11.0", "", "", "", false)), ["2.5.0+2.11.0"]);
-        // A new patcher may be what broke: the newest patches with the old one, then the old pair.
-        assert_eq!(pairs(attempts("2.5.0", "2.11.0", "2.4.0", "2.10.2", "", false)), ["2.5.0+2.11.0", "2.5.0+2.10.2", "2.4.0+2.10.2"]);
-        // With a patched app in place, older patches aren't an update.
-        assert_eq!(pairs(attempts("2.5.0", "2.11.0", "2.4.0", "2.10.2", "", true)), ["2.5.0+2.11.0", "2.5.0+2.10.2"]);
-        // The same versions aren't tried twice.
-        assert_eq!(pairs(attempts("2.5.0", "2.10.2", "2.5.0", "2.10.2", "", false)), ["2.5.0+2.10.2"]);
-        // Patches that made a crashing build are left out.
-        assert_eq!(pairs(attempts("2.5.0", "2.11.0", "2.4.0", "2.10.2", "2.5.0", false)), ["2.4.0+2.10.2"]);
-        assert!(pairs(attempts("2.5.0", "2.11.0", "", "", "2.5.0", false)).is_empty());
-        // Morphe can't be reached: what worked before.
-        assert_eq!(pairs(attempts("", "", "2.4.0", "2.10.2", "", false)), ["2.4.0+2.10.2"]);
-        assert!(pairs(attempts("", "", "2.4.0", "2.10.2", "", true)).is_empty());
-    }
-
-    #[test]
-    fn crashes() {
-        assert_eq!(crashed(0, true), "back");
-        assert_eq!(crashed(6, true), "back");
-        assert_eq!(crashed(0, false), "official");
-        assert_eq!(crashed(7, true), "tell");
-        assert_eq!(crashed(30, false), "tell");
-        assert_eq!(crashed(-1, true), "tell");      // the clock was changed
-    }
-
-    #[test]
     fn microg_releases() {
         let d = "https://github.com/MorpheApp/MicroG-RE/releases/download/7.4.0/";
         let names = ["microg-7.4.0-icon-arm64-v8a.apk", "microg-7.4.0-icon-armeabi-v7a.apk", "microg-7.4.0-noicon-arm64-v8a.apk", "microg-7.4.0.apk"];
@@ -619,7 +557,7 @@ mod tests {
     fn plans() {
         let targets = json!([{"version": "21.30.216", "experimental": false}, {"version": "20.51.39", "experimental": false},
             {"version": "21.47.483", "experimental": true}]).to_string();
-        assert_eq!(plan("youtube", "{}", "2.4.0", &targets), json!({"action": "patch", "patches": "2.4.0", "version": "21.30.216", "fresh": false}));
+        assert_eq!(plan("youtube", "{}", "2.4.0", &targets), json!({"action": "patch", "patches": "2.4.0", "version": "21.30.216", "versions": ["21.30.216", "20.51.39"], "fresh": false}));
         let have = json!({"patches": "2.4.0", "version": "21.30.216"}).to_string();
         assert_eq!(plan("youtube", &have, "2.4.0", &targets)["action"], "current");
         // New patches: patch again, even for the same version.

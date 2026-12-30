@@ -30,6 +30,7 @@ pub mod releases;
 pub mod screen_time;
 pub mod twitch;
 pub mod update;
+pub mod upkeep;
 
 pub const PLATFORM: &str = "android";
 
@@ -1276,18 +1277,36 @@ pub extern "system" fn Java_com_thurea_guard_Native_morphePlan<'l>(mut env: JNIE
     out(&mut env, r)
 }
 
-/// The patches and Manager versions to try, in order: see `morphe::attempts`.
+// ── Keeping the patched apps up to date (upkeep.rs) ──
+
+/// The patches and Manager versions to try, in order: see `upkeep::attempts`.
 #[no_mangle]
-pub extern "system" fn Java_com_thurea_guard_Native_morpheAttempts<'l>(mut env: JNIEnv<'l>, _: JClass<'l>, patches: JString<'l>, manager: JString<'l>, good_patches: JString<'l>, good_manager: JString<'l>, skip: JString<'l>, ours: jboolean) -> jstring {
-    let (p, m, gp, gm, s) = (jstr(&mut env, &patches), jstr(&mut env, &manager), jstr(&mut env, &good_patches), jstr(&mut env, &good_manager), jstr(&mut env, &skip));
-    let r = morphe::attempts(&p, &m, &gp, &gm, &s, ours != JNI_FALSE).to_string();
+pub extern "system" fn Java_com_thurea_guard_Native_patchAttempts<'l>(mut env: JNIEnv<'l>, _: JClass<'l>, by: JString<'l>, patches: JString<'l>, manager: JString<'l>, good_patches: JString<'l>, good_manager: JString<'l>, skip: JString<'l>, ours: jboolean) -> jstring {
+    let (b, p, m) = (jstr(&mut env, &by), jstr(&mut env, &patches), jstr(&mut env, &manager));
+    let (gp, gm, s) = (jstr(&mut env, &good_patches), jstr(&mut env, &good_manager), jstr(&mut env, &skip));
+    let r = upkeep::attempts(&b, &p, &m, &gp, &gm, &s, ours != JNI_FALSE).to_string();
     out(&mut env, r)
 }
 
-/// "back", "official" or "tell": see `morphe::crashed`.
+/// See `upkeep::due`.
 #[no_mangle]
-pub extern "system" fn Java_com_thurea_guard_Native_morpheCrashed<'l>(mut env: JNIEnv<'l>, _: JClass<'l>, days: jlong, has_previous: jboolean) -> jstring {
-    out(&mut env, morphe::crashed(days, has_previous != JNI_FALSE).to_string())
+pub extern "system" fn Java_com_thurea_guard_Native_patchDue<'l>(mut env: JNIEnv<'l>, _: JClass<'l>, newest: JString<'l>, have: JString<'l>, skip: JString<'l>, failures: jni::sys::jint, broken: jboolean, hours: jlong) -> jboolean {
+    let (n, h, s) = (jstr(&mut env, &newest), jstr(&mut env, &have), jstr(&mut env, &skip));
+    jbool(upkeep::due(&n, &h, &s, failures, broken != JNI_FALSE, hours))
+}
+
+/// "back", "official" or "tell": see `upkeep::crashed`.
+#[no_mangle]
+pub extern "system" fn Java_com_thurea_guard_Native_patchCrashed<'l>(mut env: JNIEnv<'l>, _: JClass<'l>, days: jlong, has_previous: jboolean, has_official: jboolean) -> jstring {
+    out(&mut env, upkeep::crashed(days, has_previous != JNI_FALSE, has_official != JNI_FALSE).to_string())
+}
+
+/// See `upkeep::download`.
+#[no_mangle]
+pub extern "system" fn Java_com_thurea_guard_Native_patcherDownload<'l>(mut env: JNIEnv<'l>, _: JClass<'l>, what: JString<'l>, version: JString<'l>) -> jstring {
+    let (w, v) = (jstr(&mut env, &what), jstr(&mut env, &version));
+    let r = upkeep::download(&w, &v);
+    out(&mut env, r)
 }
 
 /// APKMirror steps for `app`: "release" (a = version) or "variant" (a = page, b = version,

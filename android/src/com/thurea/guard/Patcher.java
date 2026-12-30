@@ -83,7 +83,7 @@ final class Patcher {
     /** The last status line, for the Pinned apps screen. */
     static String status(Context c) { return prefs(c).getString("status", ""); }
 
-    private static void status(Context c, String s) { prefs(c).edit().putString("status", s).putLong("at", System.currentTimeMillis()).apply(); }
+    static void status(Context c, String s) { prefs(c).edit().putString("status", s).putLong("at", System.currentTimeMillis()).apply(); }
 
     /**
      * Patches Twitch and pins it, in the background (PatchService). `bundle`: a Twitch bundle
@@ -93,7 +93,7 @@ final class Patcher {
     static void patchTwitch(Context c, File bundle) {
         Context app = c.getApplicationContext();
         if (running(app)) { status(app, "Already patching Twitch…"); return; }
-        prefs(app).edit().putBoolean("auto", true).apply();
+        prefs(app).edit().putBoolean("auto", true).remove("twitch.skip").remove("twitch.failed.tag").apply();
         PatchService.start(app, bundle);
     }
 
@@ -108,100 +108,116 @@ final class Patcher {
     static void stop(Context c) { prefs(c).edit().putBoolean("auto", false).apply(); }
 
     /**
-     * From ReapplyJob (background thread), at most every 20 hours: patches Twitch the first time
-     * (a new phone, or one whose Twitch isn't patched by Thurea yet), and again when ReVanced
+     * From ReapplyJob (background thread): looks for new patches every hour (Builds.timeToCheck),
+     * and patches Twitch the first time (a new phone, or one whose Twitch isn't patched by Thurea yet), and again when ReVanced
      * releases new patches; those name the Twitch version to use, so Twitch updates follow them.
      */
     static void update(Context c) {
         if (!Policy.isOwner(c) || running(c) || Pins.busy(c) || !wanted(c)) return;
-        SharedPreferences p = prefs(c);
-        long now = System.currentTimeMillis();
-        if (now - p.getLong("tried", 0) < 20 * 3600_000L) return;
-        JSONObject rel;
-        try { rel = new JSONObject(Native.patchesRelease(text(API + "patches", MB))); }
-        catch (Exception e) { return; }      // offline (or the job ran without network): try again in 15 minutes, not tomorrow
-        p.edit().putLong("tried", now).apply();
-        if (ours(c) && rel.optString("tag").equals(p.getString("twitch.patches", ""))) return;   // nothing new
-        PatchService.start(c, null);
+        if (!Builds.timeToCheck(c, "twitch")) return;
+        String tag;
+        try { tag = release().optString("tag"); }
+        catch (Exception e) { return; }      // offline (or the job ran without network): try again in 15 minutes
+        if (tag.isEmpty()) return;
+        Builds.checked(c, "twitch");
+        if (Builds.due(c, "twitch", tag)) PatchService.start(c, null);
     }
 
-    /** Is the installed Twitch the one Thurea patched? */
-    static boolean ours(Context c) {
-        return Pins.isPinned(c, "twitch") && "thurea".equals(Pins.prefs(c).getString("twitch.source", ""))
-            && Pins.installed(c, TWITCH) && c.getPackageName().equals(Pins.installer(c, TWITCH));
-    }
+    /** ReVanced's newest patches: {"tag", "rvp", "asc"}. */
+    private static JSONObject release() throws Exception { return new JSONObject(Native.patchesRelease(text(API + "patches", MB))); }
 
     /** Runs the whole job on this thread (PatchService). */
     static void runNow(Context app, File bundle) {
         if (running(app)) return;
         prefs(app).edit().putLong("running", System.currentTimeMillis()).apply();
         try { run(app, bundle); }
-        catch (Throwable t) {
-            android.util.Log.e("Thurea", "Couldn't patch Twitch", t);   // the whole trace, for adb logcat
-            String why = t.getMessage() == null ? t.toString() : t.getMessage();
-            status(app, "! Couldn't patch Twitch: " + why);
-            Pins.notify(app, 4, "Couldn't patch Twitch", why + "\n\nYour current Twitch is untouched. Thurea tries again tomorrow.");
-        } finally {
-            prefs(app).edit().remove("running").apply();
-        }
+        catch (Throwable t) { Builds.couldnt(app, "twitch", t); }
+        finally { prefs(app).edit().remove("running").apply(); }
     }
 
-    private static void run(Context c, File bundle) throws Exception {
+    private static void run(Context c, File given) throws Exception {
         if (!Policy.isOwner(c)) throw new Exception("Thurea isn't the device owner");
-        if (Pins.busy(c)) throw new Exception("pinned apps are being installed; try again in a minute");
+        Morphe.waitForPins(c);
         File w = work(c); w.mkdirs();
+        if (w.getUsableSpace() < ROOM) Pins.dropPrevious(c, "twitch");     // a full phone: the current build stays the backup
         needRoom(w, "Twitch");
-        String keys = "";
-        try { keys = text(API + "patches/keys", MB); } catch (Exception ignored) {}   // the built-in key then
+        String k = "";
+        try { k = text(API + "patches/keys", MB); } catch (Exception ignored) {}   // the built-in key then
+        String keys = k;
 
+        status(c, "Checking ReVanced's patches and patcher…");
+        JSONObject r = new JSONObject();
+        String manager = "";
+        Exception offline = null;
+        try {
+            r = release();
+            if (!r.has("tag")) throw new Exception("ReVanced's patches release couldn't be read");
+            manager = new JSONObject(Native.managerRelease(text(API + "manager", MB))).optString("tag");
+            if (manager.isEmpty()) throw new Exception("ReVanced Manager's release couldn't be read");
+        } catch (Exception e) { offline = e; }
+        JSONObject rel = r;
+        File merged = new File(w, "twitch-merged.apk");
+        merged.delete();
+        try { Builds.run(c, "twitch", rel.optString("tag"), manager, offline, (tag, mgr) -> attempt(c, given, rel, keys, tag, mgr, merged)); }
+        finally { merged.delete(); wipe(new File(w, "parts")); }
+    }
+
+    /**
+     * One try, with patches `tag` and the patcher from Manager `manager`. `merged`: the official
+     * Twitch as one APK, kept from an earlier try in this run (while another patcher is tried).
+     */
+    private static void attempt(Context c, File given, JSONObject rel, String keys, String tag, String manager, File merged) throws Exception {
+        File w = work(c);
         status(c, "Checking ReVanced's patches…");
-        JSONObject rel = new JSONObject(Native.patchesRelease(text(API + "patches", MB)));
-        if (!rel.has("tag")) throw new Exception("ReVanced's patches release couldn't be read");
-        String tag = rel.getString("tag");
         File rvp = new File(w, "patches-" + tag + ".rvp"), rvpSig = new File(w, "patches-" + tag + ".rvp.asc");
-        fetchSigned(c, rel.getString("rvp"), rvp, rel.getString("asc"), rvpSig, keys, 64 * MB);
+        if (tag.equals(rel.optString("tag"))) fetchSigned(c, rel.getString("rvp"), rvp, rel.getString("asc"), rvpSig, keys, 64 * MB);
+        else if (!rvp.isFile() || !Native.revancedSigned(rvp.getPath(), rvpSig.getPath(), keys).isEmpty())     // ReVanced only serves the newest
+            throw new Exception("ReVanced's patches " + tag + " are no longer on the phone");
 
         status(c, "Checking ReVanced's patcher…");
-        JSONObject mgr = new JSONObject(Native.managerRelease(text(API + "manager", MB)));
-        if (!mgr.has("tag")) throw new Exception("ReVanced Manager's release couldn't be read");
-        File mApk = new File(w, "manager-" + mgr.getString("tag") + ".apk"), mSig = new File(mApk.getPath() + ".asc");
-        fetchSigned(c, mgr.getString("apk"), mApk, mgr.getString("asc"), mSig, keys, 200 * MB);
+        File mApk = new File(w, "manager-" + manager + ".apk"), mSig = new File(mApk.getPath() + ".asc");
+        String url = Native.patcherDownload("revanced-manager", manager);
+        fetchSigned(c, url, mApk, url + ".asc", mSig, keys, 200 * MB);
         if (!Native.genuineManager(certs(c, mApk))) throw new Exception("ReVanced Manager's APK isn't signed with Manager's certificate");
-        prune(w, rvp, rvpSig, mApk, mSig);
-        Rv rv = new Rv(c, mApk);
+        String gp = "patches-" + prefs(c).getString("good.patches", "") + ".rvp", gm = "manager-" + prefs(c).getString("good.manager", "") + ".apk";
+        prune(w, rvp, rvpSig, mApk, mSig, new File(w, gp), new File(w, gp + ".asc"), new File(w, gm), new File(w, gm + ".asc"));
 
         status(c, "Loading ReVanced's patches " + tag + "…");
-        Set<Object> chosen = rv.twitchPatches(rvp);
-        JSONArray compatible = rv.compatible(chosen);
-        String target = null;
+        Rv rv;
+        Set<Object> chosen;
+        JSONArray compatible;
+        try {
+            rv = new Rv(c, mApk);
+            chosen = rv.twitchPatches(rvp);
+            compatible = rv.compatible(chosen);
+        } catch (Throwable t) { throw new Builds.Broken(t); }
+        String have = Builds.ours(c, "twitch") ? Pins.installedVersion(c, TWITCH) : null;
+        JSONArray versions = new JSONArray();        // to look for on APKMirror, best first
         if (compatible.length() > 0) {        // [] : every chosen patch works on any version
-            JSONObject have = new JSONObject();
-            if (ours(c)) have.put("patches", prefs(c).getString("twitch.patches", "")).put("twitch", Pins.installedVersion(c, TWITCH));
-            JSONObject plan = new JSONObject(Native.twitchPlan(have.toString(), tag, compatible.toString()));
+            JSONObject now = new JSONObject();
+            if (have != null) now.put("patches", Builds.tag(c, "twitch")).put("twitch", have);
+            JSONObject plan = new JSONObject(Native.twitchPlan(now.toString(), tag, compatible.toString()));
             if ("error".equals(plan.optString("action"))) throw new Exception(plan.optString("note"));
-            if (bundle == null && "current".equals(plan.optString("action"))) {
-                status(c, "✓ " + plan.optString("note")); return;
-            }
-            target = plan.optString("twitch");
-        }
-        if (bundle == null) {
-            if (target == null) throw new Exception("ReVanced's patches don't name a Twitch version to download");
-            status(c, "Downloading Twitch " + target + " from APKMirror…");
-            bundle = new File(w, "twitch-" + target + ".apkm");
-            apkmirror(target, bundle);
-        }
+            if (given == null && "current".equals(plan.optString("action"))) { status(c, "✓ " + plan.optString("note")); return; }
+            if (plan.has("versions")) versions = plan.getJSONArray("versions");
+        } else if (have != null) versions.put(have);        // the one in use will do
 
-        status(c, "Checking the Twitch download…");
-        File parts = new File(w, "parts"); wipe(parts); parts.mkdirs();
-        List<File> apks = unpack(bundle, parts);
-        for (File f : apks)
-            if (!Native.genuineTwitch(rv.verifiedCerts(c, f))) throw new Exception(f.getName() + " isn't signed by Twitch — not used");
-
-        status(c, "Merging Twitch's split APKs…");
-        File merged = new File(w, "twitch-merged.apk");
-        merge(parts, keep(apks), merged);
-        wipe(parts);
-        if (bundle.getParentFile() != null && bundle.getParentFile().equals(w)) bundle.delete();   // a download of ours
+        if (!merged.isFile()) {
+            File bundle = given != null ? given : fetch(c, versions, w);
+            try {
+                status(c, "Checking the Twitch download…");
+                File parts = new File(w, "parts"); wipe(parts); parts.mkdirs();
+                List<File> apks = unpack(bundle, parts);
+                for (File f : apks)
+                    if (!Native.genuineTwitch(rv.verifiedCerts(c, f))) throw new Exception(f.getName() + " isn't signed by Twitch — not used");
+                status(c, "Merging Twitch's split APKs…");
+                File part = new File(w, "twitch-merged.part");
+                part.delete();
+                merge(parts, keep(apks), part);
+                wipe(parts);
+                if (!part.renameTo(merged)) throw new Exception("couldn't save the merged Twitch");
+            } finally { if (given == null) bundle.delete(); }
+        }
         PackageInfo mi = c.getPackageManager().getPackageArchiveInfo(merged.getPath(), 0);
         if (mi == null || !TWITCH.equals(mi.packageName)) throw new Exception("the bundle isn't Twitch");
         String version = mi.versionName;
@@ -209,23 +225,39 @@ final class Patcher {
         if (compatible.length() > 0) {
             boolean supported = false;
             for (int i = 0; i < compatible.length(); i++) supported |= compatible.getString(i).equals(version);
-            if (!supported) throw new Exception("ReVanced's patches " + tag + " support Twitch " + target + ", not " + version);
+            if (!supported) throw new Exception("ReVanced's patches " + tag + " don't support Twitch " + version);
         }
 
         status(c, "Patching Twitch " + version + " (this takes a few minutes)…");
-        File patched = new File(w, "twitch-patched-unsigned.apk");
-        List<String> failed = rv.patch(c, merged, chosen, patched);
-        merged.delete();
-        if (!failed.isEmpty()) { patched.delete(); throw new Exception("patches failed: " + String.join("; ", failed)); }
-
-        status(c, "Signing Twitch…");
-        File signed = new File(Pins.dir(c), "twitch-patched.apk");
-        Pins.dir(c).mkdirs();
-        rv.sign(c, patched, signed);
-        patched.delete();
+        File patched = new File(w, "twitch-patched-unsigned.apk"), signed = new File(Pins.dir(c), "twitch-patched.apk");
+        try {
+            List<String> failed = rv.patch(c, merged, chosen, patched);
+            if (!failed.isEmpty()) throw new Exception("patches failed: " + String.join("; ", failed));
+            status(c, "Signing Twitch…");
+            Pins.dir(c).mkdirs();
+            rv.sign(c, patched, signed);
+            String bad = "[]".equals(rv.verifiedCerts(c, signed)) ? "its signature doesn't verify" : Builds.unusable(c, "twitch", signed);
+            if (bad != null) { signed.delete(); throw new Exception("the patched Twitch can't be used: " + bad); }
+        } catch (Throwable t) { throw new Builds.Broken(t); }
+        finally { patched.delete(); }
 
         status(c, "Installing patched Twitch " + version + "…");
-        install(c, signed, version, tag);
+        String on = Pins.installedVersion(c, TWITCH);
+        boolean fresh = on != null && (!sameSigner(c, signed) || Native.newerVersion(on, version));
+        Builds.install(c, "twitch", signed, version, tag, manager, fresh, null);
+    }
+
+    /** Twitch from APKMirror, in the first of `versions` it has. */
+    private static File fetch(Context c, JSONArray versions, File w) throws Exception {
+        Exception first = null;
+        for (int i = 0; i < versions.length(); i++) {
+            String version = versions.getString(i);
+            File bundle = new File(w, "twitch-" + version + ".apkm");
+            status(c, "Downloading Twitch " + version + " from APKMirror…");
+            try { apkmirror(version, bundle); return bundle; }
+            catch (Exception e) { if (first == null) first = e; }
+        }
+        throw first != null ? first : new Exception("ReVanced's patches don't name a Twitch version to download");
     }
 
     // ── Downloads ──
@@ -431,21 +463,6 @@ final class Patcher {
 
     // ── Installing ──
 
-    /** Hands the signed build to Pins, which installs it, keeps a backup and pins it. */
-    private static void install(Context c, File apk, String version, String tag) throws Exception {
-        String have = Pins.installedVersion(c, TWITCH);
-        boolean fresh = have != null && (!sameSigner(c, apk) || Native.newerVersion(have, version));
-        SharedPreferences.Editor e = Pins.prefs(c).edit();
-        for (String[] kv : new String[][]{ { "package", TWITCH }, { "official", "" }, { "version", version }, { "patches", "ReVanced " + tag } })
-            e.putString("new.twitch." + kv[0], kv[1]);
-        e.putString("new.twitch.src", apk.getPath()).putBoolean("new.twitch.fresh", fresh)
-         .putString("twitch.source", "thurea")
-         .putString("queue", "twitch").putString("log", "").commit();
-        prefs(c).edit().putString("twitch.patches", tag).putString("twitch.version", version).apply();
-        Pins.next(c);
-        status(c, "✓ Patched Twitch " + version + " with ReVanced's patches " + tag + (fresh ? " (sign in to Twitch again once)" : ""));
-    }
-
     /** Is the installed Twitch signed with the same key as `apk` (so it can update in place)? */
     private static boolean sameSigner(Context c, File apk) {
         try {
@@ -494,8 +511,9 @@ final class Patcher {
     /**
      * The patcher, its library (apksig, ApkUtils) and their Kotlin runtime, from Manager's APK, in
      * a class loader of their own (parent: Android's boot classes only), driven by reflection.
-     * Written against ReVanced Patcher 22 / Library 4 (Manager 2.6.0); if a later Manager changes
-     * this API, patching stops with an error and the pinned Twitch stays as it is.
+     * Written against ReVanced Patcher 22 / Library 4 (Manager 2.6.0); later ones that add or
+     * drop optional parameters are driven too (call, make). If one changes more than that, the last
+     * patcher that worked is used (Builds.run), and the pinned Twitch stays as it is meanwhile.
      */
     static final class Rv {
         final ClassLoader cl;
@@ -526,19 +544,101 @@ final class Patcher {
             return Proxy.newProxyInstance(cl, new Class<?>[]{ f }, h);
         }
 
+        /**
+         * Calls `name` on `target` (a Class: a static method). If a later patcher gave the method
+         * more parameters with defaults, its Kotlin `name$default` twin is called instead, with
+         * those left to their defaults, so an added option doesn't stop patching.
+         */
         Object call(Object target, String name, Object... args) throws Exception {
-            Class<?> k = target instanceof Class ? (Class<?>) target : target.getClass();
+            boolean fixed = target instanceof Class;
+            Class<?> k = fixed ? (Class<?>) target : target.getClass();
             for (Method m : k.getMethods())
-                if (m.getName().equals(name) && m.getParameterTypes().length == args.length) {
-                    m.setAccessible(true);
-                    try { return m.invoke(target instanceof Class ? null : target, args); }
-                    catch (java.lang.reflect.InvocationTargetException e) {
-                        Throwable t = e.getCause() == null ? e : e.getCause();
-                        if (t instanceof Exception) throw (Exception) t;
-                        throw new Exception(t);
-                    }
-                }
-            throw new Exception("the patcher has no " + k.getSimpleName() + "." + name + " — this Thurea needs an update");
+                if (m.getName().equals(name) && takes(m.getParameterTypes(), args)) return invoke(m, fixed ? null : target, args);
+            for (Method m : k.getMethods()) {        // name$default(receiver?, …, int mask…, Object)
+                if (!m.getName().equals(name + "$default")) continue;
+                Class<?>[] t = m.getParameterTypes();
+                int from = t.length > 0 && !fixed && t[0].isInstance(target) ? 1 : 0;
+                Object[] all = defaults(t, from, args);
+                if (all == null) continue;
+                if (from == 1) all[0] = target;
+                return invoke(m, null, all);
+            }
+            throw new Exception("the patcher has no " + k.getSimpleName() + "." + name + " that Thurea knows");
+        }
+
+        /**
+         * Makes a `k` from `args`, given in order: with the constructor that takes just those, or
+         * Kotlin's one for default arguments, each argument in the next parameter of its type and
+         * the rest left to their defaults.
+         */
+        Object make(Class<?> k, Object... args) throws Exception {
+            for (java.lang.reflect.Constructor<?> n : k.getConstructors())
+                if (takes(n.getParameterTypes(), args)) return create(n, args);
+            for (java.lang.reflect.Constructor<?> n : k.getDeclaredConstructors()) {        // (…, int mask…, DefaultConstructorMarker)
+                Class<?>[] t = n.getParameterTypes();
+                if (t.length < 2 || !t[t.length - 1].getName().equals("kotlin.jvm.internal.DefaultConstructorMarker")) continue;
+                Object[] all = defaults(t, 0, args);
+                if (all != null) return create(n, all);
+            }
+            throw new Exception("the patcher has no " + k.getSimpleName() + " that Thurea can make");
+        }
+
+        private static boolean takes(Class<?>[] t, Object[] args) {
+            if (t.length != args.length) return false;
+            for (int i = 0; i < t.length; i++) if (!fits(t[i], args[i])) return false;
+            return true;
+        }
+
+        /** Can `v` be passed as a `t`? (null: as any object.) */
+        private static boolean fits(Class<?> t, Object v) {
+            return v == null ? !t.isPrimitive() : java.lang.invoke.MethodType.methodType(t).wrap().returnType().isInstance(v);
+        }
+
+        /**
+         * The arguments for a Kotlin default-arguments method or constructor with parameters `t`:
+         * `args` in order, each in the next parameter (from `from` on) it fits; a set bit in the
+         * masks (one int for every 32 parameters, before the last one) for each parameter left out.
+         * null if they don't all fit.
+         */
+        private static Object[] defaults(Class<?>[] t, int from, Object[] args) {
+            int n = t.length - 1 - from, masks = 1;                     // the parameters and their masks
+            while (n - masks > 32 * masks) masks++;
+            n -= masks;
+            if (n < args.length) return null;
+            for (int m = 0; m < masks; m++) if (t[from + n + m] != int.class) return null;
+            Object[] all = new Object[t.length];
+            int[] mask = new int[masks];
+            int a = 0;
+            for (int i = 0; i < n; i++) {
+                if (a < args.length && fits(t[from + i], args[a])) { all[from + i] = args[a++]; continue; }
+                mask[i / 32] |= 1 << (i % 32);
+                all[from + i] = zero(t[from + i]);
+            }
+            if (a < args.length) return null;
+            for (int m = 0; m < masks; m++) all[from + n + m] = mask[m];
+            return all;
+        }
+
+        /** A placeholder for a parameter Kotlin fills with its default (the mask bit tells it to). */
+        private static Object zero(Class<?> t) {
+            return t.isPrimitive() ? java.lang.reflect.Array.get(java.lang.reflect.Array.newInstance(t, 1), 0) : null;
+        }
+
+        private static Object invoke(Method m, Object target, Object[] args) throws Exception {
+            m.setAccessible(true);
+            try { return m.invoke(target, args); }
+            catch (java.lang.reflect.InvocationTargetException e) { throw cause(e); }
+        }
+
+        private static Object create(java.lang.reflect.Constructor<?> n, Object[] args) throws Exception {
+            n.setAccessible(true);
+            try { return n.newInstance(args); }
+            catch (java.lang.reflect.InvocationTargetException e) { throw cause(e); }
+        }
+
+        private static Exception cause(java.lang.reflect.InvocationTargetException e) {
+            Throwable t = e.getCause() == null ? e : e.getCause();
+            return t instanceof Exception ? (Exception) t : new Exception(t);
         }
 
         /**
@@ -598,6 +698,7 @@ final class Patcher {
                 if (v == null || v.isEmpty()) continue;
                 if (common == null) common = new TreeSet<>(v); else common.retainAll(v);
             }
+            if (common != null && common.isEmpty()) throw new Exception("ReVanced's patches don't share one version of Twitch");
             JSONArray a = new JSONArray();
             if (common != null) for (String v : common) a.put(v);
             return a;
@@ -644,7 +745,7 @@ final class Patcher {
             }
             File ks = new File(c.getFilesDir(), "patched-apps.keystore");
             Class<?> d = cl.loadClass("app.revanced.library.ApkUtils$KeyStoreDetails");
-            Object details = d.getConstructor(File.class, String.class, String.class, String.class).newInstance(ks, pass, "thurea", pass);
+            Object details = make(d, ks, pass, "thurea", pass);
             Object utils = cl.loadClass("app.revanced.library.ApkUtils").getField("INSTANCE").get(null);
             call(utils, "signApk", in, out, "Thurea", details);
             if (!out.isFile()) throw new Exception("signing produced nothing");
