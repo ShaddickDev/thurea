@@ -16,11 +16,12 @@ watch morphe status.youtube 45
 sleep 2; shot 06-ended; tap Details; sleep 1; shot 07-details; tap OK
 ver; upd; s pm list packages | grep -i "morphe\|gms\|youtube"
 if ver | grep -q versionName; then
-  s monkey -p app.morphe.android.youtube -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 20; shot 08-youtube
+  s monkey -p app.morphe.android.youtube -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 20; shot 08-youtube; s pm grant app.morphe.android.youtube android.permission.POST_NOTIFICATIONS; s input keyevent 3
   echo "crash?"; adb logcat -d -b crash | head -20
   # Newer patches than the ones it was made with: made again while YouTube is open, and installed once it isn't.
   die; s "sed -i 's/Morphe 2.8.0/Morphe 2.7.0/' $D/shared_prefs/pins.xml"; s "sed -i 's/name=.checked. value=.[0-9]*./name=\"checked\" value=\"1\"/' $D/shared_prefs/morphe.xml"; die; sleep 3
   s monkey -p app.morphe.android.youtube -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 5; before=$(upd)
+  shot 10-dialog-gone
   s cmd jobscheduler run -f $P 1; watch morphe status.youtube 45; echo "while open: before $before now $(upd)"
   page 4; echo "in Thurea: $(upd)"; shot 12-ready
   s monkey -p app.morphe.android.youtube -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 40; echo "open 40 s: $(upd)"

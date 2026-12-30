@@ -2,6 +2,8 @@ package com.thurea.guard;
 
 import android.accessibilityservice.AccessibilityService;
 import android.accessibilityservice.GestureDescription;
+import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Path;
 import android.graphics.PixelFormat;
@@ -83,13 +85,21 @@ public class HelperService extends AccessibilityService {
         HelperService h = running.get();
         if (h == null) return null;
         java.util.Set<String> s = new java.util.HashSet<>();
+        boolean app = false;
         try {
+            android.content.pm.ResolveInfo home = h.getPackageManager().resolveActivity(
+                new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY);
             for (android.view.accessibility.AccessibilityWindowInfo w : h.getWindows()) {
                 AccessibilityNodeInfo r = w.getRoot();
-                if (r != null && r.getPackageName() != null) s.add(r.getPackageName().toString());
+                if (r == null || r.getPackageName() == null) continue;
+                String p = r.getPackageName().toString();
+                s.add(p);
+                app |= w.getType() == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION
+                    && ((home != null && p.equals(home.activityInfo.packageName)) || h.getPackageManager().getLaunchIntentForPackage(p) != null);
             }
         } catch (Exception e) { return null; }
-        return s.isEmpty() ? null : s;
+        // Only Android's own box (a permission question, the share sheet): the app behind it isn't listed.
+        return app ? s : null;
     }
 
     /** A finished build may be waiting for you to leave its app: installed a little after you do, or once the screen is off. */

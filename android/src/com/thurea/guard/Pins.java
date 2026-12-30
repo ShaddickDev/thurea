@@ -529,6 +529,7 @@ final class Pins {
         if ("microg".equals(item)) {
             if (ok) {
                 promote(c, "microg");
+                if (hasBackup(c, "microg")) Builds.readyFile(c, "microg").delete();      // (the backup is a copy)
                 if (sp.getBoolean("new.microg.update", false)) {
                     log.append("✓ MicroG-RE updated to ").append(installedVersion(c, microg(c))).append('\n');
                     new File(c.getFilesDir(), "microg-update.apk").delete();

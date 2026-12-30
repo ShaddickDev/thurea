@@ -292,7 +292,7 @@ final class Builds {
                 { "version", version }, { "patches", by(app) + " " + tag }, { "src", apk.getPath() }, { "source", "thurea" } })
             e.putString("new." + app + "." + kv[0], kv[1]);
         e.putBoolean("new." + app + ".fresh", fresh).remove("new." + app + ".back").putBoolean("quiet", ours(c, app));
-        if (microg.isFile()) e.putString("new.microg.src", microg.getPath()).remove("new.microg.update");
+        e.putString("new.microg.src", (microg.isFile() ? microg : Pins.backup(c, "microg")).getPath()).remove("new.microg.update");
         e.putString("queue", Pins.needsMicrog(app) ? "microg," + app : app).putString("log", "").commit();
         Pins.next(c);
     }
