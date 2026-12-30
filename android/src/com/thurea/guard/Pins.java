@@ -472,7 +472,11 @@ final class Pins {
         if (!Policy.isOwner(c)) return "Thurea isn't the device owner — can't repair.";
         if (busy(c)) return "Already working on it…";
         if (!hasBackup(c, app)) return "No backup of " + label(app) + " on the phone." + (selfPatched(c, app) ? " Patch it again in its manager." : " Plug into the computer and run thurea-pin.sh push.");
-        SharedPreferences sp = prefs(c);
+        // Only the new MicroG is missing, and the phone has no copy of it: putting YouTube back wouldn't help.
+        if (noMicrog(c, app) && installed(c, prefs(c).getString(app + ".package", "")) && !signIn(c, app).equals(microgOf(c, backup(c, "microg")))) {
+            new Thread(() -> { if (!updateMicrog(c, true)) notify(c, 6, "MicroG-RE couldn't be downloaded", "Check the internet connection, then tap Repair again."); }).start();
+            return "Getting MicroG-RE, so " + label(app) + " can sign in…";
+        }
         reinstall(c, app, "bk", backup(c, app));
         return (isPinned(c, app) ? "Repairing " : "Pinning ") + label(app) + " " + backupVersion(c, app) + "…";
     }
@@ -717,27 +721,27 @@ final class Pins {
     // ── MicroG-RE updates: Thurea installs every new release itself (its own updater can't —
     //    installs from downloaded files are blocked on this phone). ──
 
-    /** Every 6 hours (from ReapplyJob), or right away when MicroG shows "Update available". Background thread. */
-    static synchronized void updateMicrog(Context c, boolean now) {
-        if (!Policy.isOwner(c) || busy(c)) return;
+    /** Every 6 hours (from ReapplyJob), or right away when MicroG shows "Update available" or you tap Repair. Background thread. True if one is being installed. */
+    static synchronized boolean updateMicrog(Context c, boolean now) {
+        if (!Policy.isOwner(c) || busy(c)) return false;
         // Not here, but a pinned app signs in through it: made with newer patches while the old MicroG was all there was.
         boolean missing = !installed(c, MICROG);
-        if (missing && !wanted(c, MICROG)) return;
+        if (missing && !wanted(c, MICROG)) return false;
         SharedPreferences sp = prefs(c);
         String checked = missing ? "microg.fetched" : "microg.checked";
-        if (!now && System.currentTimeMillis() - sp.getLong(checked, 0) < (missing ? 1 : 6) * 3600_000L) return;
+        if (!now && System.currentTimeMillis() - sp.getLong(checked, 0) < (missing ? 1 : 6) * 3600_000L) return false;
         android.net.ConnectivityManager cm = c.getSystemService(android.net.ConnectivityManager.class);
-        if (cm == null || cm.getActiveNetwork() == null || cm.isActiveNetworkMetered()) return;     // Wi-Fi only (it's ~100 MB)
+        if (cm == null || cm.getActiveNetwork() == null || (cm.isActiveNetworkMetered() && !(now && missing))) return false;     // Wi-Fi only (it's ~100 MB)
         sp.edit().putLong(checked, System.currentTimeMillis()).apply();
         String tag, url;
         try {
             // The build for this phone's processor (the release has one per ABI, and one for all).
             JSONObject r = Morphe.microgRelease();
-            if (!r.has("url")) return;
+            if (!r.has("url")) return false;
             tag = r.getString("tag"); url = r.getString("url");
-        } catch (Exception e) { return; }
+        } catch (Exception e) { return false; }
         String have = installedVersion(c, MICROG);
-        if (!missing && (have == null || !newer(tag, have))) return;
+        if (!missing && (have == null || !newer(tag, have))) return false;
         File f = new File(c.getFilesDir(), "microg-update.apk");
         try {
             HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
@@ -747,18 +751,19 @@ final class Pins {
                 long total = 0;
                 while ((n = in.read(buf)) > 0) { out.write(buf, 0, n); if ((total += n) > 400L << 20) throw new java.io.IOException("too big"); }
             }
-        } catch (Exception e) { f.delete(); return; }
+        } catch (Exception e) { f.delete(); return false; }
         // Must be MicroG-RE, newer, and signed by the same key as the one installed.
         PackageManager pm = c.getPackageManager();
         android.content.pm.PackageInfo pi = pm.getPackageArchiveInfo(f.getPath(), PackageManager.GET_SIGNING_CERTIFICATES);
         if (pi == null || pi.signingInfo == null || (!missing && !sameSigner(c, pi)) || !MICROG.equals(microgOf(c, f))) {
             f.delete();
             notify(c, 6, "MicroG-RE update skipped", "The download for " + tag + " didn't match the installed MicroG-RE's signature, so Thurea didn't install it.");
-            return;
+            return false;
         }
         sp.edit().putString("queue", "microg").putString("log", "").putString("new.microg.src", f.getPath())
           .putBoolean("new.microg.update", true).putBoolean("quiet", true).commit();
         next(c);
+        return true;
     }
 
     private static boolean sameSigner(Context c, android.content.pm.PackageInfo archive) {
