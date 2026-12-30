@@ -14,6 +14,11 @@ Each release's section below is used as its GitHub release notes (`release/publi
   jumps while you read. The notification shows the same progress.
 - **Quieter**: an update that goes well sends no notification, and you hear about one that doesn't
   only when it keeps failing.
+- **YouTube can sign in with the newest patches again.** Morphe moved Google sign-in to a new app,
+  MicroG 8, which the patches from 25 December on need. Thurea now installs it next to the old one,
+  also on phones where YouTube already lost its sign-in, and MicroG copies your accounts over. This
+  also fixes "MicroG-RE's release couldn't be read" when making YouTube for the first time. On a
+  child's phone a parent approves the new MicroG once, like any new app.
 - An update is never swapped for an older version by itself, which would remove your downloads.
 - An update cut off by a restart is picked up again, and Thurea's own update waits until patching is done.
 
