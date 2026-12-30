@@ -119,10 +119,15 @@ final class Native {
     /** who: "manager" | "youtube" | "music". */
     static native boolean morpheGenuine(String who, String certsJson);
     static native String morphePlan(String app, String haveJson, String patchesTag, String targetsJson);
-    /** The patches and Manager versions to try, in order: [{"patches","manager"}] ("" for a version there isn't). */
-    static native String morpheAttempts(String patches, String manager, String goodPatches, String goodManager, String skip, boolean ours);
+    // Keeping the patched apps up to date (upkeep.rs).
+    /** by: "morphe" | "revanced". The patches and Manager versions to try, in order: [{"patches","manager"}] ("" for a version there isn't). */
+    static native String patchAttempts(String by, String patches, String manager, String goodPatches, String goodManager, String skip, boolean ours);
+    /** Patch now with patches `newest`? failures: how often they failed; broken: in patching itself; hours: since the last try. */
+    static native boolean patchDue(String newest, String have, String skip, int failures, boolean broken, long hours);
     /** What to do about a patched app that keeps crashing, `days` after it was installed: "back" | "official" | "tell". */
-    static native String morpheCrashed(long days, boolean hasPrevious);
+    static native String patchCrashed(long days, boolean hasPrevious, boolean hasOfficial);
+    /** Where a version downloads from: "morphe-patches" | "morphe-manager" | "revanced-manager". */
+    static native String patcherDownload(String what, String version);
     /** step: "release" (a = version) | "variant" (a = page, b = version, c = Morphe.phone(): ABIs, Android API level, screen density). */
     static native String morpheApkmirror(String step, String app, String a, String b, String c);
     /** Is version a newer than b? Number by number ("1.0.10" is newer than "1.0.9"). */

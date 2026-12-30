@@ -261,7 +261,7 @@ pub fn newest(versions: &[String]) -> Option<String> {
 /// versions those patches name, a JSON array (from the patcher).
 ///
 /// `{"action":"current","note"}`, `{"action":"error","note"}`, or
-/// `{"action":"patch","patches","twitch","fresh"}`: patch Twitch `twitch` with patches `patches`;
+/// `{"action":"patch","patches","twitch","versions","fresh"}` (`versions` as in `morphe::plan`): patch Twitch `twitch` with patches `patches`;
 /// `fresh` when it would be older than the installed Twitch (Android can't install an older
 /// version on top, so the old one is removed first and Twitch asks you to sign in again).
 pub fn plan(have: &str, tag: &str, compatible: &str) -> Value {
@@ -271,14 +271,15 @@ pub fn plan(have: &str, tag: &str, compatible: &str) -> Value {
         return json!({"action": "error", "note": "The patches release has no plain version number."});
     }
     let versions: Vec<String> = serde_json::from_str(compatible).unwrap_or_default();
-    let Some(twitch) = newest(&versions) else {
+    let versions = crate::upkeep::candidates(&versions, have_twitch);
+    let Some(twitch) = versions.first() else {
         return json!({"action": "error", "note": format!("ReVanced patches {tag} don't name a Twitch version to patch.")});
     };
     if have_patches == tag && have_twitch == twitch {
         return json!({"action": "current", "note": format!("Twitch {twitch} is patched with ReVanced patches {tag}.")});
     }
-    let fresh = !have_twitch.is_empty() && crate::update::compare(&twitch, have_twitch) == Ordering::Less;
-    json!({"action": "patch", "patches": tag, "twitch": twitch, "fresh": fresh})
+    let fresh = !have_twitch.is_empty() && crate::update::compare(twitch, have_twitch) == Ordering::Less;
+    json!({"action": "patch", "patches": tag, "twitch": twitch, "versions": versions, "fresh": fresh})
 }
 
 #[cfg(test)]
@@ -484,7 +485,7 @@ Download APK Bundle <br><span class="downloadButtonSubtitle">Base APK and 11 spl
     #[test]
     fn plans() {
         let compat = r#"["16.9.1","25.3.0"]"#;
-        assert_eq!(plan("{}", "6.2.1", compat), json!({"action": "patch", "patches": "6.2.1", "twitch": "25.3.0", "fresh": false}));
+        assert_eq!(plan("{}", "6.2.1", compat), json!({"action": "patch", "patches": "6.2.1", "twitch": "25.3.0", "versions": ["25.3.0", "16.9.1"], "fresh": false}));
         assert_eq!(plan(r#"{"patches":"6.2.1","twitch":"25.3.0"}"#, "6.2.1", compat)["action"], "current");
         // New patches, same Twitch: patch again.
         assert_eq!(plan(r#"{"patches":"6.2.0","twitch":"25.3.0"}"#, "6.2.1", compat)["twitch"], "25.3.0");

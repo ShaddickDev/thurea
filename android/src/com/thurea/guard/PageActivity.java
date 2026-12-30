@@ -863,8 +863,8 @@ public class PageActivity extends Activity {
             }
             c.addView(Ui.text(this, "Pinned " + DateFormat.getDateFormat(this).format(sp.getLong(app + ".since", 0))
                 + (Pins.selfPatched(this, app) ? " · updates when you patch a newer one in " + sp.getString(app + ".patches", "its manager")
-                   : "twitch".equals(app) && Patcher.ours(this) ? " · patched on this phone, updates with each new ReVanced patches release"
-                   : !"twitch".equals(app) && Morphe.ours(this, app) ? " · patched on this phone, updates with each new Morphe patches release"
+                   : "twitch".equals(app) && Builds.ours(this, app) ? " · patched on this phone, updates with each new ReVanced patches release"
+                   : !"twitch".equals(app) && Builds.ours(this, app) ? " · patched on this phone, updates with each new Morphe patches release"
                    : " · never updates by itself") + (Pins.hasBackup(this, app) ? " · backup on phone ✓" : ""), 13, Ui.MUTED), Ui.gapTop(this, 12));
             LinearLayout btns = new LinearLayout(this);
             btns.addView(Ui.button(this, "Repair", problem != null, Ui.ACCENT, () -> confirmRepair(app)));
@@ -876,7 +876,7 @@ public class PageActivity extends Activity {
                     + (Pins.hasBackup(this, app) ? "\n\nYou can pin it again from here later. No computer needed." : ""))
                 .setPositiveButton("Unpin", (d, w) -> Pins.unpin(this, app))
                 .setNegativeButton("Keep", null).show()), gap);
-            if (!busy && Pins.hasPrevious(this, app) && Morphe.ours(this, app)) btns.addView(Ui.button(this, "Go back", false, Ui.ACCENT, () -> confirmGoBack(app)), gapLeft());
+            if (!busy && Pins.hasPrevious(this, app) && Builds.ours(this, app)) btns.addView(Ui.button(this, "Go back", false, Ui.ACCENT, () -> confirmGoBack(app)), gapLeft());
             btns.setEnabled(!busy);
             c.addView(btns, Ui.gapTop(this, 14));
             if ("twitch".equals(app)) twitchStatus(c); else morpheStatus(c, app);

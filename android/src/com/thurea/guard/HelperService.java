@@ -393,15 +393,15 @@ public class HelperService extends AccessibilityService {
 
     /**
      * Android's own "YouTube keeps stopping" box, for an app Thurea patched: the build is bad, so
-     * Thurea goes back to one that works (Morphe.crashing). Android's text for it is looked up in
+     * Thurea goes back to one that works (Builds.crashing). Android's text for it is looked up in
      * the phone's language; a single crash ("has stopped") isn't counted.
      */
     private void crashBox(AccessibilityEvent e) {
         android.content.res.Resources sys = android.content.res.Resources.getSystem();
         StringBuilder said = new StringBuilder();
         for (CharSequence t : e.getText()) said.append(t).append('\n');
-        for (String app : Morphe.APPS) {
-            String pkg = Morphe.patched(app);
+        for (String app : Pins.APPS) {
+            String pkg = Builds.pkg(app);
             try {
                 String name = getPackageManager().getApplicationLabel(getPackageManager().getApplicationInfo(pkg, 0)).toString();
                 for (String id : new String[]{ "aerr_application_repeated", "aerr_process_repeated" }) {
@@ -409,7 +409,7 @@ public class HelperService extends AccessibilityService {
                     if (res == 0 || !Arrays.asList(said.toString().split("\n")).contains(sys.getString(res, name))) continue;
                     if (SystemClock.uptimeMillis() - lastCrash < 600_000) return;
                     lastCrash = SystemClock.uptimeMillis();
-                    new Thread(() -> Morphe.crashing(getApplicationContext(), pkg)).start();
+                    new Thread(() -> Builds.crashing(getApplicationContext(), pkg)).start();
                     return;
                 }
             } catch (Exception ignored) {}      // not installed
