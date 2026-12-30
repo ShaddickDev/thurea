@@ -30,6 +30,11 @@ public class PageActivity extends Activity {
 
     static void open(Context c, String page) { c.startActivity(new Intent(c, PageActivity.class).putExtra("page", page)); }
 
+    /** The Buddy page, asking whether to accept this invite (its code, link or whole message). */
+    static void openInvite(Context c, String text) {
+        c.startActivity(new Intent(c, PageActivity.class).putExtra("page", BUDDY).putExtra("invite", text));
+    }
+
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         page = getIntent().getStringExtra("page");
@@ -39,6 +44,8 @@ public class PageActivity extends Activity {
             : LOGIN.equals(page) ? "Accounts" : SETUP.equals(page) ? "Finish setup"
             : FAMILY.equals(page) ? "Family" : KIDS.equals(page) ? "Ask a parent" : BUDDY.equals(page) ? "Buddy" : "Pinned apps";
         col = Ui.page(this, Ui.topBar(this, title, true, null, null));
+        String invite = getIntent().getStringExtra("invite");
+        if (b == null && invite != null) offerInvite(invite);
     }
 
     /** Is one of these screens in front? (Builds.inUse: then you aren't in another app.) */
@@ -76,6 +83,47 @@ public class PageActivity extends Activity {
         }).start();
     }
 
+    /** Whose invite is it? Then accept it, or say what's wrong and let them paste it by hand. */
+    private void offerInvite(String text) {
+        Native.policy(this);
+        org.json.JSONObject i;
+        try { i = new org.json.JSONObject(Native.buddyPeek(text)); } catch (Exception e) { i = new org.json.JSONObject(); }
+        String who = i.optString("person");
+        if (who.isEmpty()) {
+            pasteInvite(text.trim().isEmpty() ? "Nothing is copied yet. Copy the whole message they sent you." : "What you copied has no whole invite in it. Copy the whole message they sent you.");
+            return;
+        }
+        new AlertDialog.Builder(this, Ui.dialog()).setTitle("Be " + who + "'s buddy?")
+            .setMessage("You'll hear when their browser locks, when protection stops on one of their devices, or when they loosen a rule. Never what they looked at.\n\nNothing on this phone changes, and you can stop at any time.")
+            .setPositiveButton("Accept", (d, w) -> {
+                buddyDo(() -> Native.buddyAccept(text));
+                askNotifications();
+            })
+            .setNegativeButton("Not now", null).show();
+    }
+
+    private void pasteInvite(String why) {
+        EditText e = new EditText(this);
+        e.setHint("Paste it here");
+        e.setMaxLines(4);
+        e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        new AlertDialog.Builder(this, Ui.dialog()).setTitle("Paste the invite").setMessage(why).setView(e)
+            .setPositiveButton("Next", (d, w) -> offerInvite(e.getText().toString()))
+            .setNegativeButton("Cancel", null).show();
+    }
+
+    private boolean notificationsOn() { return getSystemService(android.app.NotificationManager.class).areNotificationsEnabled(); }
+
+    /** Android 13+ asks before an app may notify; without it a buddy would hear nothing. */
+    private void askNotifications() {
+        if (!notificationsOn() && android.os.Build.VERSION.SDK_INT >= 33) requestPermissions(new String[] { "android.permission.POST_NOTIFICATIONS" }, 1);
+    }
+
+    @Override public void onRequestPermissionsResult(int code, String[] names, int[] results) {
+        super.onRequestPermissionsResult(code, names, results);
+        render();
+    }
+
     private static String ago(long t, long now) {
         if (t <= 0) return "";
         long m = (now - t) / 60;
@@ -106,13 +154,13 @@ public class PageActivity extends Activity {
         }
         TextView t = Ui.text(this, code, 12, Ui.MUTED);
         t.setTextIsSelectable(true);
+        t.setMaxLines(4);
         box.addView(t, Ui.gapTop(this, 10));
         new AlertDialog.Builder(this, Ui.dialog()).setTitle("Invite for " + who)
-            .setMessage("Send this to " + who + ", or let them scan it. In their Thurea: Buddy → I'm someone's buddy.")
+            .setMessage("Tap Share to send " + who + " a message that says how to join: install an app, paste the message. Nothing on their phone is reset. If they have Thurea already, their camera can scan this.")
             .setView(box)
             .setPositiveButton("Share", (d, w) -> startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain")
-                .putExtra(Intent.EXTRA_TEXT, "Will you be my Thurea buddy? You'd hear when something happens on my devices, never what I looked at. "
-                    + "In Thurea: Buddy → I'm someone's buddy, and paste this:\n\n" + code), "Send the invite")))
+                .putExtra(Intent.EXTRA_TEXT, j.optString("message", code)), "Send the invite")))
             .setNegativeButton("Done", null).show();
     }
 
@@ -136,7 +184,18 @@ public class PageActivity extends Activity {
                 buddyDo(() -> Native.buddyAdd(name, me));
             });
         });
-        if (nb == 0) {
+        boolean only = Buddy.only(this);        // this phone is just someone's buddy: show that part alone
+        if (nw > 0 && !notificationsOn()) {
+            LinearLayout c = Ui.card(this);
+            c.addView(Ui.title(this, "Notifications are off", 17));
+            c.addView(Ui.text(this, "Thurea can't tell you when something happens until you allow them.", 14, Ui.WARN), Ui.gapTop(this, 6));
+            c.addView(Ui.button(this, "Allow notifications", true, Ui.ACCENT, () -> startActivity(new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName()))), Ui.gapTop(this, 14));
+            col.addView(c);
+        }
+        if (only) {
+            // nothing to add here: a buddy of its own needs a protected phone
+        } else if (nb == 0) {
             LinearLayout c = Ui.card(this);
             c.addView(Ui.title(this, "It's your choice", 17));
             c.addView(Ui.text(this, "Thurea never adds a buddy by itself. Pick someone you trust (a friend, your spouse, a pastor). They hear only that something happened, so you can talk. Never what you looked at.", 14, Ui.MUTED), Ui.gapTop(this, 6));
@@ -171,6 +230,7 @@ public class PageActivity extends Activity {
             col.addView(l);
         }
 
+        if (!only) {
         col.addView(Ui.section(this, "What a buddy hears"));
         LinearLayout h = Ui.list(this);
         h.addView(Ui.row(this, "🔒", "Your browser locks", "After a search Thurea blocks, and for how long", null));
@@ -183,6 +243,7 @@ public class PageActivity extends Activity {
         h.addView(Ui.divider(this));
         h.addView(Ui.row(this, "✓", "Never what you looked at", "No sites, searches, screenshots or app lists leave your phone", null));
         col.addView(h);
+        }
 
         col.addView(Ui.section(this, "I'm someone's buddy"));
         LinearLayout w = Ui.list(this);
@@ -205,8 +266,7 @@ public class PageActivity extends Activity {
             }));
         }
         if (nw > 0) w.addView(Ui.divider(this));
-        w.addView(Ui.row(this, "📩", nw > 0 ? "Add someone else" : "Someone asked you to be their buddy?", "Paste the invite they sent you", () ->
-            ask("Paste the invite", "THUREA-BUDDY-…", "", code -> { if (!code.isEmpty()) buddyDo(() -> Native.buddyAccept(code)); })));
+        w.addView(Ui.row(this, "📩", nw > 0 ? "Add someone else" : "Someone asked you to be their buddy?", "Copy the message they sent you, then tap here", () -> offerInvite(Buddy.clipboard(this))));
         col.addView(w);
 
         String via = v.optString("via");

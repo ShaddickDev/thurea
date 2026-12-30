@@ -53,6 +53,10 @@ const WATCH_KEEP: usize = 100;
 /// Most buddies a household may have.
 pub const MAX_BUDDIES: usize = 8;
 const INVITE_PREFIX: &str = "THUREA-BUDDY-";
+/// Opens an invite in Thurea on a phone that has it (what the QR code holds).
+const INVITE_LINK: &str = "thurea://buddy/";
+/// Thurea for Android: installed like any app, a buddy's phone needs nothing else.
+pub const PHONE_APP: &str = "https://github.com/ShaddickDev/thurea/releases/latest/download/thurea-android.apk";
 
 /// A buddy, as the adult named them. Part of the family policy (no secret in it).
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -231,12 +235,40 @@ impl Invite {
         format!("{INVITE_PREFIX}{}", crypto::base64url(&serde_json::to_vec(self).expect("invite serializes")))
     }
 
-    /// Reads an invite code, forgiving spaces and line breaks from copying it out of a message.
-    pub fn decode(code: &str) -> Result<Self, String> {
-        let s: String = code.chars().filter(|c| !c.is_whitespace()).collect();
-        let body = s.strip_prefix(INVITE_PREFIX).ok_or("that isn't a Thurea buddy invite (it starts THUREA-BUDDY-)")?;
-        let raw = crypto::unbase64url(body).ok_or("the invite is cut short: copy all of it")?;
-        let i: Invite = serde_json::from_slice(&raw).map_err(|_| "the invite is cut short: copy all of it")?;
+    /// The invite as a link (for the QR code).
+    pub fn link(&self) -> String {
+        format!("{INVITE_LINK}{}", self.encode())
+    }
+
+    /// The whole message to send a buddy: what it's for, how to join, and the invite. The code
+    /// comes last, so pasting the message into a one-line box still works ([`Invite::decode`]).
+    pub fn message(&self) -> String {
+        format!(
+            "Will you be my Thurea buddy? You'd hear when something happens on my devices, never what I looked at.\n\n\
+             1. On your Android phone, install Thurea: {PHONE_APP}\n\
+             (An ordinary app here: nothing is reset, blocked or signed out, and you can uninstall it.)\n\
+             2. Copy this whole message, open Thurea and tap \"Paste the invite\".\n\n\
+             Already have Thurea, on a phone or computer? Just paste this under Buddy.\n\n{}",
+            self.encode()
+        )
+    }
+
+    /// Reads an invite: the code, its link, or the whole message it came in, forgiving spaces
+    /// and line breaks from copying it.
+    pub fn decode(text: &str) -> Result<Self, String> {
+        let at = text.rfind(INVITE_PREFIX).ok_or("that isn't a Thurea buddy invite (it has THUREA-BUDDY- in it)")?;
+        // The code may be broken over lines, or have words after it: take pieces until it's whole.
+        let mut body = String::new();
+        let mut found = None;
+        for piece in text[at + INVITE_PREFIX.len()..].split_whitespace() {
+            let end = piece.find(|c: char| !c.is_ascii_alphanumeric() && c != '-' && c != '_').unwrap_or(piece.len());
+            body.push_str(&piece[..end]);
+            found = crypto::unbase64url(&body).and_then(|raw| serde_json::from_slice::<Invite>(&raw).ok());
+            if found.is_some() || end < piece.len() {
+                break;
+            }
+        }
+        let i = found.ok_or("the invite is cut short: copy all of it")?;
         if i.v != 1 {
             return Err("this invite is from a newer Thurea: update Thurea first".into());
         }
@@ -500,6 +532,16 @@ mod tests {
         assert_eq!(i.key_bytes(), link_key(&hh, "0123456789abcdef").to_vec());
         assert!(Invite::decode("hello").is_err());
         assert!(Invite::decode(&code[..code.len() - 10]).is_err());
+        // The link in the QR code, and the whole message, also with its line breaks lost
+        // (a one-line box) or a reply under it.
+        assert_eq!(Invite::decode(&i.link()).unwrap(), i);
+        let m = i.message();
+        assert!(m.ends_with(&code) && m.contains(PHONE_APP));
+        assert_eq!(Invite::decode(&m).unwrap(), i);
+        assert_eq!(Invite::decode(&m.replace('\n', "")).unwrap(), i);
+        assert_eq!(Invite::decode(&format!("{m}\n\nThanks, Luke")).unwrap(), i);
+        assert_eq!(Invite::decode(&format!("({code}).")).unwrap(), i);
+        assert!(Invite::decode("THUREA-BUDDY-").is_err());
     }
 
     #[test]

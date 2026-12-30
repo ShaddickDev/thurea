@@ -272,15 +272,15 @@ pub fn invite(b: &Buddy, p: &Policy) -> Result<Invite, String> {
 fn invite_text(i: &Invite, json_out: bool) -> String {
     let code = i.encode();
     if json_out {
-        let rows = thurea_core::qr::QrCode::encode(code.as_bytes(), thurea_core::qr::Ecc::Low).map(|q| q.to_matrix()).unwrap_or_default();
-        return json!({ "code": code, "qr": rows, "buddy": i.buddy, "person": i.person, "via": i.relay }).to_string();
+        let rows = thurea_core::qr::QrCode::encode(i.link().as_bytes(), thurea_core::qr::Ecc::Low).map(|q| q.to_matrix()).unwrap_or_default();
+        return json!({ "code": code, "message": i.message(), "qr": rows, "buddy": i.buddy, "person": i.person, "via": i.relay }).to_string();
     }
     format!(
-        "Send {} this invite (a message, an email, or show the QR code in Thurea's window). In their \
-         Thurea: Buddy → I'm someone's buddy → paste it, or `thurea buddy accept CODE`.\n\n{code}\n\n\
-         They'll hear when your browser locks, when protection stops on one of your devices, or when \
+        "Send {} this whole message (or show the QR code in Thurea's window to a phone that has \
+         Thurea):\n\n----\n{}\n----\n\nThey'll hear when your browser locks, when protection stops on one of your devices, or when \
          you loosen a rule. Never which sites, searches or apps.",
-        i.buddy
+        i.buddy,
+        i.message()
     )
 }
 
@@ -339,7 +339,7 @@ fn submit(name: &str, body: &Value) -> Result<(), String> {
 
 pub fn accept(code: &str) -> Result<String, String> {
     let i = Invite::decode(code)?;
-    submit("watch", &json!({ "code": code }))?;
+    submit("watch", &json!({ "code": i.encode() }))?;
     Ok(format!("You're now {}'s buddy. Thurea tells you when something happens, never what they looked at.", i.person))
 }
 

@@ -63,6 +63,8 @@ final class Native {
     static native String buddyAdd(String name, String me);
     static native String buddyInvite(String id);
     static native String buddyRemove(String id);
+    /** Whose invite this is ({"person"} or {"error"}), before accepting it. */
+    static native String buddyPeek(String text);
     static native String buddyAccept(String code);
     static native String buddyLeave(String id);
     static native String buddyMailboxOut();
