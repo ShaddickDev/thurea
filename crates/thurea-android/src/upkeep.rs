@@ -190,7 +190,7 @@ fn plainly(error: &str, broken: bool, label: &str) -> String {
         "The newest patches didn't work on this phone.".into()
     } else if e.contains("apkmirror") {
         format!("The {label} version it needs couldn't be downloaded yet.")
-    } else if e.contains("http") || e.contains("resolve") || e.contains("timeout") || e.contains("timed out") || e.contains("connect") || e.contains("network") {
+    } else if e.contains("http") || e.contains("resolve") || e.contains("timeout") || e.contains("timed out") || e.contains("connect") || e.contains("network") || e.contains("couldn't be read") {
         "The download didn't come through.".into()
     } else if e.contains("interrupted") {
         "It was interrupted before it finished.".into()

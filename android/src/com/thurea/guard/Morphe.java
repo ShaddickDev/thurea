@@ -40,7 +40,7 @@ import org.json.JSONObject;
  */
 final class Morphe {
     static final String API = "https://api.morphe.software/v2/";
-    static final String MICROG_RELEASES = "https://api.github.com/repos/MorpheApp/MicroG-RE/releases/latest";
+    private static final String MICROG_RELEASES = "https://api.github.com/repos/MorpheApp/MicroG-RE/releases";
     static final String[] APPS = { "youtube", "music" };
     private static final long MB = 1 << 20;
 
@@ -190,6 +190,12 @@ final class Morphe {
             if (plan.has("versions")) versions = plan.getJSONArray("versions");
         } else if (have != null) versions.put(have);        // these patches take any version: the one in use will do
 
+        // Before the long part: without it the new app couldn't sign in, and all that work would be for nothing.
+        if (!Pins.installed(c, Pins.MICROG) && !Pins.genuineMicrog(c, Builds.readyFile(c, "microg"))) {
+            Builds.step(c, app, "Downloading MicroG-RE for Google sign-in", 20, 26);
+            microg(c);
+        }
+
         File apk = given != null ? given : fetch(c, app, versions, w);
         File unsigned = new File(w, app + "-patched-unsigned.apk"), signed = Builds.readyFile(c, app);
         Builds.step(c, app, "Checking the " + label + " download", 45, 48);
@@ -216,10 +222,6 @@ final class Morphe {
         } catch (Throwable t) { throw new Builds.Broken(t); }
         finally { unsigned.delete(); }
 
-        if (!Pins.installed(c, Pins.MICROG)) {
-            Builds.step(c, app, "Downloading MicroG-RE for Google sign-in", 94, 98);
-            microg(c);
-        }
         Builds.step(c, app, "Installing " + label + " " + got, 98, 100);
         Builds.finished(c, app, got, tag, manager);
     }
@@ -309,9 +311,15 @@ final class Morphe {
         Patcher.download(file, into, 600 * MB);
     }
 
+    /** MicroG-RE's newest release with an APK for this phone: {"tag", "url"}, or {}. */
+    static JSONObject microgRelease() throws Exception {
+        JSONObject r = new JSONObject(Native.morpheRelease("microg", Patcher.text(MICROG_RELEASES + "/latest", 4 * MB), abis()));
+        return r.has("url") ? r : new JSONObject(Native.morpheRelease("microg", Patcher.text(MICROG_RELEASES + "?per_page=30", 16 * MB), abis()));
+    }
+
     /** Downloads the latest MicroG-RE for this phone next to the builds that wait to be installed; it must be MicroG-RE's own build. */
     private static File microg(Context c) throws Exception {
-        JSONObject r = new JSONObject(Native.morpheRelease("microg", Patcher.text(MICROG_RELEASES, MB), abis()));
+        JSONObject r = microgRelease();
         if (!r.has("url")) throw new Exception("MicroG-RE's release couldn't be read");
         File f = Builds.readyFile(c, "microg");
         f.getParentFile().mkdirs();

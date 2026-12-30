@@ -178,8 +178,19 @@ pub const MICROG_DOWNLOADS: &str = "https://github.com/MorpheApp/MicroG-RE/relea
 /// `{"tag", "url"}` from GitHub's latest MicroG-RE release: the APK for the phone's first ABI
 /// in `abis` (a JSON array, as Android lists them) with the usual launcher icon
 /// (`microg-<tag>-icon-<abi>.apk`), else the one for every ABI (`microg-<tag>.apk`).
+///
+/// `body` may also be GitHub's list of releases: then the newest one that has such an APK. (GitHub's
+/// "latest" can be one without: a side release, or a new one whose files aren't up yet.)
 pub fn microg_release(body: &str, abis: &str) -> Value {
     let Ok(r) = serde_json::from_str::<Value>(body) else { return json!({}) };
+    if let Some(all) = r.as_array() {
+        let found = all.iter().map(|r| microg_from(r, abis)).filter(|r| r.get("url").is_some());
+        return found.max_by(|a, b| crate::update::compare(a["tag"].as_str().unwrap_or(""), b["tag"].as_str().unwrap_or(""))).unwrap_or(json!({}));
+    }
+    microg_from(&r, abis)
+}
+
+fn microg_from(r: &Value, abis: &str) -> Value {
     let Some(tag) = r["tag_name"].as_str() else { return json!({}) };
     if !plain(tag.strip_prefix('v').unwrap_or(tag)) || r["prerelease"].as_bool() == Some(true) {
         return json!({});
@@ -468,6 +479,13 @@ mod tests {
         assert_eq!(microg_release(&body, r#"["x86_64"]"#), json!({"tag": "7.4.0", "url": format!("{d}microg-7.4.0.apk")}));
         assert_eq!(microg_release(&body, "[]"), json!({"tag": "7.4.0", "url": format!("{d}microg-7.4.0.apk")}));
         let elsewhere = body.replace("github.com/MorpheApp", "github.com/someone");
+        let list = json!([
+            {"tag_name": "pre-vtm", "assets": []},
+            {"tag_name": "8.0.2-dev.11", "prerelease": true, "assets": [{"browser_download_url": format!("{MICROG_DOWNLOADS}8.0.2-dev.11/microg-8.0.2-dev.11.apk")}]},
+            {"tag_name": "8.0.3", "assets": []},
+            {"tag_name": "8.0.1", "assets": [{"browser_download_url": format!("{MICROG_DOWNLOADS}8.0.1/microg-8.0.1.apk")}]},
+            {"tag_name": "8.0.2", "assets": [{"browser_download_url": format!("{MICROG_DOWNLOADS}8.0.2/microg-8.0.2.apk")}]}]).to_string();
+        assert_eq!(microg_release(&list, r#"["x86_64"]"#), json!({"tag": "8.0.2", "url": format!("{MICROG_DOWNLOADS}8.0.2/microg-8.0.2.apk")}));
         assert_eq!(microg_release(&elsewhere, "[]"), json!({}));
     }
 

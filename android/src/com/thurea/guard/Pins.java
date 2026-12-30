@@ -661,9 +661,8 @@ final class Pins {
         sp.edit().putLong("microg.checked", System.currentTimeMillis()).apply();
         String tag, url;
         try {
-            String body = get("https://api.github.com/repos/MorpheApp/MicroG-RE/releases/latest");
             // The build for this phone's processor (the release has one per ABI, and one for all).
-            JSONObject r = new JSONObject(Native.morpheRelease("microg", body, Morphe.abis()));
+            JSONObject r = Morphe.microgRelease();
             if (!r.has("url")) return;
             tag = r.getString("tag"); url = r.getString("url");
         } catch (Exception e) { return; }
