@@ -2,6 +2,21 @@
 
 Each release's section below is used as its GitHub release notes (`release/publish.sh`).
 
+## 1.1.10
+
+### YouTube and Twitch update without getting in your way (Android)
+- **An update never closes the app you're watching.** A finished update waits until the app isn't on
+  screen (also not in a corner) and nothing is playing, then installs by itself.
+- **It saves your mobile data and battery**: updates start by themselves on Wi-Fi, with the battery
+  above 30% or charging. "Update now" starts one at any time.
+- **A new Pinned apps screen**: a live progress bar with the step and the megabytes, what each app is
+  waiting for in plain words, and Check now, Update now and Install now. It no longer flickers or
+  jumps while you read. The notification shows the same progress.
+- **Quieter**: an update that goes well sends no notification, and you hear about one that doesn't
+  only when it keeps failing.
+- An update is never swapped for an older version by itself, which would remove your downloads.
+- An update cut off by a restart is picked up again, and Thurea's own update waits until patching is done.
+
 ## 1.1.9
 
 ### Harder to get around
