@@ -2,6 +2,15 @@
 
 Each release's section below is used as its GitHub release notes (`release/publish.sh`).
 
+## 1.1.10
+
+### Porn searches: gone when you open the app again
+- **An app where a porn search was blocked starts afresh on Android.** It used to be sent to the
+  background with the search still open, so opening it again showed the results. Chrome opens
+  Google in that tab instead. Only the app's name is remembered, never the search.
+- **Search boxes are read when an app comes to the front**, not only while you type, and in Chrome
+  the address of the open page is read too.
+
 ## 1.1.9
 
 ### Harder to get around
