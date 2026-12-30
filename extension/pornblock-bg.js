@@ -102,7 +102,7 @@ chrome.runtime.onMessage.addListener((msg, sender) => {
     pornLearned[h] = { why: String(msg.why || "").slice(0, 20) };
     return chrome.storage.local.set({ pornLearned });
   });
-  if (typeof thureaLog === "function" && sender.tab) thureaLog(sender.tab.id, "porn", h);
+  if (typeof thureaLog === "function" && sender.tab) thureaLog({ site: hostOfUrl(sender.tab.url || ""), kind: "adult site found", target: h });
 });
 
 // Switch a tab to the block page.

@@ -51,14 +51,22 @@ final class Apps {
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences("apps", Context.MODE_PRIVATE); }
 
     /** "Installing…", "Failed: …" or null. */
-    static String state(Context c, App a) { return prefs(c).getString(a.id, null); }
+    static String state(Context c, App a) {
+        String s = prefs(c).getString(a.id, null);
+        return s != null && s.startsWith("…") && !RUNNING.contains(a.id) ? "Failed: it was stopped halfway" : s;
+    }
 
     static boolean busy(Context c, App a) { String s = state(c, a); return s != null && s.startsWith("…"); }
+
+    /** Downloads this process is doing. The saved "…Downloading" outlives Thurea if Android
+     *  stops it halfway, and the app could then never be asked for again. */
+    private static final java.util.Set<String> RUNNING = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     /** Downloads, checks and installs it in the background. Returns a message for the screen. */
     static String install(Context c, App a) {
         if (!Policy.isOwner(c)) return "Thurea isn't in charge of this phone yet.";
         if (busy(c, a)) return a.name + " is already on its way…";
+        RUNNING.add(a.id);
         prefs(c).edit().putString(a.id, "…Downloading").apply();
         Context app = c.getApplicationContext();
         new Thread(() -> run(app, a)).start();
@@ -105,6 +113,7 @@ final class Apps {
         App a = byId(id);
         if (a == null) return;
         if (!ok) { fail(c, a, msg); return; }
+        RUNNING.remove(a.id);
         prefs(c).edit().remove(a.id).apply();
         DevicePolicyManager dpm = c.getSystemService(DevicePolicyManager.class);
         if (a == MICROG) {
@@ -116,6 +125,7 @@ final class Apps {
     }
 
     private static void fail(Context c, App a, String why) {
+        RUNNING.remove(a.id);
         prefs(c).edit().putString(a.id, "Failed: " + (why == null ? "unknown error" : why)).apply();
     }
 

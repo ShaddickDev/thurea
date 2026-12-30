@@ -9,6 +9,7 @@
 
 use crate::config;
 use thurea_core::family::{self, Access, ItemKind, Request, Role};
+use thurea_core::policy::write_atomic;
 use thurea_core::{crypto, Policy};
 use serde_json::{json, Value};
 use std::path::PathBuf;
@@ -96,7 +97,7 @@ pub fn inbox() -> Vec<Request> {
 
 pub fn save_inbox_refs(v: &[&Request]) {
     let _ = std::fs::create_dir_all(config::state_dir());
-    let _ = std::fs::write(inbox_path(), serde_json::to_string_pretty(v).unwrap());
+    let _ = write_atomic(&inbox_path(), serde_json::to_string_pretty(v).unwrap().as_bytes());
 }
 
 /// From the service: a request arrived. Kept until a parent answers. Returns true if new.
@@ -123,7 +124,7 @@ pub fn save_usage(r: &thurea_core::screen::UsageReport) {
     let mut all: std::collections::BTreeMap<String, thurea_core::screen::UsageReport> =
         std::fs::read_to_string(usage_path()).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
     all.insert(format!("{}/{}", r.device, r.child), r.clone());
-    let _ = std::fs::write(usage_path(), serde_json::to_string(&all).unwrap());
+    let _ = write_atomic(&usage_path(), serde_json::to_string(&all).unwrap().as_bytes());
 }
 
 /// Today's local date, "YYYY-MM-DD" (the OS knows the time zone). Asked often (the control
@@ -145,26 +146,7 @@ pub fn local_day() -> String {
 #[cfg(windows)]
 fn os_local_day() -> String {
     // Straight from the OS: no PowerShell (slow, and a console window from a windowless process).
-    #[repr(C)]
-    #[derive(Default)]
-    struct SystemTime {
-        year: u16,
-        month: u16,
-        day_of_week: u16,
-        day: u16,
-        hour: u16,
-        minute: u16,
-        second: u16,
-        ms: u16,
-    }
-    #[link(name = "kernel32")]
-    extern "system" {
-        fn GetLocalTime(t: *mut SystemTime);
-    }
-    let mut t = SystemTime::default();
-    // SAFETY: GetLocalTime only fills in the struct it's given.
-    unsafe { GetLocalTime(&mut t) };
-    format!("{:04}-{:02}-{:02}", t.year, t.month, t.day)
+    crate::platform::local_clock().map(|(day, _)| day).unwrap_or_default()
 }
 
 #[cfg(not(windows))]
@@ -173,12 +155,29 @@ fn os_local_day() -> String {
     out.ok().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).filter(|d| d.len() == 10).unwrap_or_default()
 }
 
+/// The family's own spelling of a child's name. A name nobody has is a mistake: changing its
+/// rules would only make up a child nobody is.
+fn known_child(p: &Policy, name: &str) -> Result<String, String> {
+    let kids = &p.family.children;
+    let n = name.trim();
+    if kids.contains_key(n) {
+        return Ok(n.to_string());
+    }
+    kids.keys().find(|k| k.to_lowercase() == n.to_lowercase()).cloned().ok_or_else(|| {
+        if kids.is_empty() {
+            format!("there's no child called {n}: first make a device theirs (thurea family child DEVICE {n})")
+        } else {
+            format!("there's no child called {n} (this family has {})", kids.keys().cloned().collect::<Vec<_>>().join(", "))
+        }
+    })
+}
+
 /// A screen-time change for a child (see `ScreenTime::change`).
 pub fn screen(child: &str, what: &str, a: &str, b: &str) -> Result<String, String> {
     let now = thurea_core::now();
     let b = if what == "extra" && b.is_empty() { local_day() } else { b.to_string() };
     thurea_core::screen::ScreenTime::default().change(what, a, &b, now)?;
-    let (child, what, a) = (child.to_string(), what.to_string(), a.to_string());
+    let (child, what, a) = (known_child(&current_policy(), child)?, what.to_string(), a.to_string());
     change(move |p| {
         let _ = p.family.children.entry(child).or_default().screen.change(&what, &a, &b, now);
     })
@@ -415,7 +414,7 @@ pub fn run(args: &[String]) -> Result<String, String> {
         }
         "approve" | "decline" => {
             let id = a(2, "ID")?;
-            let minutes: Option<u64> = args.get(3).map(|m| m.parse().map_err(|_| "minutes must be a number")).transpose()?;
+            let minutes: Option<u64> = args.get(3).map(|m| m.parse().ok().filter(|m| (1..=525_600).contains(m)).ok_or("minutes must be a number from 1 (leave it out to approve for good)")).transpose()?;
             answer(&id, sub == "approve", minutes)
         }
         "allow" | "block" => {
@@ -423,11 +422,11 @@ pub fn run(args: &[String]) -> Result<String, String> {
             category(&child, &cat, sub == "allow")
         }
         "hold" | "nohold" => {
-            let child = a(2, "CHILD")?;
+            let child = known_child(&current_policy(), &a(2, "CHILD")?)?;
             change(|p| p.family.children.entry(child).or_default().hold_new_apps = sub == "hold")
         }
         "revoke" => {
-            let (child, item) = (a(2, "CHILD ITEM")?, a(3, "CHILD ITEM")?);
+            let (child, item) = (known_child(&current_policy(), &a(2, "CHILD ITEM")?)?, a(3, "CHILD ITEM")?);
             change(|p| {
                 if let Some(r) = p.family.children.get_mut(&child) {
                     r.revoke(&item)
@@ -443,7 +442,7 @@ pub fn run(args: &[String]) -> Result<String, String> {
             let state: Value = std::fs::read_to_string(config::state_path()).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
             let id = state["id"].as_str().map(String::from).or_else(|| config::Config::load().ok().map(|c| c.id)).ok_or("this computer isn't in a household")?;
             let p = current_policy();
-            let mapped = thurea_core::desktop::child_accounts(&p, &id);
+            let mapped = crate::accounts::held(&id, &p);
             if mapped.is_empty() {
                 return Ok("No children's accounts on this computer.".into());
             }
@@ -476,6 +475,7 @@ pub fn run(args: &[String]) -> Result<String, String> {
             if !is_parent(&current_policy()) {
                 return Err("only a parent makes codes".into());
             }
+            let child = known_child(&current_policy(), &child)?;
             // The household key is readable by admins only.
             let key = config::Config::load()?.key_bytes()?;
             let day = local_day();
@@ -525,12 +525,10 @@ pub fn host() -> Result<String, String> {
     Ok(String::new())
 }
 
-fn current_user() -> String {
-    let u = std::env::var(if cfg!(windows) { "USERNAME" } else { "USER" }).unwrap_or_default();
-    if !u.is_empty() {
-        return u;
-    }
-    std::process::Command::new("whoami").output().map(|o| String::from_utf8_lossy(&o.stdout).trim().rsplit('\\').next().unwrap_or("").to_string()).unwrap_or_default()
+/// The signed-in account, from the OS. Not from USER / USERNAME: anyone can start a browser with
+/// those set to another name, and a child's account would then get an adult's rules.
+pub(crate) fn current_user() -> String {
+    crate::platform::current_user().or_else(|| std::env::var(if cfg!(windows) { "USERNAME" } else { "USER" }).ok()).unwrap_or_default()
 }
 
 pub fn host_reply(user: &str) -> Value {
@@ -590,7 +588,7 @@ pub fn category(child: &str, cat: &str, allow: bool) -> Result<String, String> {
         return Err("category must be social or messaging".into());
     }
     let access = if allow { Access::Allowed } else { Access::Blocked };
-    let (child, cat) = (child.to_string(), cat.to_string());
+    let (child, cat) = (known_child(&current_policy(), child)?, cat.to_string());
     change(move |p| {
         p.family.children.entry(child).or_default().categories.insert(cat, access);
     })

@@ -129,7 +129,7 @@ pub fn refused(url: &str) -> Option<String> {
         return Some(format!("{host} is blocked by Thurea."));
     }
     // A child's account: the family's extra blocked sites too.
-    let rules = crate::family::host_reply(&std::env::var(if cfg!(windows) { "USERNAME" } else { "USER" }).unwrap_or_default());
+    let rules = crate::family::host_reply(&crate::family::current_user());
     if let Some(list) = rules["blocked_sites"].as_array() {
         if list.iter().filter_map(Value::as_str).any(|d| is_or_under(&host, d.trim_start_matches("*.").trim_start_matches("www."))) {
             return Some(format!("{host} is blocked for this account."));

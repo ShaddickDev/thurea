@@ -152,7 +152,66 @@ pub fn accounts() -> Vec<String> {
 pub fn sessions() -> Vec<thurea_core::desktop::Session> {
     // `query user` exits 1 when nobody is logged in.
     let out = std::process::Command::new("query").arg("user").output().map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default();
-    thurea_core::desktop::parse_query_user(&out)
+    let found = thurea_core::desktop::parse_query_user(&out);
+    if found.is_empty() {
+        wts::sessions() // no query.exe here (Windows Home), or nobody is signed in
+    } else {
+        found
+    }
+}
+
+/// Sign-in sessions straight from Windows, for editions without query.exe and tsdiscon.exe.
+mod wts {
+    use std::ffi::c_void;
+    use thurea_core::desktop::Session;
+
+    #[repr(C)]
+    struct SessionInfo {
+        id: u32,
+        station: *mut u16,
+        state: i32,
+    }
+    const ACTIVE: i32 = 0; // WTSActive
+    const USER_NAME: i32 = 5; // WTSUserName
+
+    #[link(name = "wtsapi32")]
+    extern "system" {
+        fn WTSEnumerateSessionsW(server: *mut c_void, reserved: u32, version: u32, list: *mut *mut SessionInfo, count: *mut u32) -> i32;
+        fn WTSQuerySessionInformationW(server: *mut c_void, id: u32, what: i32, buffer: *mut *mut u16, bytes: *mut u32) -> i32;
+        fn WTSFreeMemory(p: *mut c_void);
+        fn WTSDisconnectSession(server: *mut c_void, id: u32, wait: i32) -> i32;
+    }
+
+    fn user(id: u32) -> Option<String> {
+        let (mut buffer, mut bytes) = (std::ptr::null_mut(), 0u32);
+        // SAFETY: Windows allocates `buffer` (`bytes` long, UTF-16) only when it returns non-zero.
+        unsafe {
+            if WTSQuerySessionInformationW(std::ptr::null_mut(), id, USER_NAME, &mut buffer, &mut bytes) == 0 || buffer.is_null() {
+                return None;
+            }
+            let text = String::from_utf16_lossy(std::slice::from_raw_parts(buffer, bytes as usize / 2));
+            WTSFreeMemory(buffer.cast());
+            Some(text.trim_end_matches('\0').to_string()).filter(|u| !u.is_empty())
+        }
+    }
+
+    pub fn sessions() -> Vec<Session> {
+        let (mut list, mut count) = (std::ptr::null_mut(), 0u32);
+        // SAFETY: on success Windows allocates `count` entries at `list`, freed below.
+        unsafe {
+            if WTSEnumerateSessionsW(std::ptr::null_mut(), 0, 1, &mut list, &mut count) == 0 || list.is_null() {
+                return Vec::new();
+            }
+            let all: Vec<(u32, i32)> = std::slice::from_raw_parts(list, count as usize).iter().map(|s| (s.id, s.state)).collect();
+            WTSFreeMemory(list.cast());
+            all.into_iter().filter_map(|(id, state)| Some(Session { id: id.to_string(), user: user(id)?.to_ascii_lowercase(), active: state == ACTIVE })).collect()
+        }
+    }
+
+    pub fn disconnect(id: u32) {
+        // SAFETY: plain values; a null server means this computer.
+        unsafe { WTSDisconnectSession(std::ptr::null_mut(), id, 0) };
+    }
 }
 
 pub fn running(user: &str) -> Vec<(String, String)> {
@@ -172,15 +231,84 @@ pub fn close(user: &str, program: &str) {
 
 /// Disconnecting a session shows the lock screen (the user signs in again to continue).
 pub fn lock_session(id: &str) {
-    let _ = run("tsdiscon", &[id]);
+    if run("tsdiscon", &[id]).is_err() {
+        if let Ok(id) = id.parse() {
+            wts::disconnect(id);
+        }
+    }
 }
 
 pub fn is_admin_account(user: &str) -> bool {
-    run("net", &["localgroup", "Administrators"]).unwrap_or_default().lines().any(|l| l.trim().eq_ignore_ascii_case(user))
+    match run("net", &["localgroup", "Administrators"]) {
+        Ok(out) => out.lines().any(|l| l.trim().eq_ignore_ascii_case(user)),
+        // The group has another name on a Windows in another language: look it up by its number.
+        Err(_) => powershell("Get-LocalGroupMember -SID S-1-5-32-544 | ForEach-Object { $_.Name }")
+            .unwrap_or_default()
+            .lines()
+            .any(|l| l.trim().rsplit('\\').next().is_some_and(|n| n.eq_ignore_ascii_case(user))),
+    }
+}
+
+/// Windows' SYSTEMTIME: always the ordinary calendar, whatever the account's region uses.
+#[repr(C)]
+#[derive(Default)]
+struct SystemTime {
+    year: u16,
+    month: u16,
+    day_of_week: u16,
+    day: u16,
+    hour: u16,
+    minute: u16,
+    second: u16,
+    ms: u16,
+}
+
+#[link(name = "kernel32")]
+extern "system" {
+    fn GetLocalTime(t: *mut SystemTime);
+    fn GetSystemTime(t: *mut SystemTime);
+}
+
+/// The time here, and the same moment in UTC.
+fn times() -> (SystemTime, SystemTime) {
+    let (mut local, mut utc) = (SystemTime::default(), SystemTime::default());
+    // SAFETY: both only fill in the struct they're given.
+    unsafe {
+        GetLocalTime(&mut local);
+        GetSystemTime(&mut utc);
+    }
+    (local, utc)
 }
 
 pub fn local_clock() -> Option<(String, u16)> {
-    let out = powershell("Get-Date -Format 'yyyy-MM-dd HH mm'").ok()?;
-    let f: Vec<&str> = out.split_whitespace().collect();
-    Some((f.first()?.to_string(), f.get(1)?.parse::<u16>().ok()? * 60 + f.get(2)?.parse::<u16>().ok()?))
+    let (t, _) = times();
+    Some((format!("{:04}-{:02}-{:02}", t.year, t.month, t.day), t.hour * 60 + t.minute))
+}
+
+/// Seconds east of UTC right now.
+pub fn utc_offset() -> i64 {
+    let (l, u) = times();
+    let days = match (l.year, l.month, l.day).cmp(&(u.year, u.month, u.day)) {
+        std::cmp::Ordering::Greater => 1,
+        std::cmp::Ordering::Equal => 0,
+        std::cmp::Ordering::Less => -1,
+    };
+    let minutes = |t: &SystemTime| i64::from(t.hour) * 60 + i64::from(t.minute);
+    // Zones are whole quarters of an hour: rounding hides a minute that passed in between.
+    let m = days * 1440 + minutes(&l) - minutes(&u);
+    (m + 7).div_euclid(15) * 15 * 60
+}
+
+/// The account this runs as, from Windows (never from the environment).
+pub fn current_user() -> Option<String> {
+    #[link(name = "advapi32")]
+    extern "system" {
+        fn GetUserNameW(buffer: *mut u16, size: *mut u32) -> i32;
+    }
+    let mut buffer = [0u16; 257];
+    let mut size = buffer.len() as u32;
+    // SAFETY: Windows writes at most `size` characters and sets it to the length with the final 0.
+    let ok = unsafe { GetUserNameW(buffer.as_mut_ptr(), &mut size) } != 0;
+    let name = String::from_utf16_lossy(&buffer[..(size as usize).saturating_sub(1).min(buffer.len())]);
+    (ok && !name.is_empty()).then_some(name)
 }
