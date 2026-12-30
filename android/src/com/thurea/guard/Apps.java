@@ -36,7 +36,7 @@ final class Apps {
         "app-release\\.apk", "ed8859c55af311162658b94af982b9f091dcd27628d4de3486d1217ebf3c9935");
     static final App OBTAINIUM = new App("obtainium", "Obtainium", "dev.imranr.obtainium", "ImranR98/Obtainium",
         "app-release\\.apk", "b353601f6a1d5fd6603ae2f50be80cf301367b86b6ab8b1f66243da96cd57362");
-    static final App MICROG = new App("microg", "MicroG-RE", Pins.MICROG, "MorpheApp/MicroG-RE",
+    static final App MICROG = new App("microg", "MicroG-RE", Pins.MICROG, "MorpheApp/morphe-microg",
         "[^\"/]+\\.apk", Pins.MICROG_CERT);
     /** Same developer and key as MicroG-RE. */
     static final App MORPHE = new App("morphe", "Morphe Manager", "app.morphe.manager", "MorpheApp/morphe-manager",

@@ -43,7 +43,7 @@ own releases and never bundled into Thurea.
 |---|---|---|---|
 | Morphe patches | ad-free pinned YouTube / YouTube Music on Android, patched on the phone (signature checked) | MorpheApp, <https://github.com/MorpheApp/morphe-patches> | GPL-3.0 |
 | Morphe Patcher (inside Morphe Manager's release APK; loaded, never installed) | patching YouTube / YouTube Music on the phone | MorpheApp, <https://github.com/MorpheApp/morphe-manager> | GPL-3.0 |
-| MicroG-RE | Google sign-in for the patched apps | MorpheApp, <https://github.com/MorpheApp/MicroG-RE> | Apache-2.0 |
+| MicroG-RE | Google sign-in for the patched apps | MorpheApp, <https://github.com/MorpheApp/morphe-microg> | Apache-2.0 |
 | ReVanced patches | pinned Twitch on Android, patched on the phone (from <https://api.revanced.app>, signature checked) | ReVanced, <https://gitlab.com/ReVanced/revanced-patches> | GPL-3.0 |
 | ReVanced Patcher and Library (inside ReVanced Manager's release APK; loaded, never installed) | patching Twitch on the phone | ReVanced, <https://github.com/ReVanced/revanced-manager> | GPL-3.0 |
 | Helium browser | default browser on the Thurea Windows 11 ISO | imput, <https://github.com/imputnet/helium> | GPL-3.0 |

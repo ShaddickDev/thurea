@@ -29,6 +29,24 @@ Each release's section below is used as its GitHub release notes (`release/publi
 - **Android**: an app store download that was interrupted can be started again.
 - Windows: the verse of the day changes at your midnight, not at midnight UTC.
 
+### YouTube and Twitch update without getting in your way (Android)
+- **An update never closes the app you're watching.** A finished update waits until the app isn't on
+  screen (also not in a corner) and nothing is playing, then installs by itself.
+- **It saves your mobile data and battery**: updates start by themselves on Wi-Fi, with the battery
+  above 30% or charging. "Update now" starts one at any time.
+- **A new Pinned apps screen**: a live progress bar with the step and the megabytes, what each app is
+  waiting for in plain words, and Check now, Update now and Install now. It no longer flickers or
+  jumps while you read. The notification shows the same progress.
+- **Quieter**: an update that goes well sends no notification, and you hear about one that doesn't
+  only when it keeps failing.
+- **YouTube can sign in with the newest patches again.** Morphe moved Google sign-in to a new app,
+  MicroG 8, which the patches from 25 December on need. Thurea now installs it next to the old one,
+  also on phones where YouTube already lost its sign-in, and MicroG copies your accounts over. This
+  also fixes "MicroG-RE's release couldn't be read" when making YouTube for the first time. On a
+  child's phone a parent approves the new MicroG once, like any new app.
+- An update is never swapped for an older version by itself, which would remove your downloads.
+- An update cut off by a restart is picked up again, and Thurea's own update waits until patching is done.
+
 ## 1.1.9
 
 ### Harder to get around
