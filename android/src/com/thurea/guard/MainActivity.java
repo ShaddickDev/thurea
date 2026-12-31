@@ -246,11 +246,11 @@ public class MainActivity extends Activity {
         c.addView(icon, ilp);
         LinearLayout tx = Ui.column(this);
         String summary = s.lines.isEmpty() ? "Checking protection…"
-            : s.problems == 0 ? getString(R.string.protection_summary) : "Protection needs attention";
+            : s.problems == 0 ? getString(R.string.protection_summary) : "A few things need a look";
         TextView head = Ui.role(this, summary, Tokens.HEADLINE, Ui.TEXT);
         tx.addView(head);
         if (s.when > 0) tx.addView(Ui.text(this, "Checked " + android.text.format.DateUtils.getRelativeTimeSpanString(s.when)
-            + (s.problems == 0 ? ". Tap for details." : ". Tap to see what's wrong."), 13, Ui.MUTED), Ui.gapTop(this, 2));
+            + (s.problems == 0 ? ". Tap for details." : ". Tap to see what to do."), 13, Ui.MUTED), Ui.gapTop(this, 2));
         c.addView(tx, new LinearLayout.LayoutParams(0, Ui.WRAP, 1));
         c.addView(Ui.text(this, "›", 24, Ui.MUTED));
         c.setOnClickListener(v -> PageActivity.open(this, PageActivity.STATUS));

@@ -198,7 +198,10 @@ public class PageActivity extends Activity {
         } else if (nb == 0) {
             LinearLayout c = Ui.card(this);
             c.addView(Ui.title(this, "It's your choice", 17));
-            c.addView(Ui.text(this, "Thurea never adds a buddy by itself. Pick someone you trust (a friend, your spouse, a pastor). They hear only that something happened, so you can talk. Never what you looked at.", 14, Ui.MUTED), Ui.gapTop(this, 6));
+            c.addView(Ui.text(this, "Optional. Pick someone you trust. They hear that something happened, never what you looked at.\n\n"
+                + "1. Tap Add a buddy and type their name.\n"
+                + "2. Share the message Thurea makes.\n"
+                + "3. They install Thurea like any app and paste that message. Their phone is not reset.", 14, Ui.MUTED), Ui.gapTop(this, 6));
             if (joined) c.addView(Ui.button(this, "Add a buddy", true, Ui.ACCENT, add), Ui.gapTop(this, 14));
             else c.addView(Ui.text(this, "To have a buddy, set this phone up with Thurea on a computer first (Phones). You can still be someone else's buddy below.", 14, Ui.TEXT), Ui.gapTop(this, 12));
             col.addView(c);
@@ -1159,7 +1162,7 @@ public class PageActivity extends Activity {
     // ── Finish setup (after QR setup there's no computer: these steps happen here) ──
 
     private void setup() {
-        TextView intro = Ui.text(this, "A couple of minutes, once. Thurea is already protecting the phone; these steps finish the job.", 14, Ui.MUTED);
+        TextView intro = Ui.text(this, "Two short steps, once. Protection is already on; these finish setup. Filtering stays on either way.", 14, Ui.MUTED);
         intro.setPadding(Ui.dp(this, 6), 0, Ui.dp(this, 6), Ui.dp(this, 6));
         col.addView(intro);
 
@@ -1168,9 +1171,10 @@ public class PageActivity extends Activity {
         boolean on = Setup.helperOn(this);
         h.addView(Ui.title(this, on ? "✓ Thurea helper is on" : "Switch on the Thurea helper", 16));
         if (!on) {
-            h.addView(Ui.text(this, "It keeps other apps from installing apps and hides YouTube ads. Android only lets you switch it on:\n"
-                + "Installed apps (or Downloaded apps) → Thurea helper → On → Allow.\n\n"
-                + "Greyed out? Settings → Apps → Thurea → ⋮ (top right) → Allow restricted settings, then try again.", 14, Ui.MUTED), Ui.gapTop(this, 6));
+            h.addView(Ui.text(this, "This lets Thurea hide ads and block searches in apps. Android asks you to switch it on:\n"
+                + "1. Tap the button below.\n"
+                + "2. Open Installed apps (or Downloaded apps) → Thurea helper → On → Allow.\n\n"
+                + "If the switch is greyed out: Settings → Apps → Thurea → ⋮ → Allow restricted settings, then try again.", 14, Ui.MUTED), Ui.gapTop(this, 6));
             LinearLayout.LayoutParams blp = Ui.gapTop(this, 12);
             blp.width = Ui.WRAP;
             h.addView(Ui.button(this, "Open accessibility settings", true, Ui.ACCENT, () -> Setup.openHelperSettings(this)), blp);

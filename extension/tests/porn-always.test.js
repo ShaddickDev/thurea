@@ -90,6 +90,10 @@ test("porn words get the block page on search engines, social sites and Grok, no
   assert.ok(hit(list, "https://x.com/i/api/1.1/search/typeahead.json?q=porn", "xmlhttprequest"));
   // An adult topic still opens in AI Mode.
   assert.match(hit(list, "https://www.google.com/search?q=what+is+an+erection").action.redirect.regexSubstitution, /udm=50/);
+  // A sexual search word is checked as a whole, so "sex education" can still pass.
+  assert.match(hit(list, "https://www.google.com/search?q=sex").action.redirect.regexSubstitution, /search-check\.html/);
+  assert.match(hit(list, "https://www.google.com/search?q=vagina").action.redirect.regexSubstitution, /search-check\.html/);
+  assert.ok(hit(list, "https://www.google.com/search?q=dildo"));
 });
 
 test("porn inside a longer word goes to the search check, which the passed SFW search gets past", async () => {

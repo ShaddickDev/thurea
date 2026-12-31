@@ -4,6 +4,17 @@ Each release's section below is used as its GitHub release notes (`release/publi
 
 ## 1.1.10
 
+### Clearer protection, and sexual searches blocked
+- **Sexual search words are blocked on their own** (sex, sexy, vagina, penis, bj, joi, cei, cum,
+  ejaculation, dildo, and the same words spaced out or disguised), on search engines, social sites
+  and in-app search. Names and ordinary phrases already on the safe list (sex education, cum laude)
+  still pass.
+- **On Android a blocked search starts the app again** and the search is gone. The browser lockout
+  is unchanged: 5 minutes, then 10, 15…
+- **Calmer status and setup.** The window, trays, Android and the extension say whether the device
+  is protected in plainer words. Phone setup and adding a buddy are numbered steps. Filtering still
+  can't be switched off.
+
 ### Adding a buddy is easy
 - **Your buddy's phone needs no reset and no setup.** They install Thurea like any app, tap **Paste
   the invite**, and that's it. On a phone that's only someone's buddy, Thurea blocks nothing, changes

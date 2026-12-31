@@ -33,12 +33,13 @@ import java.util.regex.Pattern;
  *  • swipes past sponsored Shorts.
  * Used for the official YouTube app when it isn't pinned (the pinned one has ads removed inside it).
  *
- * Porn typed into any app (X, Grok, Reddit, TikTok, any search or chat box): the box is emptied
- * and the app is sent home, on every phone (an adult's too). The text is read only to decide that
- * (thurea_core::words, the same list as the browser) and never kept or sent anywhere. Password
- * boxes are never read. Search boxes are also read when an app comes to the front, and in X, Reddit
- * and Chrome as the screen changes, for searches made by tapping or still open. An app where porn
- * was blocked starts afresh when it is opened again. Otherwise only YouTube's screen is read.
+ * Porn typed into any app (X, Grok, Reddit, TikTok, any search or chat box): the box is emptied,
+ * the search is gone, and the app is started again from its first screen, on every phone (an
+ * adult's too). The text is read only to decide that (thurea_core::words, the same list as the
+ * browser) and never kept or sent anywhere. Password boxes are never read. Search boxes are also
+ * read when an app comes to the front, and in X, Reddit and Chrome as the screen changes, for
+ * searches made by tapping or still open. An app where porn was blocked starts afresh at once.
+ * Otherwise only YouTube's screen is read.
  * Policy.apply() switches the service on and back on if it's turned off.
  */
 public class HelperService extends AccessibilityService {
@@ -341,6 +342,7 @@ public class HelperService extends AccessibilityService {
         }
         performGlobalAction(GLOBAL_ACTION_HOME);
         blockedIn(typedIn);
+        restartBlocked(typedIn);
         return true;
     }
 
@@ -357,7 +359,7 @@ public class HelperService extends AccessibilityService {
         long now = SystemClock.elapsedRealtime();
         if (now - lastTypedBlock <= 3000) return;
         lastTypedBlock = now;
-        android.widget.Toast.makeText(this, "Thurea blocked a porn search.", android.widget.Toast.LENGTH_LONG).show();
+        android.widget.Toast.makeText(this, "That search is blocked. The app is starting again.", android.widget.Toast.LENGTH_LONG).show();
     }
 
     // ── X and Reddit ──
@@ -383,11 +385,11 @@ public class HelperService extends AccessibilityService {
         return false;
     }
 
-    // ── An app opened again ──
-    // Sending an app home leaves it as it was: opened again, it would show the search's results, and
-    // nothing is typed then. So an app where porn was blocked starts afresh the next time it's in
-    // front, and the search boxes of any app are read when it comes to the front. Only the app's
-    // name is remembered, never the search.
+    // ── An app started again ──
+    // After a blocked search the app is sent home, its process is stopped, and it is opened again
+    // at its first screen so the search and its results are gone. If that restart doesn't take,
+    // the next time the app is in front it is started afresh. Only the app's name is remembered,
+    // never the search.
     private static final String BLOCKED_IN = "blocked_in";
     private static final String CHROME = "com.android.chrome";
     private static final long SETTLE = 1500;           // the app is still closing until then
@@ -441,24 +443,34 @@ public class HelperService extends AccessibilityService {
             performGlobalAction(GLOBAL_ACTION_BACK);
             h.postDelayed(() -> performGlobalAction(GLOBAL_ACTION_HOME), 400);
             blockedIn(pkg);
+            restartBlocked(pkg);
         } catch (Exception ignored) {}
+    }
+
+    /** Stop the app and open it again at its first screen, with the blocked search gone. */
+    private void restartBlocked(String pkg) {
+        if (pkg == null || pkg.isEmpty()) return;
+        h.postDelayed(() -> {
+            try {
+                android.app.ActivityManager am = (android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE);
+                if (am != null) am.killBackgroundProcesses(pkg);
+            } catch (Exception ignored) {}
+            if (startAfresh(pkg) && toRestart().remove(pkg))
+                blockedPrefs().edit().putStringSet("apps", new java.util.HashSet<>(toRestart())).apply();
+        }, SETTLE);
     }
 
     /** Opens the app at its first screen, everything it had open closed. */
     private boolean startAfresh(String pkg) {
         try {
-            android.content.Intent i;
-            if (CHROME.equals(pkg)) {
-                // Chrome brings its tabs back by itself: load Google in the open tab instead
-                // (its own name as the sender means "this tab").
+            android.content.Intent i = getPackageManager().getLaunchIntentForPackage(pkg);
+            if (i == null && CHROME.equals(pkg)) {
                 i = new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://www.google.com/")).setPackage(pkg);
                 i.putExtra(android.provider.Browser.EXTRA_APPLICATION_ID, pkg);
-                i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
-            } else {
-                i = getPackageManager().getLaunchIntentForPackage(pkg);
-                if (i == null) return false;
-                i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK);
             }
+            if (i == null) return false;
+            i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK
+                | android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP);
             startActivity(i);
             return true;
         } catch (Exception e) { return false; }

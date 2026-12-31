@@ -159,7 +159,7 @@ namespace Thurea
                 s.Known = true;
                 var age = DateTime.Now - s.At;
                 if (age > TimeSpan.FromMinutes(15)) { s.Ok = false; s.Line = "Not checked for " + (int)age.TotalMinutes + " minutes"; }
-                else s.Line = s.Ok ? "Your Device is protected by Thurea" : "Not fully protected: Thurea is putting it back";
+                else s.Line = s.Ok ? "This computer is protected" : "Protection needs a look: Thurea is putting it back";
             }
             catch (Exception) { s.Line = "Thurea isn't reporting (is it installed?)"; }
             return s;
@@ -1248,8 +1248,9 @@ namespace Thurea
             Controls.Add(title);
             pic.Bounds = new Rectangle(90, 96, 340, 340);
             Controls.Add(pic);
-            var steps = Theme.Label("On a new or factory-reset Android phone, tap the same spot on the first Welcome screen 6 times, then scan this code. "
-                + "The phone downloads Thurea from this PC (same network), checks it, and Thurea becomes its device owner before the home screen appears.", 10f, Theme.Text);
+            var steps = Theme.Label("1. Use a new phone, or reset one first (a reset erases that phone).\n"
+                + "2. On the first Welcome screen, tap the same spot 6 times.\n"
+                + "3. Scan this code. Thurea installs from this PC and protects the phone before the home screen. Filtering can't be switched off.", 10f, Theme.Text);
             steps.TextAlign = ContentAlignment.TopCenter; steps.Bounds = new Rectangle(24, 446, 472, 84);
             Controls.Add(steps);
             progress.TextAlign = ContentAlignment.TopCenter; progress.Bounds = new Rectangle(24, 532, 472, 40);
@@ -1285,9 +1286,9 @@ namespace Thurea
             keepProgress.TextAlign = ContentAlignment.TopCenter; keepProgress.Bounds = new Rectangle(24, 300, 472, 48);
             keepPanel.Controls.Add(keepProgress);
             var keepSteps = Theme.Label(
-                "1.  On the phone: Settings > About phone > tap Build number 7 times. (Or plug it in by USB with USB debugging on, and skip to 3.)\n\n"
-              + "2.  Settings > System > Developer options > Wireless debugging: on > Pair device with QR code.\n\n"
-              + "3.  Scan this code. Thurea installs over Wi-Fi, signs your accounts out for a moment (Android needs that once), takes charge of the phone, then signs you back in.", 10f, Theme.Text);
+                "1.  On the phone: Settings > About phone > tap Build number 7 times. Or plug it in by USB and skip to 3.\n\n"
+              + "2.  Settings > System > Developer options > Wireless debugging > Pair device with QR code.\n\n"
+              + "3.  Scan this code. Nothing is erased. You sign back in on the phone. Thurea then stays in charge, and filtering can't be switched off.", 10f, Theme.Text);
             keepSteps.Bounds = new Rectangle(40, 354, 440, 190);
             keepPanel.Controls.Add(keepSteps);
             var keepNote = Theme.Label("Nothing on the phone is erased: apps, photos and settings stay. You enter passwords on the phone; Thurea never types or sees them. "

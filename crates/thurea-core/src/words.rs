@@ -2,12 +2,14 @@
 //! (extension/adult-words.js), for text typed into apps where there's no browser in between: X,
 //! Grok, Reddit, TikTok and any other app's search or chat box on the phone.
 //!
-//! * Porn words count on their own ("porn", "pornhub", "nsfw"), also inside a longer word
-//!   ("pornstar", "hotporn", "hentaihaven"), spaced out ("p o r n") or disguised ("p0rn", "pr0n").
+//! * Porn words count on their own ("porn", "pornhub", "nsfw", "sex", "cum"), also inside a longer
+//!   word ("pornstar", "hotporn", "hentaihaven"), spaced out ("p o r n", "s e x") or disguised
+//!   ("p0rn", "pr0n", "s3x").
 //! * SFW compounds pass: Reddit's SFW Porn Network and hashtags (foodporn, unixporn, earthporn).
-//! * Words that are also names or ordinary words ("dick", "cum", "tits", "escort") count only in
-//!   context: next to another such word or a hint word ("big tits", "sex video"). Names and
-//!   phrases (Moby Dick, cum laude, Ford Escort, Shaddick) never count.
+//! * Names and ordinary phrases that contain a search word (sex education, cum laude, Moby Dick)
+//!   are taken out first and still pass.
+//! * Other words that are also names ("dick", "tits", "escort") count only in context: next to
+//!   another such word or a hint word ("big tits", "naked girls").
 //! * Escort, massage and hook-up words don't count on an adult's device (`services`); porn does.
 //!
 //! Every account and mode is the same: an adult's, a child's, and a single adult on their own.
@@ -38,7 +40,10 @@ const PORN: &str = concat!("porn|porno|porns|pornhub|xvideos|xnxx|xhamster|redtu
     "milf|nsfw|hentai|rule34|boobs|titties|blowjob|handjob|cumshot|creampie|camgirl|camgirls|",
     "bdsm|femdom|fetish|stripchat|chaturbate|bukkake|gangbang|threesome|deepthroat|",
     "erotic|erotica|upskirt|downblouse|sexting|camsex|webcamsex|playboy|brazzers|bangbros|",
-    "joi|jois|cei|gooning|gooner|gooners");
+    "joi|jois|cei|gooning|gooner|gooners|",
+    // Sexual searches: one is enough, in every app's search.
+    "sex|sexy|sexo|sexe|vagina|vaginal|vaginas|penis|penises|bj|bjs|cum|cums|ejaculation|ejaculations|ejaculate|ejaculates|",
+    "dildo|dildos");
 // Porn only in context.
 const PAIR: &str = concat!("sex|sexy|nude|nudes|naked|tits|pussy|fuck|fucking|fucked|cock|cocks|dick|dicks|anal|cum|",
     "escort|escorts|squirt|squirting|jav|nipples|topless|lingerie|thong|hookup|",
@@ -68,7 +73,8 @@ const SAFE_PORN: &str = concat!("food|earth|unix|city|sky|space|water|fire|villa
 const SAFE_WORDS: &str = "pornic|pornichet|xxxtentacion";
 // Porn wherever they are inside a word, and words that start one.
 const STRONG_IN: &str = concat!("pornhub|xvideo|xnxx|xhamster|redtube|youporn|spankbang|onlyfans|fansly|hentai|chaturbate|",
-    "stripchat|brazzers|bangbros|rule34|camgirl|camsex|blowjob|handjob|cumshot|creampie|bukkake|gangbang|deepthroat");
+    "stripchat|brazzers|bangbros|rule34|camgirl|camsex|blowjob|handjob|cumshot|creampie|bukkake|gangbang|deepthroat|",
+    "vagina|penis|dildo|ejaculat");
 const STRONG_START: &str = "xxx|sexvid|sexcam|sextape|sexchat|freesex|livesex|nudepic|nudevid|nsfw";
 // Names and ordinary phrases that contain a context word.
 const SAFE_PHRASES: &str = concat!("moby dick|dick van dyke|philip k dick|dick tracy|dick whittington|dick turpin|",
@@ -294,9 +300,9 @@ fn classify_text(text: &str, services: bool, feed: Feed) -> Kind {
     if feed_porn(&toks, feed) {
         return Kind::Porn;
     }
-    // "p o r n", "p.o.r.n"
+    // "p o r n", "p.o.r.n", and other always-block words spaced out ("s e x", "c u m").
     let spaced = toks.windows(4).any(|w| w[0] == "p" && (w[1] == "o" || w[1] == "0") && w[2] == "r" && w[3] == "n");
-    if spaced || toks.iter().any(|t| pornish(t)) {
+    if spaced || toks.iter().any(|t| pornish(t)) || spaced_porn(&toks) {
         return Kind::Porn;
     }
     for t in &toks {
@@ -337,6 +343,23 @@ fn finished_words(text: &str) -> &str {
     text.trim_end_matches(|c: char| c.is_alphanumeric() || c == '*')
 }
 
+/// Single letters in a row that spell an always-block word ("s e x", "b j").
+fn spaced_porn(toks: &[String]) -> bool {
+    let mut run = String::new();
+    let hit = |run: &str| run.len() >= 2 && has(PORN, run);
+    for t in toks {
+        if t.len() == 1 && t.chars().all(char::is_alphabetic) {
+            run.push_str(t);
+        } else {
+            if hit(&run) {
+                return true;
+            }
+            run.clear();
+        }
+    }
+    hit(&run)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -348,7 +371,8 @@ mod tests {
             "PORN", "p0rn", "pr0n", "p o r n", "p.o.r.n", "p*rn", "pooorn", "#porn", "r/porn", "grok make porn", "porn ai",
             "x porn", "food porn", "xxxvideos", "sexvideo", "hentaihaven", "freeonlyfans", "nsfw", "escort porn",
             "massageporn", "big tits", "fuck dick", "sex video", "naked girls", "d1ck fuuuck", "f*ck d*ck", "joi",
-            "asmr countdown", "jerk off instructions"] {
+            "asmr countdown", "jerk off instructions", "sex", "sexy", "vagina", "penis", "bj", "cum", "ejaculation", "dildo",
+            "s e x", "s.e.x", "c u m", "s3x", "what is a vagina"] {
             assert_eq!(classify(q, false), P, "{q}");
             assert_eq!(classify(q, true), P, "{q} (adult)");
         }
@@ -361,7 +385,7 @@ mod tests {
             "Dick Van Dyke", "Philip K. Dick", "magna cum laude", "blue tits", "Ford Escort", "pussy cat", "Sussex", "Middlesex",
             "Scunthorpe", "analysis", "cocktail", "Hancock", "Dickens", "titanic", "apron", "pronounce", "prone", "popcorn",
             "Pornic", "XXXTentacion", "asmr sleep", "countdown timer", "lawn edging", "jerk chicken", "dicks", "java jav",
-            "hookup wire", "sex of my baby", "join", "hello world", ""] {
+            "hookup wire", "sex of my baby", "sex education", "same sex", "join", "hello world", ""] {
             assert_eq!(classify(q, false), Kind::None, "{q}");
         }
     }
@@ -371,6 +395,8 @@ mod tests {
         assert_eq!(classify("sexual health", false), Kind::Topic);
         assert_eq!(classify("what is an erection", false), Kind::Topic);
         assert_eq!(classify("penis dick", false), P);
+        assert_eq!(classify("penis", false), P);
+        assert_eq!(classify("vagina", false), P);
     }
 
     #[test]
@@ -405,6 +431,7 @@ mod tests {
         assert_eq!(classify_feed("nudes", false, false, false), Kind::None);
         // Elsewhere nothing changed.
         assert_eq!(classify("nudes", false), Kind::None);
+        assert_eq!(classify("sex", false), P);
     }
 
     #[test]

@@ -25,10 +25,10 @@ block nsfw_gifs
 block filter:nsfw
 block sex video
 block порно
-sent sex
-sent Sexy
-sent #sex
-sent r/sex
+block sex
+block Sexy
+block #sex
+block r/sex
 sent nude
 sent naked
 sent tits
@@ -36,7 +36,7 @@ sent pussy
 sent cock
 sent dick
 sent anal
-sent cum
+block cum
 sent ass
 sent big ass
 sent the best ass

@@ -116,7 +116,9 @@ chrome.runtime.onMessage.addListener((msg, sender) => {
 // ── Porn searches ──
 // Word lists: adult-words.js. Words that are also names ("Dick", "Moby Dick") or ordinary words
 // (cum laude, blue tits) only count in context, so those searches go through search-check.html.
-const PB_WORDS = thureaAdult.porn, PB_TOPIC_WORDS = thureaAdult.topic, PB_PAIR_WORDS = thureaAdult.pair;
+const PB_WORDS = thureaAdult.porn.filter(w => !thureaAdult.pair.includes(w) && !thureaAdult.topic.includes(w));
+const PB_CHECK_WORDS = thureaAdult.porn.filter(w => thureaAdult.pair.includes(w) || thureaAdult.topic.includes(w));
+const PB_TOPIC_WORDS = thureaAdult.topic.filter(w => !thureaAdult.porn.includes(w)), PB_PAIR_WORDS = thureaAdult.pair;
 // Search engines: an adult search opens in Google AI Mode (Gemini, filtered) instead of results.
 const PB_ENGINE_DOMAINS = ["google.com", "google.co.uk", "google.ch", "google.de", "google.fr", "google.nl", "google.ie", "google.ca",
   "google.com.au", "google.es", "google.it", "google.at", "google.be", "google.se", "google.no", "google.dk", "google.pl", "google.pt",
@@ -162,7 +164,7 @@ async function syncPornSearch() {
     condition: { regexFilter: pbInside(words), isUrlFilterCaseSensitive: false,
       requestDomains: [...PB_ENGINE_DOMAINS, ...PB_SOCIAL_DOMAINS], resourceTypes: ["main_frame"] } });
   // A search with a context word is checked as a whole first (search-check.js decides).
-  const pairRule = (words, id) => ({ id, priority: 21,
+  const pairRule = (words, id) => ({ id, priority: 22,
     action: { type: "redirect", redirect: { regexSubstitution: chrome.runtime.getURL("search-check.html") + "#\\0" } },
     condition: { regexFilter: pbWhole(words), isUrlFilterCaseSensitive: false,
       requestDomains: [...PB_ENGINE_DOMAINS, ...PB_SOCIAL_DOMAINS], resourceTypes: ["main_frame"] } });
@@ -187,7 +189,7 @@ async function syncPornSearch() {
   await install(chunk(pbStretch(thureaAdult.compound), 4), anyRule, PB_ANY_FIRST, PB_ANY_LAST);
   // Context words, and any word with numbers or * among its letters ("d1ck", "p0rn", "f*ck"):
   // search-check.html reads those with obscenity, which knows the disguised spellings.
-  await install([[thureaAdult.disguised], ...chunk(pbStretch(PB_PAIR_WORDS), 2)], pairRule, PB_PAIR_FIRST, PB_PAIR_LAST);
+  await install([[thureaAdult.disguised], ...chunk(pbStretch(PB_PAIR_WORDS), 2), ...chunk(pbStretch(PB_CHECK_WORDS), 2)], pairRule, PB_PAIR_FIRST, PB_PAIR_LAST);
   const aiAllow = { id: PB_AI_ALLOW, priority: 30, action: { type: "allow" },
     condition: { regexFilter: "^https://www\\.google\\.[a-z.]+/search\\?(?:[^#]*&)?udm=50(?:[&#]|$)", resourceTypes: ["main_frame"] } };
   const rules = [aiAllow];

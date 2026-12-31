@@ -1,8 +1,9 @@
-// A search containing a word that is only sometimes adult ("dick", "cum", "tits", "escort"...)
+// A search containing a word that needs the whole query ("dick", "sex", "tits", "escort"...)
 // lands here first (pornblock-bg.js). The whole search decides where it goes:
-//  - porn in context ("fuck dick", "big tits"), or "porn" inside a word ("pornstar") → block page
+//  - a sexual search word ("sex", "cum") or porn in context ("fuck dick", "big tits"), or
+//    "porn" inside a word ("pornstar") → block page
 //  - an adult topic ("sexual health") on a search engine → Google AI Mode
-//  - a name or an ordinary search ("Moby Dick", "cum laude", "Luke Shaddick") → the search itself,
+//  - a name or an ordinary search ("Moby Dick", "sex education", "Luke Shaddick") → the search itself,
 //    with that word's last letter percent-encoded ("dic%6B") so the same rule doesn't catch it again.
 //    Sites decode it back to the same search; SafeSearch is still forced on.
 (() => {

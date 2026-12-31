@@ -469,7 +469,7 @@ function render() {
   const head = (title, sub) => h("div.page-head", h("h1", title), sub ? h("p", sub) : null);
   if (r === "home") { app.replaceChildren(...homePage(s, hm)); return; }
   if (r === "downloads") { app.replaceChildren(head("Downloads", "Save a video or its sound, from YouTube and most sites."), ...downloadsPage()); return; }
-  if (r === "phone" || r === "newphone") { app.replaceChildren(head("Set up a phone", "Put Thurea on an Android phone with one QR scan."), ...phonePage(r === "newphone" ? "reset" : "keep")); return; }
+  if (r === "phone" || r === "newphone") { app.replaceChildren(head("Set up a phone", "Three steps. Filtering stays on, and the phone can't switch it off."), ...phonePage(r === "newphone" ? "reset" : "keep")); return; }
   if (r === "settings") { app.replaceChildren(head("Settings"), ...settingsPage(s, hm, setup)); return; }
   if (r === "buddy") { app.replaceChildren(head("Buddy", "Someone you trust hears when something happens. Never what you looked at."), ...buddyPage(s)); return; }
   if (r.startsWith("preview/")) { app.replaceChildren(head("Preview", "What the Family page shows a computer that isn't set up yet. Nothing here is saved."), ...previewPage(r.slice(8))); return; }
@@ -498,10 +498,10 @@ function homePage(s, hm) {
   const ok = st.state === "ok";
   const animate = !played && p.animation !== false; played = true;
   // The one thing that matters most comes first and biggest: is this computer protected?
-  const title = ok ? "This computer is protected" : st.state === "degraded" ? "Not fully protected"
+  const title = ok ? "This computer is protected" : st.state === "degraded" ? "Protection needs a look"
     : st.state === "stale" ? "Protection hasn't been checked lately" : st.state === "unknown" ? "Thurea isn't running" : "Checking protection…";
   const mins = Math.round((st.age || 0) / 60);
-  const line = ok ? `Checked ${mins < 1 ? "just now" : mins + " min ago"}. Thurea checks and re-applies by itself every 5 minutes.` : (st.line || "");
+  const line = ok ? `Checked ${mins < 1 ? "just now" : mins + " min ago"}. Thurea checks and puts protection back by itself every 5 minutes.` : (st.line || "");
   const out = [h("div.card.hello" + (ok ? ".ok" : st.state ? ".warn" : ""), logo(animate),
     h("div.grow", h("h1.big", title), h("div.line" + (ok || !line ? "" : ".bad"), { role: "status" }, line)),
     btn(ok ? "Re-apply now" : "Fix it now", { cls: ok ? "" : "primary", icon: "shield" }, b => apiPost("reapply", {}, b)))];
@@ -547,7 +547,8 @@ function buddyPage(s) {
     row("check", "Never what you looked at", "No sites, searches, page titles, screenshots or app lists ever leave your device. You see everything they're told.", null, { tone: "good" }));
   if (!buddies.length) {
     out.push(h("div.card.pad", h("div", { style: "font-weight:600;font-size:17px" }, "It's your choice"),
-      h("p.muted", { style: "margin:6px 0 14px" }, "Thurea never adds a buddy by itself. Pick someone you trust (a friend, your spouse, a pastor) and they'll hear only that something happened, so you can talk."),
+      h("p.muted", { style: "margin:6px 0 14px" }, "Optional. Pick someone you trust. They hear that something happened, never what you looked at."),
+      h("ol.steps", h("li", "Add their name."), h("li", "Send them the message Thurea makes."), h("li", "They install Thurea like any app and paste it. Their phone is not reset.")),
       btn("Add a buddy", { cls: "primary", icon: "plus" }, () => addBuddy(b))));
     out.push(h("h2", "What a buddy hears"), hearList);
   } else {
@@ -663,12 +664,12 @@ function phonePage(mode) {
   const wifi = h("input", { type: "checkbox", role: "switch", "aria-label": "Include this computer's Wi-Fi" }); wifi.checked = phoneWifi;
   wifi.addEventListener("change", () => { phoneWifi = wifi.checked; start(); });
   const steps = mode === "keep"
-    ? h("ol.steps.phone-steps", h("li", "On the phone: Settings → About phone → tap Build number 7 times. (Or plug it in by USB with USB debugging on, and skip to step 3.)"),
-        h("li", "Settings → System → Developer options → Wireless debugging: on → Pair device with QR code."),
-        h("li", "Scan this code. Thurea installs over Wi-Fi, signs your accounts out for a moment (Android needs that once), takes charge, then signs you back in. Nothing is erased; you enter passwords on the phone."))
-    : h("ol.steps.phone-steps", h("li", "Start with a new phone, or factory-reset it (this erases it)."),
+    ? h("ol.steps.phone-steps", h("li", "On the phone: Settings → About phone → tap Build number 7 times. Or plug it in by USB and skip to step 3."),
+        h("li", "Settings → System → Developer options → Wireless debugging → Pair device with QR code."),
+        h("li", "Scan this code. Nothing is erased. Android asks once to sign accounts out; you sign back in on the phone. Thurea then stays in charge, and filtering can't be switched off."))
+    : h("ol.steps.phone-steps", h("li", "Use a new phone, or reset one first. A reset erases that phone."),
         h("li", "On the first Welcome screen, tap the same spot 6 times. A scanner opens."),
-        h("li", "Scan this code. The phone installs Thurea from this computer, and Thurea is in charge before the home screen appears."));
+        h("li", "Scan this code. Thurea installs from this computer and protects the phone before the home screen. Filtering can't be switched off."));
   let drawn = false, gen = 0;
   async function poll() {
     if (!phoneOn || gen !== phoneGen) return;

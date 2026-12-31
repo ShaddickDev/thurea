@@ -21,6 +21,7 @@ test("X and Reddit: one-word porn searches count, ordinary searches don't", () =
   }
   assert.strictEqual(classify("escorts", { feed: true, services: true }), "");
   assert.strictEqual(classify("nudes"), "", "other sites as before");
+  assert.strictEqual(classify("sex"), "porn", "sex is blocked on every site");
 });
 
 test("invisible characters and other alphabets count everywhere", () => {
@@ -77,7 +78,7 @@ test("requests: X's search counts, its suggestions at every letter only for fini
   assert.ok(blocked(x("sex")));
   assert.ok(blocked(x("nudes")));
   assert.ok(!blocked(x("sex education")));
-  assert.ok(!blocked("https://x.com/i/api/1.1/search/typeahead.json?q=sex"));
+  assert.ok(blocked("https://x.com/i/api/1.1/search/typeahead.json?q=sex"));
   assert.ok(blocked("https://x.com/i/api/1.1/search/typeahead.json?q=nudes"));
   assert.ok(blocked("https://www.reddit.com/search/?q=tits", "main_frame"));
   assert.ok(!blocked("https://www.youtube.com/results?search_query=tits", "main_frame"));

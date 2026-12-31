@@ -102,7 +102,7 @@ pub fn desktop_status() -> serde_json::Value {
         let n = v["extensionMissing"].as_array().map_or(0, Vec::len).max(1);
         ("degraded", format!("The Thurea extension isn't in {n} browser profile{} yet: close and reopen that browser", if n == 1 { "" } else { "s" }))
     } else {
-        ("degraded", "Not fully protected: Thurea is putting it back".to_string())
+        ("degraded", "Protection needs a look: Thurea is putting it back".to_string())
     };
     v["state"] = state.into();
     v["line"] = line.into();
