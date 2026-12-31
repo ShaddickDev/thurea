@@ -212,10 +212,22 @@ globalThis.thureaAdult ||= (() => {
   // A word with numbers or * among its letters, as a regex for the search rules ("d1ck", "p0rn",
   // "f*ck"; also innocent ones like "w3schools", which search-check.html lets through).
   const disguised = "[a-z0-9*]*[a-z][0-9*]+[a-z][a-z0-9*]*";
+  // Image-result pages. An adult or anatomy image search is blocked; it is not an ordinary search.
+  const imageSearch = url => {
+    try {
+      const u = new URL(url), p = u.searchParams, path = u.pathname;
+      return p.get("tbm") === "isch" || p.get("udm") === "2" || p.get("ia") === "images" || p.get("iax") === "images"
+        || /\/images(?:\/|$)/i.test(path);
+    } catch { return false; }
+  };
+  // Anatomy searches are not an allowance: the words stay classified as they are. Images on
+  // those result pages are covered, and the image tab is blocked.
+  const anatomy = text => /\b(?:anatomy|anatomical|reproductive|genitalia)\b/i.test(String(text || ""));
+  const cover = (text, opts) => !!classify(text, opts) || anatomy(text);
   return { porn, pair, hints, topic, services, safePorn: SAFE_PORN, safeWords: SAFE_WORDS, strongIn: STRONG_IN, strongStart: STRONG_START,
     compound: ["porn", ...STRONG_IN, ...STRONG_START],
     feedLists: { FEED_PORN, FEED_IN, SOLO, FEED_HINTS, FILLER, FOREIGN },
-    words, classify, isFeed, feedPath, disguised };
+    words, classify, isFeed, feedPath, disguised, imageSearch, anatomy, cover };
 })();
 
 // The same address with its search parameters made invisible to the search rules, which look

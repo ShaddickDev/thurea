@@ -158,15 +158,16 @@ async function syncPornSearch() {
   const engineRule = (words, id) => ({ id, priority: 21,
     action: { type: "redirect", redirect: { regexSubstitution: "https://www.google.com/search?q=\\1&udm=50&safe=active" } },
     condition: { regexFilter: pbCapture(words), isUrlFilterCaseSensitive: false, requestDomains: PB_ENGINE_DOMAINS, resourceTypes: ["main_frame"] } });
-  const socialRule = (words, id) => ({ id, priority: 21,
+  const socialRule = (words, id) => ({ id, priority: 31,
     action: { type: "redirect", redirect: { extensionPath: "/porn-block.html" } },
     condition: { regexFilter: pbRegex(words), isUrlFilterCaseSensitive: false, requestDomains: [...PB_ENGINE_DOMAINS, ...PB_SOCIAL_DOMAINS], resourceTypes: ["main_frame", "sub_frame", "xmlhttprequest"] } });
-  const anyRule = (words, id) => ({ id, priority: 21,
+  const anyRule = (words, id) => ({ id, priority: 31,
     action: { type: "redirect", redirect: { regexSubstitution: chrome.runtime.getURL("search-check.html") + "#\\0" } },
     condition: { regexFilter: pbInside(words), isUrlFilterCaseSensitive: false,
       requestDomains: [...PB_ENGINE_DOMAINS, ...PB_SOCIAL_DOMAINS], resourceTypes: ["main_frame"] } });
   // A search with a context word is checked as a whole first (search-check.js decides).
-  const pairRule = (words, id) => ({ id, priority: 22,
+  // Above the AI Mode allow (30), so a porn query opened as AI Mode is still checked.
+  const pairRule = (words, id) => ({ id, priority: 31,
     action: { type: "redirect", redirect: { regexSubstitution: chrome.runtime.getURL("search-check.html") + "#\\0" } },
     condition: { regexFilter: pbWhole(words), isUrlFilterCaseSensitive: false,
       requestDomains: [...PB_ENGINE_DOMAINS, ...PB_SOCIAL_DOMAINS], resourceTypes: ["main_frame"] } });
@@ -192,6 +193,23 @@ async function syncPornSearch() {
   // Context words, and any word with numbers or * among its letters ("d1ck", "p0rn", "f*ck"):
   // search-check.html reads those with obscenity, which knows the disguised spellings.
   await install([[thureaAdult.disguised], ...chunk(pbStretch(PB_PAIR_WORDS), 2), ...chunk(pbStretch(PB_CHECK_WORDS), 2)], pairRule, PB_PAIR_FIRST, PB_PAIR_LAST);
+  // Image searches of those words, adult topics, and anatomy go to the search check, which
+  // blocks the image tab. A name such as "Moby Dick" is still read as a whole and can pass.
+  const imageWords = [...new Set([...PB_WORDS, ...PB_CHECK_WORDS, ...PB_PAIR_WORDS, ...PB_TOPIC_WORDS,
+    "anatomy", "anatomical", "reproductive", "genitalia"])];
+  const pbImage = words => {
+    const w = `(?:${words.join("|")})`;
+    // The query word may already have consumed the "&" before the image flag, so the flag
+    // can follow that "&" or stand on its own.
+    const img = `(?:/images(?:/|$|\\?)|(?:[?&])?(?:tbm=isch|udm=2|ia=images|iax=images)(?:[=&]|$))`;
+    const q = `(?:[?&](?:q|p|query|text|search_query)=[^&#]*(?:\\+|%20|%22|%2b|-)?${w}(?:[+&#-]|%20|%22|%2b|%3f|%21|$))`;
+    return `^https?://[^#]*(?:${img}[^#]*${q}|${q}[^#]*${img}).*$`;
+  };
+  const imageRule = (words, id) => ({ id, priority: 31,
+    action: { type: "redirect", redirect: { regexSubstitution: chrome.runtime.getURL("search-check.html") + "#\\0" } },
+    condition: { regexFilter: pbImage(pbStretch(words)), isUrlFilterCaseSensitive: false,
+      requestDomains: PB_ENGINE_DOMAINS, resourceTypes: ["main_frame"] } });
+  await install(chunk(imageWords, 6), imageRule, PB_SEARCH_FIRST, PB_SEARCH_LAST);
   const aiAllow = { id: PB_AI_ALLOW, priority: 30, action: { type: "allow" },
     condition: { regexFilter: "^https://www\\.google\\.[a-z.]+/search\\?(?:[^#]*&)?udm=50(?:[&#]|$)", resourceTypes: ["main_frame"] } };
   const rules = [aiAllow];
@@ -276,7 +294,14 @@ chrome.webRequest.onBeforeRequest.addListener(d => {
   // On X and Reddit more counts (opts.feed). Their suggestions are asked for at every letter, so
   // only a page load or X's own search request is a finished search.
   const feed = thureaAdult.isFeed(host) && (d.type === "main_frame" || /\/SearchTimeline\b/.test(d.url) ? true : "typing");
-  if (thureaAdult.classify(pbQueryOf(d.url), { services: pbServices, feed }) !== "porn") return;
+  const query = pbQueryOf(d.url);
+  const kind = thureaAdult.classify(query, { services: pbServices, feed });
+  if (kind !== "porn") {
+    // An adult-topic or anatomy image search is blocked. It is not a porn search, so it does not lock.
+    if (d.type === "main_frame" && thureaAdult.imageSearch(d.url) && (kind === "topic" || thureaAdult.anatomy(query)))
+      chrome.tabs.update(d.tabId, { url: chrome.runtime.getURL("porn-block.html") }).catch(() => {});
+    return;
+  }
   lockStrike().catch(e => thureaError("lockout", e));
   forgetBlockedSearch(d.tabId, d.url).catch(e => thureaError("porn search", e));
   if (d.type !== "main_frame") chrome.tabs.update(d.tabId, { url: chrome.runtime.getURL("porn-block.html") }).catch(() => {});
@@ -299,7 +324,8 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
 // blur.js asks whether a search is adult ("porn", "topic" or "").
 chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
   if (msg.type !== "adult:classify" || typeof msg.text !== "string") return;
-  reply({ kind: thureaAdult.classify(msg.text.slice(0, 2000), { services: pbServices }) });
+  const text = msg.text.slice(0, 2000);
+  reply({ kind: thureaAdult.classify(text, { services: pbServices }), cover: thureaAdult.cover(text, { services: pbServices }) });
 });
 
 // ── Is this host an adult site? (for blur.js: images from / linking to adult sites) ──

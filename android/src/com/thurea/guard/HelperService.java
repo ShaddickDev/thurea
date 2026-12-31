@@ -343,6 +343,24 @@ public class HelperService extends AccessibilityService {
         return true;
     }
 
+    private static boolean imageSearch(android.net.Uri u) {
+        String path = u.getPath() == null ? "" : u.getPath();
+        String tbm = u.getQueryParameter("tbm"), udm = u.getQueryParameter("udm");
+        String ia = u.getQueryParameter("ia"), iax = u.getQueryParameter("iax");
+        return "isch".equals(tbm) || "2".equals(udm) || "images".equals(ia) || "images".equals(iax)
+            || path.matches("(?i).*/images(?:/.*)?");
+    }
+
+    /** Topic or anatomy image search. Text searches of those words are unchanged. */
+    private boolean adultImage(String text) {
+        if (text == null || text.trim().isEmpty()) return false;
+        if (text.matches("(?i).*\\b(anatomy|anatomical|reproductive|genitalia)\\b.*")) return true;
+        boolean services = !FamilyMode.prefs(this).getBoolean("child", false);
+        String t = text.length() > 2000 ? text.substring(0, 2000) : text;
+        try { return "topic".equals(Native.adultText(t, services, true)); }
+        catch (Throwable ignored) { return false; }
+    }
+
     private boolean isPorn(String text, boolean feed, boolean finished, boolean sent) {
         if (text == null || text.trim().isEmpty()) return false;
         // Escort and massage searches pass on an adult's phone; porn is blocked on every phone.
@@ -554,8 +572,12 @@ public class HelperService extends AccessibilityService {
         try {
             android.net.Uri u = android.net.Uri.parse(address.contains("://") ? address : "https://" + address);
             boolean feed = FEED_SITE.matcher(address.trim()).matches();
-            for (String k : new String[]{ "q", "p", "query", "text", "search_query" })
-                if (isPorn(u.getQueryParameter(k), feed, true, true)) return true;
+            for (String k : new String[]{ "q", "p", "query", "text", "search_query" }) {
+                String q = u.getQueryParameter(k);
+                if (isPorn(q, feed, true, true)) return true;
+                // An image search of an adult topic or of anatomy is blocked. The words stay as they are.
+                if (imageSearch(u) && adultImage(q)) return true;
+            }
             java.util.List<String> path = u.getPathSegments();
             if (!feed || path.size() < 2) return false;
             // X's hashtags, and Reddit's communities by name (r/sex alone is no search).
