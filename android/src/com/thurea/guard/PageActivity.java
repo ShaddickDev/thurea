@@ -1172,7 +1172,10 @@ public class PageActivity extends Activity {
         hero.setPadding(Ui.dp(this, 22), Ui.dp(this, 22), Ui.dp(this, 22), Ui.dp(this, 22));
         hero.addView(Ui.role(this, Setup.done(this) ? "All set" : "Finish setup", Tokens.DISPLAY, Ui.TEXT));
         hero.addView(Ui.stays(this), Ui.gapTop(this, 12));
-        hero.addView(Ui.text(this, "Two short steps, once. Protection is already on. Your accounts stay signed in.", 15, Ui.MUTED), Ui.gapTop(this, 10));
+        boolean owner = Policy.isOwner(this);
+        hero.addView(Ui.text(this, owner
+            ? "Two short steps, once. Protection is already on. Your accounts stay signed in."
+            : "Apps, photos, and accounts stay. Switch on the helper. Porn searches then use the same word lists.", 15, Ui.MUTED), Ui.gapTop(this, 10));
         col.addView(hero);
 
         col.addView(Ui.section(this, "1 · Thurea helper"));
@@ -1188,9 +1191,14 @@ public class PageActivity extends Activity {
             blp.width = Ui.MATCH;
             h.addView(Ui.button(this, "Open accessibility settings", true, Ui.ACCENT, () -> Setup.openHelperSettings(this)), blp);
         } else {
-            h.addView(Ui.text(this, "It stays on: Thurea won't let it be switched off.", 15, Ui.MUTED), Ui.gapTop(this, 6));
+            h.addView(Ui.text(this, owner ? "It stays on: Thurea won't let it be switched off." : "Porn searches are blocked while it is on.", 15, Ui.MUTED), Ui.gapTop(this, 6));
         }
         col.addView(h);
+        if (!owner) {
+            col.addView(Ui.text(this, "Android will not let Thurea take full charge of a phone that is already set up. Family DNS is not locked on this path, and the app can still be removed.", 14, Ui.MUTED), Ui.gapTop(this, 12));
+            new Thread(() -> Setup.remind(getApplicationContext())).start();
+            return;
+        }
 
         col.addView(Ui.section(this, "2 · App stores"));
         LinearLayout st = Ui.card(this);

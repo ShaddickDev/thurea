@@ -151,9 +151,9 @@ right-click `Thurea\Install Thurea.cmd` → *Run as administrator*.)
 <details>
 <summary><b>🤖 Android</b></summary>
 
-On a computer with Thurea, open Thurea (Omurea on Omarchy) → **Phones** → **Scan this code**.
-Use a new phone, or start this one over, tap the Welcome screen 6 times, and scan. Your
-accounts stay signed in.
+On a computer with Thurea, open Thurea (Omurea on Omarchy) → **Phones** → **This phone**.
+Scan with the camera. A phone you already use keeps its apps, photos, and accounts.
+A phone still on its first Welcome screen uses **New phone**.
 
 </details>
 

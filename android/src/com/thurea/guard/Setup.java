@@ -30,6 +30,7 @@ final class Setup {
     }
 
     static boolean done(Context c) {
+        if (!Policy.isOwner(c)) return helperOn(c);
         return helperOn(c) && storeReady(c, Apps.DROIDIFY) && storeReady(c, Apps.OBTAINIUM);
     }
 

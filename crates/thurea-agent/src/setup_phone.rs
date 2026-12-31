@@ -34,6 +34,10 @@ pub struct Options {
     /// For the tray apps / Omarchy plugin: machine-readable lines on stdout instead of text
     /// (`m\t<0/1 row>` for the QR, then `ready\t...`, then `event\t<kind>\t<detail>`).
     pub tray: bool,
+    /// A phone that is already set up: the QR is a page the camera can open. Apps, photos and
+    /// accounts stay. Android will not make Thurea the device owner of a phone that is already
+    /// set up, so this path does not claim that lock.
+    pub install: bool,
 }
 
 /// One line for the tray (tabs and newlines in values would break the format).
@@ -171,15 +175,33 @@ enum Served {
     Failed(SocketAddr, String),
 }
 
-fn serve(listener: TcpListener, path: String, apk: Vec<u8>, tx: mpsc::Sender<Served>) {
+fn same_path(target: &str, path: &str) -> bool {
+    target.len() == path.len() && target.bytes().zip(path.bytes()).fold(0u8, |a, (x, y)| a | (x ^ y)) == 0
+}
+
+/// The page a phone that is already set up opens after a camera scan. No household key.
+pub fn install_page() -> &'static str {
+    "<!doctype html><html><head><meta charset=utf-8><meta name=viewport content=\"width=device-width,initial-scale=1\">\
+<title>Install Thurea</title><style>body{font-family:system-ui,sans-serif;margin:0;padding:24px;background:#111318;color:#eceef2}\
+h1{font-size:26px}a.b{display:block;margin:18px 0;padding:18px;border-radius:12px;background:#8cc8ff;color:#111318;\
+text-decoration:none;font-size:20px;text-align:center;font-weight:600}p,li{color:#c9ced6;line-height:1.45}</style></head><body>\
+<h1>Install Thurea</h1><p>This phone keeps its apps, photos, and accounts. Nothing is signed out.</p>\
+<ol><li>Tap Install Thurea.</li><li>If the phone asks, allow the download and the install.</li>\
+<li>Open Thurea. Tap Protect this phone. Switch on the Thurea helper.</li></ol>\
+<a class=b href=\"Thurea.apk\">Install Thurea</a>\
+<p>Porn searches are then blocked with the same word lists. Android will not let Thurea take full charge of a phone that is already set up.</p>\
+</body></html>"
+}
+
+fn serve(listener: TcpListener, path: String, page: Option<String>, apk: Vec<u8>, tx: mpsc::Sender<Served>) {
     let apk = std::sync::Arc::new(apk);
     for conn in listener.incoming().flatten() {
-        let (apk, path, tx) = (apk.clone(), path.clone(), tx.clone());
-        std::thread::spawn(move || handle(conn, &path, &apk, &tx));
+        let (apk, path, page, tx) = (apk.clone(), path.clone(), page.clone(), tx.clone());
+        std::thread::spawn(move || handle(conn, &path, page.as_deref(), &apk, &tx));
     }
 }
 
-fn handle(mut c: TcpStream, path: &str, apk: &[u8], tx: &mpsc::Sender<Served>) {
+fn handle(mut c: TcpStream, path: &str, page: Option<&str>, apk: &[u8], tx: &mpsc::Sender<Served>) {
     let Ok(peer) = c.peer_addr() else { return };
     let _ = c.set_read_timeout(Some(Duration::from_secs(15)));
     let _ = c.set_write_timeout(Some(Duration::from_secs(60)));
@@ -198,9 +220,21 @@ fn handle(mut c: TcpStream, path: &str, apk: &[u8], tx: &mpsc::Sender<Served>) {
     }
     let mut parts = line.split_whitespace();
     let (method, target) = (parts.next().unwrap_or(""), parts.next().unwrap_or(""));
+    let get = method == "GET" || method == "HEAD";
     // The random path is what keeps the link private: compare it in constant time.
-    let same = target.len() == path.len() && target.bytes().zip(path.bytes()).fold(0u8, |a, (x, y)| a | (x ^ y)) == 0;
-    let ok = (method == "GET" || method == "HEAD") && same;
+    if get && page.is_some_and(|p| same_path(target, p) || same_path(target, p.trim_end_matches('/'))) {
+        let body = install_page().as_bytes();
+        let head = format!(
+            "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n",
+            body.len()
+        );
+        let _ = c.write_all(head.as_bytes());
+        if method == "GET" {
+            let _ = c.write_all(body);
+        }
+        return;
+    }
+    let ok = get && same_path(target, path);
     if !ok {
         let _ = c.write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
         return;
@@ -279,15 +313,23 @@ fn run_inner(o: Options) -> Result<String, String> {
         IpAddr::V6(v6) => format!("[{v6}]"),
         IpAddr::V4(v4) => v4.to_string(),
     };
-    let path = format!("/{}{}/Thurea.apk", crypto::new_device_id(), crypto::new_device_id());
+    let token = format!("{}{}", crypto::new_device_id(), crypto::new_device_id());
+    let path = format!("/{token}/Thurea.apk");
+    let page = format!("/{token}/");
     let url = format!("http://{host}:{}{path}", o.port);
+    let page_url = format!("http://{host}:{}{page}", o.port);
     let mut peers = Vec::new();
     if let Some(cfg) = cfg {
         peers.push(format!("{host}:{}", cfg.port));
         peers.extend(cfg.peers.iter().cloned());
     }
-    let json = provisioning_json(cfg, &url, &sum, &peers.join(","), o.name.as_deref(), o.wifi.as_ref());
-    let qr = thurea_core::qr::QrCode::encode(json.as_bytes(), thurea_core::qr::Ecc::Low).ok_or("the setup code is too long for a QR code")?;
+    let json = if o.install {
+        page_url.clone()
+    } else {
+        provisioning_json(cfg, &url, &sum, &peers.join(","), o.name.as_deref(), o.wifi.as_ref())
+    };
+    let ecc = if o.install { thurea_core::qr::Ecc::High } else { thurea_core::qr::Ecc::Low };
+    let qr = thurea_core::qr::QrCode::encode(json.as_bytes(), ecc).ok_or("the setup code is too long for a QR code")?;
 
     if let Some(p) = &o.save {
         let data = if p.extension().is_some_and(|e| e == "pgm") { qr.to_pgm(8) } else { qr.to_svg().into_bytes() };
@@ -300,7 +342,8 @@ fn run_inner(o: Options) -> Result<String, String> {
     let listener = TcpListener::bind(SocketAddr::new(if ip.is_ipv6() { "::".parse().unwrap() } else { "0.0.0.0".parse().unwrap() }, o.port))
         .map_err(|e| format!("can't open port {} for the download: {e} (pass --port N)", o.port))?;
     let (tx, rx) = mpsc::channel();
-    std::thread::spawn(move || serve(listener, path, apk, tx));
+    let page_path = if o.install { Some(page) } else { None };
+    std::thread::spawn(move || serve(listener, path, page_path, apk, tx));
 
     let known: std::collections::HashSet<String> = read_state().map(|s| s.peers.into_iter().map(|p| p.id).collect()).unwrap_or_default();
     if o.tray {
@@ -309,11 +352,21 @@ fn run_inner(o: Options) -> Result<String, String> {
     print!("{}", qr.to_terminal());
     let wifi_step = if o.wifi.is_some() { " (it joins Wi-Fi from the code)" } else { " (connect it to Wi-Fi if it asks)" };
     println!();
-    println!("Set up the phone. Use a new phone, or start this one over first (that erases it).");
-    println!("  1. On its first Welcome screen, tap the same spot 6 times. A scanner opens{wifi_step}.");
-    println!("  2. Scan the code above. The phone downloads Thurea from this computer, checks it,");
-    println!("     and makes Thurea its owner. Protection is on before the home screen.");
-    println!("     You do not sign out of any account. After this you can sign in as usual.");
+    if o.install {
+        println!("Protect a phone that is already set up. Apps, photos and accounts stay.");
+        println!("  1. Put the phone on the same network as this computer.");
+        println!("  2. Open the phone's camera and scan the code above.");
+        println!("  3. Tap Install Thurea. If the phone asks, allow the install.");
+        println!("  4. Open Thurea, tap Protect this phone, and switch on the Thurea helper.");
+        println!("     Porn searches are blocked with the same word lists. Android will not let");
+        println!("     Thurea take full charge of a phone that is already set up.");
+    } else {
+        println!("Set up a phone that is still on its first Welcome screen.");
+        println!("  1. On its first Welcome screen, tap the same spot 6 times. A scanner opens{wifi_step}.");
+        println!("  2. Scan the code above. The phone downloads Thurea from this computer, checks it,");
+        println!("     and makes Thurea its owner. Protection is on before the home screen.");
+        println!("     Then sign in as usual.");
+    }
     match (&o.name, household.is_some()) {
         (Some(n), true) => println!("  3. It joins this household by itself, as \"{n}\"."),
         (None, true) => println!("  3. It joins this household by itself."),
@@ -364,7 +417,11 @@ fn run_inner(o: Options) -> Result<String, String> {
         }
         if let Some(t) = downloaded_at {
             if household.is_none() && t.elapsed() > Duration::from_secs(60) {
-                return Ok("✓ Thurea is on the phone and is setting itself up as the device owner.".into());
+                return Ok(if o.install {
+                    "✓ Thurea is on the phone. Open it, tap Protect this phone, and switch on the helper.".into()
+                } else {
+                    "✓ Thurea is on the phone and is setting itself up as the device owner.".into()
+                });
             }
             if !service_running() && t.elapsed() > Duration::from_secs(120) {
                 return Ok("Thurea is on the phone. Start Thurea here (sudo thurea install) to see it join the household.".into());
@@ -464,7 +521,7 @@ mod tests {
         let l = TcpListener::bind("127.0.0.1:0").unwrap();
         let port = l.local_addr().unwrap().port();
         let (tx, rx) = mpsc::channel();
-        std::thread::spawn(move || serve(l, "/abc123/Thurea.apk".into(), b"PKdata".to_vec(), tx));
+        std::thread::spawn(move || serve(l, "/abc123/Thurea.apk".into(), None, b"PKdata".to_vec(), tx));
         let get = |p: &str| {
             let mut s = TcpStream::connect(("127.0.0.1", port)).unwrap();
             write!(s, "GET {p} HTTP/1.1\r\nHost: x\r\n\r\n").unwrap();
@@ -478,5 +535,31 @@ mod tests {
         assert!(ok.starts_with("HTTP/1.1 200") && ok.ends_with("\r\n\r\nPKdata"), "{ok}");
         assert!(matches!(rx.recv_timeout(Duration::from_secs(5)), Ok(Served::Started(_))));
         assert!(matches!(rx.recv_timeout(Duration::from_secs(5)), Ok(Served::Done(_))));
+    }
+
+    #[test]
+    fn a_phone_already_set_up_scans_a_page_not_a_provisioning_code() {
+        let page = install_page();
+        assert!(page.contains("Install Thurea"));
+        assert!(page.contains("apps, photos, and accounts"));
+        assert!(!page.contains("PROVISIONING"));
+        assert!(!page.to_lowercase().contains("start it over"));
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = l.local_addr().unwrap().port();
+        let (tx, _rx) = mpsc::channel();
+        std::thread::spawn(move || serve(l, "/tok/Thurea.apk".into(), Some("/tok/".into()), b"PKdata".to_vec(), tx));
+        let get = |p: &str| {
+            let mut s = TcpStream::connect(("127.0.0.1", port)).unwrap();
+            write!(s, "GET {p} HTTP/1.1\r\nHost: x\r\n\r\n").unwrap();
+            let mut out = String::new();
+            s.read_to_string(&mut out).unwrap();
+            out
+        };
+        let html = get("/tok/");
+        assert!(html.starts_with("HTTP/1.1 200") && html.contains("Install Thurea"), "{html}");
+        assert!(get("/tok/Thurea.apk").contains("PKdata"));
+        assert!(get("/other/").starts_with("HTTP/1.1 404"));
+        let qr = thurea_core::qr::QrCode::encode(b"http://192.168.1.5:47824/tok/", thurea_core::qr::Ecc::High).unwrap();
+        assert!(qr.version <= 10);
     }
 }

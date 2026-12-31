@@ -214,7 +214,7 @@ Panel {
     function show(): void { root.open() }
     function hide(): void { root.close() }
     function toggle(): void { root.toggle() }
-    function setupPhone(): void { phone.show("reset") }
+    function setupPhone(): void { phone.show("keep") }
     function keepPhone(): void { phone.show("keep") }
     function closePhone(): void { phone.hide() }
     function settings(): void { root.open(); root.settingsOpen = true }
@@ -656,9 +656,9 @@ Panel {
     id: phone
 
     property bool shown: false
-    // "reset": a new or factory-reset phone scans the Welcome-screen code (setup-phone).
-    // "keep": a phone in use, nothing erased; it pairs by Wireless debugging (adopt-phone).
-    property string mode: "reset"
+    // "keep": a phone already in use scans a camera code. Apps, photos and accounts stay.
+    // "reset": a phone still on its first Welcome screen scans the Welcome code.
+    property string mode: "keep"
     property bool connected: false
     property bool done: false
     property bool withWifi: true
@@ -693,7 +693,7 @@ Panel {
       connected = false; done = false
       expectedStop = false
       var cmd
-      if (mode === "keep") cmd = [root.thureaBin, "adopt-phone", "--tray"]
+      if (mode === "keep") cmd = [root.thureaBin, "setup-phone", "--tray", "--install"]
       else {
         cmd = [root.thureaBin, "setup-phone", "--tray"]
         if (withWifi) cmd.push("--wifi-current")
@@ -799,7 +799,7 @@ Panel {
               Layout.fillWidth: true
               spacing: Style.space(8)
               Repeater {
-                model: [{ id: "reset", label: strings.t("mode.reset") }, { id: "keep", label: strings.t("mode.keep") }]
+                model: [{ id: "keep", label: strings.t("mode.keep") }, { id: "reset", label: strings.t("mode.reset") }]
                 Button {
                   required property var modelData
                   Layout.fillWidth: true

@@ -185,7 +185,7 @@ fn run_inner(out: &Out, apk: Option<PathBuf>, update_only: bool) -> Result<Strin
     } else {
         print!("{}", qr.to_terminal());
         println!("\nThis path is only for a phone with no accounts signed in. Thurea will not sign accounts out.");
-        println!("If the phone is already signed in, start it over and scan the Welcome code from `thurea setup-phone`.");
+        println!("If the phone is already signed in, keep it as it is and use `thurea setup-phone --install`.");
         println!("On the phone: Settings → About phone → tap Build number 7 times (Developer options).");
         println!("Then Settings → Developer options → Wireless debugging: on → Pair device with QR code, and scan this.");
         println!("(Or plug the phone in by USB with USB debugging on.) Waiting…\n");

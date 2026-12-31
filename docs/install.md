@@ -51,16 +51,21 @@ Thurea for Windows uses no kernel driver, so it can't blue-screen the PC, and ga
 anti-cheat (Valorant's Vanguard, Easy Anti-Cheat, BattlEye) keep working: see
 [docs/windows.md](windows.md) for how it protects, what it's compatible with, and releasing.
 
-**Android.** Thurea runs a phone as its device owner. Your accounts stay signed in.
+**Android.** A phone you already use keeps its apps, photos, and accounts. A phone still on
+its first Welcome screen can make Thurea the device owner, and then filtering cannot be
+switched off.
 
-* *The usual way:* on a computer with Thurea, open Thurea / Omurea → **Phones** →
-  **Scan this code** (or `thurea setup-phone`). Use a new phone, or back up photos and start
-  this phone over. On the first Welcome screen, tap the same spot 6 times and scan the code.
-  Thurea is in charge before the home screen. Then sign in as you would on a new phone.
-* *A phone that is already signed in:* Android will not let Thurea take charge while accounts
-  are on the phone. Thurea will not sign them out. Start the phone over, then scan the code.
+* *A phone you already use:* on a computer with Thurea, open Thurea / Omurea → **Phones** →
+  **This phone** (or `thurea setup-phone --install`). Open the camera and scan the code. Tap
+  **Install Thurea**, open Thurea, tap **Protect this phone**, and switch on the helper.
+  Nothing is erased, and nobody signs out. Porn searches use the same word lists. Android
+  will not let Thurea take full charge of a phone that is already set up: family DNS is not
+  locked on this path, and the app can still be removed.
+* *A new phone:* **Phones** → **New phone** (or `thurea setup-phone`). On the first Welcome
+  screen, tap the same spot 6 times and scan the code. Thurea is in charge before the home
+  screen. Then sign in.
 * *Update a phone that already has Thurea:* the app updates itself. A computer can also use
-  **Update this phone** (or `thurea update-phone`).
+  `thurea update-phone`.
 * *No computer:* host `thurea-android.apk` yourself and make a setup code with
   `android/make-qr.sh https://…/Thurea.apk`.
 

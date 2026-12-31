@@ -190,8 +190,16 @@ public class MainActivity extends Activity {
             c.addView(Ui.button(this, "Paste the invite", true, Ui.ACCENT, () -> PageActivity.openInvite(this, Buddy.clipboard(this))), Ui.gapTop(this, 8));
         } else c.addView(Ui.button(this, "See what happened", true, Ui.ACCENT, () -> PageActivity.open(this, PageActivity.BUDDY)), Ui.gapTop(this, 14));
         col.addView(c);
+        LinearLayout p = Ui.card(this);
+        p.addView(Ui.title(this, "Protect this phone", 17));
+        p.addView(Ui.text(this, "Apps, photos, and accounts stay. Switch on the Thurea helper, and porn searches are blocked with the same word lists.", 15, Ui.MUTED), Ui.gapTop(this, 8));
+        p.addView(Ui.button(this, "Protect this phone", true, Ui.ACCENT, () -> {
+            getSharedPreferences("setup", MODE_PRIVATE).edit().putBoolean("protect", true).apply();
+            PageActivity.open(this, PageActivity.SETUP);
+        }), Ui.gapTop(this, 12));
+        col.addView(p);
         if (Verses.on(this)) col.addView(verseCard());
-        col.addView(Ui.text(this, "Nothing on this phone is blocked or changed, and it isn't protected by Thurea. To protect it too, open Thurea on a computer → Phones.", 13, Ui.MUTED), Ui.gapTop(this, 14));
+        col.addView(Ui.text(this, "A buddy's phone can stay unprotected. Protect this phone turns the helper on. Android will not let Thurea take full charge of a phone that is already set up.", 13, Ui.MUTED), Ui.gapTop(this, 14));
     }
 
     /** Child's phone: what's frozen and the way to ask a parent. */
@@ -311,6 +319,9 @@ public class MainActivity extends Activity {
             s.lines.add(line);
             if (bad(line)) s.problems++;
         }
+        // A used phone is never shown as fully protected: Android will not give it the owner lock.
+        if (!Policy.isOwner(c) && c.getSharedPreferences("setup", MODE_PRIVATE).getBoolean("protect", false) && s.problems == 0 && !s.lines.isEmpty())
+            s.problems++;
         return s;
     }
 
