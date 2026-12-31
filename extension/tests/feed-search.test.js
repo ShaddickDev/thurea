@@ -20,7 +20,7 @@ test("X and Reddit: one-word porn searches count, ordinary searches don't", () =
     assert.strictEqual(classify(q, { feed: true }) === "porn", want !== "pass", q);
   }
   assert.strictEqual(classify("escorts", { feed: true, services: true }), "");
-  assert.strictEqual(classify("nudes"), "", "other sites as before");
+  assert.strictEqual(classify("nudes"), "porn", "nudes is blocked on every site");
   assert.strictEqual(classify("sex"), "porn", "sex is blocked on every site");
 });
 
@@ -57,7 +57,8 @@ test("opening a porn search, hashtag or community on X or Reddit is blocked", ()
     "https://twitter.com/hashtag/porn", "https://www.reddit.com/search/?q=naked+women", "https://www.reddit.com/r/gonewild/",
     "https://www.reddit.com/r/pics/search/?q=boobs", "https://old.reddit.com/r/nsfw"]) assert.ok(opened(u), u);
   for (const u of ["https://x.com/home", "https://x.com/search?q=moby%20dick", "https://x.com/hashtag/foodporn", "https://www.reddit.com/r/unixporn/",
-    "https://www.reddit.com/r/linux/", "https://www.reddit.com/search/?q=sex+education", "https://www.google.com/search?q=nude"]) assert.ok(!opened(u), u);
+    "https://www.reddit.com/r/linux/", "https://www.google.com/search?q=weather"]) assert.ok(!opened(u), u);
+  assert.ok(opened("https://www.reddit.com/search/?q=sex+education"));
 });
 
 // The background's own reading of requests.
@@ -77,9 +78,10 @@ test("requests: X's search counts, its suggestions at every letter only for fini
   const x = q => "https://x.com/i/api/graphql/abc/SearchTimeline?variables=" + encodeURIComponent(JSON.stringify({ rawQuery: q }));
   assert.ok(blocked(x("sex")));
   assert.ok(blocked(x("nudes")));
-  assert.ok(!blocked(x("sex education")));
+  assert.ok(blocked(x("sex education")));
   assert.ok(blocked("https://x.com/i/api/1.1/search/typeahead.json?q=sex"));
   assert.ok(blocked("https://x.com/i/api/1.1/search/typeahead.json?q=nudes"));
   assert.ok(blocked("https://www.reddit.com/search/?q=tits", "main_frame"));
-  assert.ok(!blocked("https://www.youtube.com/results?search_query=tits", "main_frame"));
+  assert.ok(blocked("https://www.youtube.com/results?search_query=tits", "main_frame"));
+  assert.ok(!blocked("https://www.youtube.com/results?search_query=weather", "main_frame"));
 });

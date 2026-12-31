@@ -6,14 +6,19 @@ Each release's section below is used as its GitHub release notes (`release/publi
 
 ### Clearer protection, and sexual searches blocked
 - **Sexual search words are blocked on their own** (sex, sexy, vagina, penis, bj, joi, cei, cum,
-  ejaculation, dildo, and the same words spaced out or disguised), on search engines, social sites
-  and in-app search. Names and ordinary phrases already on the safe list (sex education, cum laude)
-  still pass.
-- **On Android a blocked search starts the app again** and the search is gone. The browser lockout
-  is unchanged: 5 minutes, then 10, 15…
-- **Calmer status and setup.** The window, trays, Android and the extension say whether the device
-  is protected in plainer words. Phone setup and adding a buddy are numbered steps. Filtering still
-  can't be switched off.
+  ejaculation, dildo, and other sexual words such as nude, naked, fuck and dick), including when
+  they are spaced out or disguised, on search engines, social sites and in-app search. "sex" as
+  its own word always blocks, so searches that used to pass because of a safe phrase (sex
+  education, cum laude, same sex) now block. Names that contain another word (Moby Dick, blue
+  tits, naked eye) still pass.
+- **A blocked search is cleared.** On Android the search box is emptied and the app starts again.
+  In the browser the search is removed from history, the tab is replaced, and the lockout is
+  unchanged: 5 minutes, then 10, 15…
+- **Calmer screens, and setup a beginner can follow.** The control centre, Android, the Windows
+  window, Omurea and the extension screens show whether the device is protected. Phone setup
+  starts with "Keep my phone", says what is and isn't erased, and still needs device ownership
+  and Android's developer steps. Adding a buddy is one path, and nothing is reset. Filtering
+  still can't be switched off.
 
 ### Adding a buddy is easy
 - **Your buddy's phone needs no reset and no setup.** They install Thurea like any app, tap **Paste

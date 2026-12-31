@@ -96,7 +96,18 @@
   [data-shape="expressive"] nav a[aria-current="page"] { background: var(--accent); color: var(--accent-ink); }
   .badge { background: var(--bad); color: #fff; font-size: 11px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; display: inline-grid; place-items: center; }
 
-  main.wrap { padding-top: 26px; padding-bottom: 70px; }
+  main.wrap { padding-top: 22px; padding-bottom: 70px; }
+  body { background:
+    radial-gradient(900px 420px at 12% -8%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 62%), var(--bg); }
+  .protect { display: flex; align-items: center; gap: 10px; margin: 0 0 16px; padding: 10px 14px; border-radius: 999px; background: var(--good-soft); color: var(--good); font-size: 13px; font-weight: 600; }
+  .protect.warn { background: var(--warn-soft); color: var(--warn); }
+  .step { display: grid; grid-template-columns: 32px 1fr; gap: 12px; align-items: start; padding: 12px 0; border-top: 1px solid var(--line); text-align: left; }
+  .step:first-child { border-top: 0; padding-top: 0; }
+  .step b { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+  .step p { margin: 0; color: var(--text); font-size: 14.5px; line-height: 1.45; }
+  .erase { margin-top: 14px; padding: 12px 14px; border-radius: var(--tile); background: var(--surface-2); text-align: left; }
+  .erase h3 { margin: 0 0 6px; font-size: 14px; }
+  .erase p { margin: 4px 0; color: var(--muted); font-size: 13.5px; line-height: 1.45; }
   .kid .split button { padding: 6px 11px; }
   .page-head { margin: 6px 4px 22px; }
   .page-head h1 { margin: 0; font-size: var(--display-size); line-height: var(--display-line); font-weight: var(--display-weight); letter-spacing: var(--display-tracking); }
@@ -203,7 +214,7 @@
   dialog .foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
   /* Home: the logo draws itself (outline 0–0.9s, fill 0.75–1.15s, check 1.05–1.4s), the same
      timeline as on Android and Windows. */
-  .hello { display: flex; align-items: center; gap: 22px; padding: 26px 28px; margin: 4px 0 0; flex-wrap: wrap; }
+  .hello { display: flex; align-items: center; gap: 22px; padding: 28px 30px; margin: 4px 0 0; flex-wrap: wrap; border-radius: calc(var(--radius) + 4px); }
   .hello .grow { flex: 1; min-width: 220px; }
   .hello .big { margin: 0; font-size: var(--display-size); font-weight: var(--display-weight); letter-spacing: var(--display-tracking); line-height: var(--display-line); }
   .hello .line { color: var(--muted); margin-top: 6px; font-size: 14.5px; }
@@ -467,11 +478,11 @@ function render() {
   if (!["phone", "newphone"].includes(r)) phoneStop();
 
   const head = (title, sub) => h("div.page-head", h("h1", title), sub ? h("p", sub) : null);
-  if (r === "home") { app.replaceChildren(...homePage(s, hm)); return; }
+  if (r === "home") { app.replaceChildren(protectStrip(hm), ...homePage(s, hm)); return; }
   if (r === "downloads") { app.replaceChildren(head("Downloads", "Save a video or its sound, from YouTube and most sites."), ...downloadsPage()); return; }
-  if (r === "phone" || r === "newphone") { app.replaceChildren(head("Set up a phone", "Three steps. Filtering stays on, and the phone can't switch it off."), ...phonePage(r === "newphone" ? "reset" : "keep")); return; }
+  if (r === "phone" || r === "newphone") { app.replaceChildren(protectStrip(hm), head("Set up a phone", "Start with a phone you already use. Nothing is erased on that path. Filtering stays on, and the phone can't switch it off."), ...phonePage(r === "newphone" ? "reset" : "keep")); return; }
   if (r === "settings") { app.replaceChildren(head("Settings"), ...settingsPage(s, hm, setup)); return; }
-  if (r === "buddy") { app.replaceChildren(head("Buddy", "Someone you trust hears when something happens. Never what you looked at."), ...buddyPage(s)); return; }
+  if (r === "buddy") { app.replaceChildren(protectStrip(hm), head("Buddy", "One short path. Someone you trust hears when something happens. Never what you looked at. Nothing is reset."), ...buddyPage(s)); return; }
   if (r.startsWith("preview/")) { app.replaceChildren(head("Preview", "What the Family page shows a computer that isn't set up yet. Nothing here is saved."), ...previewPage(r.slice(8))); return; }
   if (setup) { app.replaceChildren(setupPage(s, hm)); return; }
   const famSub = () => { const k = Object.keys(s.children || {}).length; return `${k} ${k === 1 ? "child" : "children"} · parents: ${(s.parents || []).join(", ")}`; };
@@ -492,6 +503,15 @@ function logo(animate) {
   s.style.cssText = "width:72px;height:72px;flex:none";
   s.innerHTML = LOGO; // constant markup only
   return s;
+}
+function protectStrip(hm) {
+  const st = (hm && hm.status) || {};
+  const ok = st.state === "ok";
+  const text = ok ? "This computer is protected. Filtering stays on."
+    : st.state === "degraded" ? "Protection needs a look. Filtering is still on where it can be."
+    : st.state === "unknown" ? "Thurea isn't running yet."
+    : "Checking whether this computer is protected…";
+  return h("div.protect" + (ok ? "" : ".warn"), { role: "status" }, text);
 }
 function homePage(s, hm) {
   const st = hm.status || {}, v = hm.verse || {}, p = hm.prefs || {};
@@ -548,7 +568,14 @@ function buddyPage(s) {
   if (!buddies.length) {
     out.push(h("div.card.pad", h("div", { style: "font-weight:600;font-size:17px" }, "It's your choice"),
       h("p.muted", { style: "margin:6px 0 14px" }, "Optional. Pick someone you trust. They hear that something happened, never what you looked at."),
-      h("ol.steps", h("li", "Add their name."), h("li", "Send them the message Thurea makes."), h("li", "They install Thurea like any app and paste it. Their phone is not reset.")),
+      h("div.phone-steps",
+        h("div.step", h("b", "1"), h("p", "Add their name.")),
+        h("div.step", h("b", "2"), h("p", "Send them the message Thurea makes.")),
+        h("div.step", h("b", "3"), h("p", "They install Thurea like any app and paste that message."))),
+      h("div.erase", h("h3", "What this does"),
+        h("p", "Erased: nothing. Their phone is not reset, and this phone's filtering is unchanged."),
+        h("p", "They hear that something happened, never what you looked at."),
+        h("p", "A buddy phone is not protected by this invite. To protect a phone, use Set up a phone.")),
       btn("Add a buddy", { cls: "primary", icon: "plus" }, () => addBuddy(b))));
     out.push(h("h2", "What a buddy hears"), hearList);
   } else {
@@ -663,13 +690,25 @@ function phonePage(mode) {
   const qr = h("div.qr"), progress = h("p.muted"), note = h("p.muted", { style: "font-size:13px" });
   const wifi = h("input", { type: "checkbox", role: "switch", "aria-label": "Include this computer's Wi-Fi" }); wifi.checked = phoneWifi;
   wifi.addEventListener("change", () => { phoneWifi = wifi.checked; start(); });
+  const step = (n, text) => h("div.step", h("b", n), h("p", text));
   const steps = mode === "keep"
-    ? h("ol.steps.phone-steps", h("li", "On the phone: Settings → About phone → tap Build number 7 times. Or plug it in by USB and skip to step 3."),
-        h("li", "Settings → System → Developer options → Wireless debugging → Pair device with QR code."),
-        h("li", "Scan this code. Nothing is erased. Android asks once to sign accounts out; you sign back in on the phone. Thurea then stays in charge, and filtering can't be switched off."))
-    : h("ol.steps.phone-steps", h("li", "Use a new phone, or reset one first. A reset erases that phone."),
-        h("li", "On the first Welcome screen, tap the same spot 6 times. A scanner opens."),
-        h("li", "Scan this code. Thurea installs from this computer and protects the phone before the home screen. Filtering can't be switched off."));
+    ? h("div.phone-steps",
+        step("1", "On the phone, open Settings → About phone, then tap Build number 7 times. Android needs this before it will show the developer tools. Or plug the phone in by USB and skip to step 3."),
+        step("2", "Open Settings → System → Developer options → Wireless debugging → Pair device with QR code. Leave that screen open."),
+        step("3", "Scan this code with the phone. Thurea becomes the phone's owner. Android asks once to sign accounts out; you sign back in on the phone. Filtering then stays on, and the phone cannot switch it off."))
+    : h("div.phone-steps",
+        step("1", "Use a new phone, or reset this one first. A reset is the only path that erases the phone."),
+        step("2", "On the first Welcome screen, tap the same spot 6 times. A scanner opens. That is Android's own setup step."),
+        step("3", "Scan this code. Thurea installs from this computer and becomes the phone's owner before the home screen. Filtering stays on, and it can't be switched off."));
+  const erase = mode === "keep"
+    ? h("div.erase", h("h3", "What this path does"),
+        h("p", "Erased: nothing. Apps, photos, messages and settings stay."),
+        h("p", "Not skipped: Thurea still becomes the phone's owner, and Android's developer steps are still needed."),
+        h("p", "After setup, filtering cannot be switched off from the phone."))
+    : h("div.erase", h("h3", "What this path does"),
+        h("p", "Erased: everything on a phone you reset. Use this only for a new phone, or one you are willing to wipe."),
+        h("p", "Kept: nothing from the old phone, unless you restore it yourself later."),
+        h("p", "Not skipped: Thurea becomes the phone's owner during Android's first setup. Filtering cannot be switched off."));
   let drawn = false, gen = 0;
   async function poll() {
     if (!phoneOn || gen !== phoneGen) return;
@@ -695,9 +734,9 @@ function phonePage(mode) {
   setTimeout(start, 0);
   return [
     h("div.split", { style: "margin-bottom:14px" },
-      btn("Keep my phone", { cls: mode === "keep" ? "primary" : "" }, () => go("phone")),
-      btn("New or reset phone", { cls: mode === "reset" ? "primary" : "" }, () => go("newphone"))),
-    h("div.card.pad", { style: "text-align:center" }, qr, progress, steps,
+      btn("Keep my phone — nothing erased", { cls: mode === "keep" ? "primary" : "" }, () => go("phone")),
+      btn("New or reset phone — this erases it", { cls: mode === "reset" ? "primary" : "" }, () => go("newphone"))),
+    h("div.card.pad", { style: "text-align:center" }, qr, progress, steps, erase,
       mode === "reset" ? h("div", { style: "display:flex;gap:10px;align-items:center;justify-content:center;margin-top:12px" }, h("label.switch", wifi, h("span")), "Include this computer's Wi-Fi in the code") : null, note),
     h("p.muted", { style: "margin:12px 6px 0" }, "Then mark a child's phone in Family → Devices, so their rules and screen time apply.")];
 }

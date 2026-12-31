@@ -224,7 +224,8 @@ public class MainActivity extends Activity {
     private View statusCard() {
         Status s = status(this);
         LinearLayout c = Ui.card(this);
-        c.setBackground(Ui.ripple(Ui.CARD, Ui.radius(this)));
+        c.setBackground(Ui.ripple(s.problems == 0 && !s.lines.isEmpty() ? Ui.GOOD_TINT : Ui.CARD, Ui.radius(this)));
+        c.setPadding(Ui.dp(this, 18), Ui.dp(this, 18), Ui.dp(this, 16), Ui.dp(this, 18));
         c.setOrientation(LinearLayout.HORIZONTAL);
         c.setGravity(Gravity.CENTER_VERTICAL);
         int color = s.lines.isEmpty() ? Ui.MUTED : s.problems == 0 ? Ui.GOOD : Ui.WARN;
@@ -246,7 +247,7 @@ public class MainActivity extends Activity {
         c.addView(icon, ilp);
         LinearLayout tx = Ui.column(this);
         String summary = s.lines.isEmpty() ? "Checking protection…"
-            : s.problems == 0 ? getString(R.string.protection_summary) : "A few things need a look";
+            : s.problems == 0 ? getString(R.string.protection_summary) + ". Filtering stays on." : "A few things need a look";
         TextView head = Ui.role(this, summary, Tokens.HEADLINE, Ui.TEXT);
         tx.addView(head);
         if (s.when > 0) tx.addView(Ui.text(this, "Checked " + android.text.format.DateUtils.getRelativeTimeSpanString(s.when)

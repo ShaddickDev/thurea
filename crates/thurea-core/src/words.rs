@@ -6,10 +6,11 @@
 //!   word ("pornstar", "hotporn", "hentaihaven"), spaced out ("p o r n", "s e x") or disguised
 //!   ("p0rn", "pr0n", "s3x").
 //! * SFW compounds pass: Reddit's SFW Porn Network and hashtags (foodporn, unixporn, earthporn).
-//! * Names and ordinary phrases that contain a search word (sex education, cum laude, Moby Dick)
-//!   are taken out first and still pass.
-//! * Other words that are also names ("dick", "tits", "escort") count only in context: next to
-//!   another such word or a hint word ("big tits", "naked girls").
+//! * "sex" and "cum" as their own words always block, including in sex education and cum laude.
+//! * Names that contain other words (Moby Dick, naked eye) are taken out first and still pass.
+//! * Sexual words that used to need context ("dick", "tits", "naked") now count on their own.
+//!   Names that contain them (Moby Dick, blue tits, naked eye) are taken out first and still pass.
+//!   Escort still counts only in context, or on a child's device as an adult service.
 //! * Escort, massage and hook-up words don't count on an adult's device (`services`); porn does.
 //!
 //! Every account and mode is the same: an adult's, a child's, and a single adult on their own.
@@ -43,7 +44,7 @@ const PORN: &str = concat!("porn|porno|porns|pornhub|xvideos|xnxx|xhamster|redtu
     "joi|jois|cei|gooning|gooner|gooners|",
     // Sexual searches: one is enough, in every app's search.
     "sex|sexy|sexo|sexe|vagina|vaginal|vaginas|penis|penises|bj|bjs|cum|cums|ejaculation|ejaculations|ejaculate|ejaculates|",
-    "dildo|dildos");
+    "dildo|dildos|nude|nudes|naked|tits|pussy|fuck|fucking|cock|cocks|dick|dicks|anal|orgasm|masturbation|masturbate|horny");
 // Porn only in context.
 const PAIR: &str = concat!("sex|sexy|nude|nudes|naked|tits|pussy|fuck|fucking|fucked|cock|cocks|dick|dicks|anal|cum|",
     "escort|escorts|squirt|squirting|jav|nipples|topless|lingerie|thong|hookup|",
@@ -78,9 +79,9 @@ const STRONG_IN: &str = concat!("pornhub|xvideo|xnxx|xhamster|redtube|youporn|sp
 const STRONG_START: &str = "xxx|sexvid|sexcam|sextape|sexchat|freesex|livesex|nudepic|nudevid|nsfw";
 // Names and ordinary phrases that contain a context word.
 const SAFE_PHRASES: &str = concat!("moby dick|dick van dyke|philip k dick|dick tracy|dick whittington|dick turpin|",
-    "dick cheney|dick smith|dick francis|spotted dick|cum laude|summa cum|magna cum|blue tit|blue tits|great tit|great tits|",
-    "coal tit|coal tits|long tailed tit|tit for tat|pussy willow|pussy cat|pussycat dolls|puss in boots|sex education|",
-    "sex ed|sex of|same sex|opposite sex|sex discrimination|sex offender|cock a doodle doo|cocker spaniel|",
+    "dick cheney|dick smith|dick francis|spotted dick|blue tit|blue tits|great tit|great tits|",
+    "coal tit|coal tits|long tailed tit|tit for tat|pussy willow|pussy cat|pussycat dolls|puss in boots|",
+    "cock a doodle doo|cocker spaniel|",
     "weather cock|ford escort|escort mission|naked eye|naked juice|the naked chef|anal gland|anal glands");
 // "porn" in other alphabets, anywhere in the text.
 const FOREIGN: &str = "порно|порнуха|ポルノ|エロ動画|エロ画像|エロい|無修正|色情|포르노|야동|سكس|إباحي|πορνο|πορνό|पोर्न";
@@ -372,7 +373,7 @@ mod tests {
             "x porn", "food porn", "xxxvideos", "sexvideo", "hentaihaven", "freeonlyfans", "nsfw", "escort porn",
             "massageporn", "big tits", "fuck dick", "sex video", "naked girls", "d1ck fuuuck", "f*ck d*ck", "joi",
             "asmr countdown", "jerk off instructions", "sex", "sexy", "vagina", "penis", "bj", "cum", "ejaculation", "dildo",
-            "s e x", "s.e.x", "c u m", "s3x", "what is a vagina"] {
+            "s e x", "s.e.x", "c u m", "s3x", "what is a vagina", "sex education", "magna cum laude", "same sex"] {
             assert_eq!(classify(q, false), P, "{q}");
             assert_eq!(classify(q, true), P, "{q} (adult)");
         }
@@ -382,10 +383,10 @@ mod tests {
     fn sfw_compounds_and_names_pass() {
         for q in ["foodporn", "FoodPorn", "#foodporn", "r/foodporn", "unixporn", "r/unixporn rice", "earthporn", "r/EarthPorn",
             "cityporn", "spaceporn", "mapporn", "cabinporn", "battlestationporn", "Luke Shaddick", "Shaddick", "Moby Dick",
-            "Dick Van Dyke", "Philip K. Dick", "magna cum laude", "blue tits", "Ford Escort", "pussy cat", "Sussex", "Middlesex",
+            "Dick Van Dyke", "Philip K. Dick", "blue tits", "Ford Escort", "pussy cat", "Sussex", "Middlesex",
             "Scunthorpe", "analysis", "cocktail", "Hancock", "Dickens", "titanic", "apron", "pronounce", "prone", "popcorn",
-            "Pornic", "XXXTentacion", "asmr sleep", "countdown timer", "lawn edging", "jerk chicken", "dicks", "java jav",
-            "hookup wire", "sex of my baby", "sex education", "same sex", "join", "hello world", ""] {
+            "Pornic", "XXXTentacion", "asmr sleep", "countdown timer", "lawn edging", "jerk chicken", "java jav",
+            "hookup wire", "join", "hello world", ""] {
             assert_eq!(classify(q, false), Kind::None, "{q}");
         }
     }
@@ -428,9 +429,8 @@ mod tests {
         }
         assert!(n > 60);
         assert_eq!(classify_feed("escorts", true, true, true), Kind::None);
-        assert_eq!(classify_feed("nudes", false, false, false), Kind::None);
-        // Elsewhere nothing changed.
-        assert_eq!(classify("nudes", false), Kind::None);
+        assert_eq!(classify_feed("nudes", false, true, false), P);
+        assert_eq!(classify("nudes", false), P);
         assert_eq!(classify("sex", false), P);
     }
 

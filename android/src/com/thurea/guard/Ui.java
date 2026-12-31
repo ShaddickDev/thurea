@@ -158,7 +158,7 @@ final class Ui {
         ScrollView sv = new ScrollView(a);
         sv.setFillViewport(true);
         LinearLayout col = column(a);
-        col.setPadding(dp(a, 16), dp(a, 4), dp(a, 16), dp(a, 28));
+        col.setPadding(dp(a, 18), dp(a, 8), dp(a, 18), dp(a, 32));
         sv.addView(col);
         root.addView(sv, new LinearLayout.LayoutParams(MATCH, 0, 1));
         readableWidth(sv, col, topBar);
@@ -291,9 +291,9 @@ final class Ui {
         LinearLayout l = column(c);
         l.setBackground(shape(CARD, radius(c), LIGHT && !EXPRESSIVE ? 1 : 0, LINE));
         int pad = shape(Tokens.PAD);
-        l.setPadding(dp(c, pad), dp(c, pad - 2), dp(c, pad), dp(c, pad - 2));
+        l.setPadding(dp(c, pad + 2), dp(c, pad), dp(c, pad + 2), dp(c, pad));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(MATCH, WRAP);
-        lp.bottomMargin = dp(c, 12);
+        lp.bottomMargin = dp(c, 14);
         l.setLayoutParams(lp);
         return l;
     }

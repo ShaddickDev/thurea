@@ -312,10 +312,18 @@ Panel {
           width: parent.width
           spacing: Style.space(12)
 
-          // ── Hero: the logo draws itself as the panel opens ──
-          RowLayout {
+          // ── Status: whether this computer is protected stays first and visible ──
+          BorderSurface {
             visible: !root.settingsOpen
             width: parent.width
+            implicitHeight: statusRow.implicitHeight + Style.space(24)
+            radius: Style.cornerRadius
+            color: root.isProtected ? Style.hoverFillFor(root.foreground, root.accent) : Style.hoverFillFor(root.foreground, root.urgent)
+            borderSpec: Border.controlSpec("normal", root.foreground, root.accent)
+          RowLayout {
+            id: statusRow
+            anchors.left: parent.left; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+            anchors.leftMargin: Style.space(12); anchors.rightMargin: Style.space(12)
             spacing: Style.space(14)
             ThureaMark {
               id: heroMark
@@ -338,7 +346,7 @@ Panel {
               }
               PlainText {
                 Layout.fillWidth: true
-                text: root.status.version ? "Omurea · " + strings.t("status.version").arg(root.status.version) : "Omurea"
+                text: root.isProtected ? "Filtering stays on" : (root.status.version ? "Omurea · " + strings.t("status.version").arg(root.status.version) : "Omurea")
                 color: root.dim
                 font.pixelSize: Style.font.caption
                 wrapMode: Text.WordWrap
@@ -352,6 +360,7 @@ Panel {
               fontFamily: root.fontFamily
               onClicked: root.settingsOpen = true
             }
+          }
           }
 
           // ── Settings header: back to Thurea ──

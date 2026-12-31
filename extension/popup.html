@@ -7,7 +7,9 @@
 <style>
   /* The popup is for the page you're on. Everything that applies everywhere is in Settings. */
   html { overflow-x: hidden; }
-  body { width: 360px; padding: 14px; font-size: 13px; line-height: 18px; }
+  body { width: 372px; padding: 18px 16px 16px; font-size: 13px; line-height: 18px; }
+  header { padding: 12px 12px 10px; margin: -4px -2px 14px; border-radius: var(--tile); background: var(--card); border: 1px solid var(--line); }
+  .status-note { margin: -6px 0 12px; padding: 8px 12px; border-radius: var(--control); background: var(--good-soft); color: var(--good); font-size: 12px; font-weight: 600; }
   h2 { font-size: 11px; text-transform: uppercase; letter-spacing: var(--caption-tracking); font-weight: var(--caption-weight); color: var(--faint); margin: 16px 0 6px; }
   .panel > h2:first-child { margin-top: 0; }
   .card { padding: 2px 12px; }
@@ -130,6 +132,7 @@
     <div><h1 id="title">Thurea</h1><div id="line" role="status"></div></div>
     <button class="gear quiet" id="openSettings" title="Settings" aria-label="Settings">⚙</button>
   </header>
+  <div class="status-note" id="protectNote">Filtering stays on. This popup cannot switch it off.</div>
 
   <div class="banner family" id="familyBanner" hidden>
     <img src="icons/thurea.svg" alt="" width="22" height="22">
@@ -253,7 +256,7 @@
   </section>
 
   <footer>
-    <button id="panic" class="danger" title="Close adult tabs and delete their traces">Close adult tabs <span class="kbd">Alt+Shift+X</span></button>
+    <button id="panic" title="Close adult tabs and delete their traces">Close adult tabs <span class="kbd">Alt+Shift+X</span></button>
     <button id="settingsBtn">All settings</button>
   </footer>
 

@@ -811,13 +811,13 @@ namespace Thurea
             Controls.AddRange(new Control[] { home, settings });
 
             // Header: the logo draws itself as the window opens.
-            var head = new Panel { Width = W, Height = 80, Margin = Padding.Empty };
+            var head = new Panel { Width = W, Height = 92, Margin = Padding.Empty, BackColor = Theme.AccentSoft };
             logo.Bounds = new Rectangle(0, 4, 68, 68);
             head.Controls.Add(logo);
             var title = Theme.Label("Thurea", Theme.Heading(22f), Theme.Text, FontStyle.Bold);
             title.Bounds = new Rectangle(86, 2, 300, 36);
             head.Controls.Add(title);
-            line.Bounds = new Rectangle(88, 39, W - 88, 22);
+            line.Bounds = new Rectangle(88, 39, W - 88, 40);
             head.Controls.Add(line);
             version.Bounds = new Rectangle(88, 61, W - 88, 18);
             head.Controls.Add(version);
@@ -1066,7 +1066,7 @@ namespace Thurea
 
         public void Render(Status s)
         {
-            line.Text = s.Line;
+            line.Text = s.Ok ? s.Line + ". Filtering stays on." : s.Line;
             line.ForeColor = s.Ok ? Theme.Good : Theme.Warn;
             logo.Warning = s.Known && !s.Ok;
             logo.Invalidate();
@@ -1248,9 +1248,9 @@ namespace Thurea
             Controls.Add(title);
             pic.Bounds = new Rectangle(90, 96, 340, 340);
             Controls.Add(pic);
-            var steps = Theme.Label("1. Use a new phone, or reset one first (a reset erases that phone).\n"
-                + "2. On the first Welcome screen, tap the same spot 6 times.\n"
-                + "3. Scan this code. Thurea installs from this PC and protects the phone before the home screen. Filtering can't be switched off.", 10f, Theme.Text);
+            var steps = Theme.Label("This path is only for a new phone, or one you are willing to wipe. A reset erases that phone.\n"
+                + "1. On the first Welcome screen, tap the same spot 6 times.\n"
+                + "2. Scan this code. Thurea installs from this PC and becomes the phone's owner before the home screen. Filtering can't be switched off.", 10f, Theme.Text);
             steps.TextAlign = ContentAlignment.TopCenter; steps.Bounds = new Rectangle(24, 446, 472, 84);
             Controls.Add(steps);
             progress.TextAlign = ContentAlignment.TopCenter; progress.Bounds = new Rectangle(24, 532, 472, 40);
@@ -1286,9 +1286,10 @@ namespace Thurea
             keepProgress.TextAlign = ContentAlignment.TopCenter; keepProgress.Bounds = new Rectangle(24, 300, 472, 48);
             keepPanel.Controls.Add(keepProgress);
             var keepSteps = Theme.Label(
-                "1.  On the phone: Settings > About phone > tap Build number 7 times. Or plug it in by USB and skip to 3.\n\n"
+                "Keep my phone is the usual path. Nothing is erased.\n\n"
+              + "1.  On the phone: Settings > About phone > tap Build number 7 times. Android needs this. Or plug it in by USB and skip to 3.\n\n"
               + "2.  Settings > System > Developer options > Wireless debugging > Pair device with QR code.\n\n"
-              + "3.  Scan this code. Nothing is erased. You sign back in on the phone. Thurea then stays in charge, and filtering can't be switched off.", 10f, Theme.Text);
+              + "3.  Scan this code. Thurea becomes the phone's owner. You sign back in on the phone. Filtering stays on and can't be switched off.", 10f, Theme.Text);
             keepSteps.Bounds = new Rectangle(40, 354, 440, 190);
             keepPanel.Controls.Add(keepSteps);
             var keepNote = Theme.Label("Nothing on the phone is erased: apps, photos and settings stay. You enter passwords on the phone; Thurea never types or sees them. "

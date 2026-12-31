@@ -198,10 +198,11 @@ public class PageActivity extends Activity {
         } else if (nb == 0) {
             LinearLayout c = Ui.card(this);
             c.addView(Ui.title(this, "It's your choice", 17));
-            c.addView(Ui.text(this, "Optional. Pick someone you trust. They hear that something happened, never what you looked at.\n\n"
+            c.addView(Ui.text(this, "Optional. One path:\n\n"
                 + "1. Tap Add a buddy and type their name.\n"
                 + "2. Share the message Thurea makes.\n"
-                + "3. They install Thurea like any app and paste that message. Their phone is not reset.", 14, Ui.MUTED), Ui.gapTop(this, 6));
+                + "3. They install Thurea like any app and paste that message.\n\n"
+                + "Nothing is erased. Their phone is not reset. This phone stays protected, and filtering stays on. A buddy hears that something happened, never what you looked at.", 14, Ui.MUTED), Ui.gapTop(this, 6));
             if (joined) c.addView(Ui.button(this, "Add a buddy", true, Ui.ACCENT, add), Ui.gapTop(this, 14));
             else c.addView(Ui.text(this, "To have a buddy, set this phone up with Thurea on a computer first (Phones). You can still be someone else's buddy below.", 14, Ui.TEXT), Ui.gapTop(this, 12));
             col.addView(c);
@@ -1162,7 +1163,7 @@ public class PageActivity extends Activity {
     // ── Finish setup (after QR setup there's no computer: these steps happen here) ──
 
     private void setup() {
-        TextView intro = Ui.text(this, "Two short steps, once. Protection is already on; these finish setup. Filtering stays on either way.", 14, Ui.MUTED);
+        TextView intro = Ui.text(this, "Two short steps, once. Protection is already on. These finish it. Nothing on this phone is erased by these steps. Filtering stays on either way, and it can't be switched off.", 14, Ui.MUTED);
         intro.setPadding(Ui.dp(this, 6), 0, Ui.dp(this, 6), Ui.dp(this, 6));
         col.addView(intro);
 

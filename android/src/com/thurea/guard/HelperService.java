@@ -335,11 +335,8 @@ public class HelperService extends AccessibilityService {
         h.removeCallbacks(typedLongPause);
         typedText = "";
         AccessibilityNodeInfo n = typedNode;
-        if (n != null) {
-            android.os.Bundle b = new android.os.Bundle();
-            b.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "");
-            try { n.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b); } catch (Exception ignored) {}
-        }
+        if (n != null) clearSearchBox(n);
+        clearSearchBoxes(getRootInActiveWindow());
         performGlobalAction(GLOBAL_ACTION_HOME);
         blockedIn(typedIn);
         restartBlocked(typedIn);
@@ -439,6 +436,7 @@ public class HelperService extends AccessibilityService {
                 if (startAfresh(pkg)) { h.removeCallbacks(screenCheck); queueScreenCheck(1500); return; }
             }
             if (!pornSearchOn(r, pkg)) return;
+            clearSearchBoxes(r);
             // Back first, so the app leaves the results even where it can't be started afresh.
             performGlobalAction(GLOBAL_ACTION_BACK);
             h.postDelayed(() -> performGlobalAction(GLOBAL_ACTION_HOME), 400);
@@ -458,6 +456,33 @@ public class HelperService extends AccessibilityService {
             if (startAfresh(pkg) && toRestart().remove(pkg))
                 blockedPrefs().edit().putStringSet("apps", new java.util.HashSet<>(toRestart())).apply();
         }, SETTLE);
+    }
+
+    /** Empty one search or text box. The text is not kept. */
+    private void clearSearchBox(AccessibilityNodeInfo n) {
+        if (n == null || n.isPassword()) return;
+        android.os.Bundle b = new android.os.Bundle();
+        b.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "");
+        try { n.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b); } catch (Exception ignored) {}
+    }
+
+    /** Empty search boxes on this screen so the blocked search is gone before the app restarts. */
+    private void clearSearchBoxes(AccessibilityNodeInfo root) {
+        if (root == null) return;
+        java.util.ArrayDeque<AccessibilityNodeInfo> todo = new java.util.ArrayDeque<>();
+        todo.add(root);
+        for (int seen = 0; !todo.isEmpty() && seen < 400; seen++) {
+            AccessibilityNodeInfo n = todo.poll();
+            if (n == null) continue;
+            for (int i = 0; i < n.getChildCount(); i++) { AccessibilityNodeInfo c = n.getChild(i); if (c != null) todo.add(c); }
+            if (!n.isEditable() || n.isPassword()) continue;
+            CharSequence t = n.getText();
+            if (t == null || t.length() == 0 || t.length() > 300) continue;
+            String id = n.getViewIdResourceName() == null ? "" : n.getViewIdResourceName();
+            boolean box = SEARCH_BOX_ID.matcher(id).find() || SEARCHY.matcher(id).find()
+                || (n.getHintText() != null && SEARCHY.matcher(n.getHintText()).find());
+            if (box || isPorn(t.toString(), false, true, true)) clearSearchBox(n);
+        }
     }
 
     /** Opens the app at its first screen, everything it had open closed. */

@@ -6,10 +6,11 @@
 // Words count only as whole words: "shaddick", "analysis" or "sussex" never match "dick",
 // "anal" or "sex". Sexual search words (sex, sexy, vagina, penis, bj, joi, cei, cum,
 // ejaculation, dildo, and the rest of the always-block list) count on their own, also
-// spaced out ("s e x") or disguised ("s3x"). Names and ordinary phrases that contain one
-// of those words (sex education, cum laude, Moby Dick) are taken out first and still pass.
-// Other words that are also names (Dick Van Dyke, blue tits, Ford Escort, the naked eye)
-// still count only in context: next to another adult word or a hint word.
+// spaced out ("s e x") or disguised ("s3x"). "sex" and "cum" as their own words always
+// block, including in phrases that used to be taken out (sex education, cum laude).
+// Names that contain other words (Moby Dick, naked eye) are still taken out first.
+// Sexual words that used to need context (dick, tits, naked, fuck) now count on their own.
+// Names that contain them (Moby Dick, blue tits, naked eye) are taken out first and still pass.
 globalThis.thureaAdult ||= (() => {
   const list = s => s.split("|");
   // Only ever mean porn: one is enough.
@@ -20,7 +21,7 @@ globalThis.thureaAdult ||= (() => {
     "joi|jois|cei|gooning|gooner|gooners|" +
     // Sexual searches: one is enough, on every site and in every app's search.
     "sex|sexy|sexo|sexe|vagina|vaginal|vaginas|penis|penises|bj|bjs|cum|cums|ejaculation|ejaculations|ejaculate|ejaculates|" +
-    "dildo|dildos");
+    "dildo|dildos|nude|nudes|naked|tits|pussy|fuck|fucking|cock|cocks|dick|dicks|anal|orgasm|masturbation|masturbate|horny");
   // Porn only in context (see above).
   const pair = list("sex|sexy|nude|nudes|naked|tits|pussy|fuck|fucking|fucked|cock|cocks|dick|dicks|anal|cum|" +
     "escort|escorts|squirt|squirting|jav|nipples|topless|lingerie|thong|hookup|" +
@@ -137,9 +138,9 @@ globalThis.thureaAdult ||= (() => {
   // Names and ordinary phrases that contain a context word: taken out of the search before it is
   // read, so "Moby Dick video" stays a book search.
   const SAFE_PHRASES = list("moby dick|dick van dyke|philip k dick|philip k. dick|dick tracy|dick whittington|dick turpin|" +
-    "dick cheney|dick smith|dick francis|spotted dick|cum laude|summa cum|magna cum|blue tit|blue tits|great tit|great tits|" +
-    "coal tit|coal tits|long-tailed tit|tit for tat|pussy willow|pussy cat|pussycat dolls|puss in boots|sex education|" +
-    "sex ed|sex of|same sex|same-sex|opposite sex|sex discrimination|sex offender|cock-a-doodle-doo|cocker spaniel|" +
+    "dick cheney|dick smith|dick francis|spotted dick|blue tit|blue tits|great tit|great tits|" +
+    "coal tit|coal tits|long-tailed tit|tit for tat|pussy willow|pussy cat|pussycat dolls|puss in boots|" +
+    "cock-a-doodle-doo|cocker spaniel|" +
     "weather cock|ford escort|escort mission|naked eye|naked juice|the naked chef|anal gland|anal glands");
   const safeRe = new RegExp(`(^|[^\\p{L}])(?:${SAFE_PHRASES.map(p => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/[\s-]+/g, "[\\s+-]+")).join("|")})(?=[^\\p{L}]|$)`, "giu");
 

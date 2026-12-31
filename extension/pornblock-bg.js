@@ -114,8 +114,10 @@ chrome.runtime.onMessage.addListener((msg, sender) => {
 });
 
 // ── Porn searches ──
-// Word lists: adult-words.js. Words that are also names ("Dick", "Moby Dick") or ordinary words
-// (cum laude, blue tits) only count in context, so those searches go through search-check.html.
+// Word lists: adult-words.js. "sex", "cum" and the other sexual search words count on their own,
+// including in phrases that used to pass (sex education, cum laude). Names that contain another
+// word (Moby Dick, blue tits) are taken out first. A word that is also on the pair or topic list
+// still goes through search-check.html, so the whole search is read.
 const PB_WORDS = thureaAdult.porn.filter(w => !thureaAdult.pair.includes(w) && !thureaAdult.topic.includes(w));
 const PB_CHECK_WORDS = thureaAdult.porn.filter(w => thureaAdult.pair.includes(w) || thureaAdult.topic.includes(w));
 const PB_TOPIC_WORDS = thureaAdult.topic.filter(w => !thureaAdult.porn.includes(w)), PB_PAIR_WORDS = thureaAdult.pair;
@@ -231,6 +233,31 @@ const pbQueryOf = url => {
   } catch { return ""; }
 };
 const pbHostIn = (host, list) => list.some(d => host === d || host.endsWith("." + d));
+// Drop the blocked search from history and replace the tab, so the address, the page and the
+// results are gone. The lockout still runs for its full time.
+async function forgetBlockedSearch(tabId, url) {
+  try { if (url && chrome.history) await chrome.history.deleteUrl({ url }); } catch {}
+  try {
+    if (chrome.history) {
+      const recent = await chrome.history.search({ text: "", startTime: Date.now() - 15 * 60 * 1000, maxResults: 40 });
+      for (const it of recent) {
+        const q = pbQueryOf(it.url);
+        if (q && thureaAdult.classify(q, { services: pbServices }) === "porn") await chrome.history.deleteUrl({ url: it.url });
+      }
+    }
+  } catch {}
+  if (!(tabId >= 0)) return;
+  const lock = chrome.runtime.getURL("lock.html");
+  try {
+    const tab = chrome.tabs.get ? await chrome.tabs.get(tabId) : null;
+    if (tab && chrome.tabs.remove) {
+      await chrome.tabs.create({ windowId: tab.windowId, index: (tab.index || 0) + 1, url: lock, active: true });
+      await chrome.tabs.remove(tabId);
+      return;
+    }
+  } catch {}
+  chrome.tabs.update(tabId, { url: lock }).catch(() => {});
+}
 chrome.webRequest.onBeforeRequest.addListener(d => {
   if (d.tabId < 0) return;
   let host = ""; try { host = new URL(d.url).hostname; } catch { return; }
@@ -241,6 +268,7 @@ chrome.webRequest.onBeforeRequest.addListener(d => {
   const feed = thureaAdult.isFeed(host) && (d.type === "main_frame" || /\/SearchTimeline\b/.test(d.url) ? true : "typing");
   if (thureaAdult.classify(pbQueryOf(d.url), { services: pbServices, feed }) !== "porn") return;
   lockStrike().catch(e => thureaError("lockout", e));
+  forgetBlockedSearch(d.tabId, d.url).catch(e => thureaError("porn search", e));
   if (d.type !== "main_frame") chrome.tabs.update(d.tabId, { url: chrome.runtime.getURL("porn-block.html") }).catch(() => {});
 }, { urls: [...PB_SOCIAL_DOMAINS, ...PB_ENGINE_DOMAINS].flatMap(h => [`*://${h}/*`, `*://*.${h}/*`]),
      types: ["main_frame", "xmlhttprequest", "sub_frame"] });
@@ -250,7 +278,7 @@ chrome.webRequest.onBeforeRequest.addListener(d => {
 chrome.runtime.onMessage.addListener((msg, sender) => {
   if (msg.type !== "porn:typed" || !sender.tab) return;
   lockStrike().catch(e => thureaError("lockout", e));
-  chrome.tabs.update(sender.tab.id, { url: chrome.runtime.getURL("porn-block.html") }).catch(() => {});
+  forgetBlockedSearch(sender.tab.id, sender.tab.url).catch(e => thureaError("porn search", e));
 });
 // search-guard.js asks whether escort and massage searches are let through (an adult's account).
 chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
