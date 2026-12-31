@@ -8,11 +8,13 @@ Each release's section below is used as its GitHub release notes (`release/publi
 - **Sexual search words are blocked on their own** (sex, sexy, vagina, penis, bj, joi, cei, cum,
   ejaculation, dildo, and other sexual words such as nude, naked, fuck and dick), including when
   they are spaced out or disguised, on search engines, social sites and in-app search. "sex" as
-  its own word always blocks, so searches that used to pass because of a safe phrase (sex
-  education, cum laude, same sex) now block. Names that contain another word (Moby Dick, blue
-  tits, naked eye) still pass. Adult-topic searches still open in Google AI Mode, with SafeSearch
-  on and every image covered. An image search of an adult topic, of anatomy, or of a sexual word
-  is the block page. A bare sexual search stays blocked, with the same lockout.
+  its own word always blocks. A bare sexual search stays blocked, with the same lockout.
+  A medical search such as sex education, what is a vagina, vagina anatomy or penis anatomy
+  opens educational results only: Google AI Mode, SafeSearch on, every image covered, and the
+  Images tab is the block page. Names that contain another word (Moby Dick, blue tits, naked
+  eye) still pass. Adult-topic searches still open in Google AI Mode, with SafeSearch on and
+  every image covered. An image search of an adult topic, of anatomy, or of a sexual word is
+  the block page.
 - **A blocked search is cleared.** On Android the search box is emptied and the app starts again.
   In the browser the search is removed from history, and the browser window is restarted as far
   as the extension can: a new window opens on the lock page and the old window closes. The

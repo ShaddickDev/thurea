@@ -10,13 +10,20 @@ const vm = require("node:vm");
 require("../lib/obscenity.min.js");
 require("../adult-words.js");
 require("../adult-services.js");
-const { classify, imageSearch, anatomy, cover } = globalThis.thureaAdult;
+const { classify, imageSearch, anatomy, cover, education, educationPending } = globalThis.thureaAdult;
 const read = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
 
 test("sexual words and the old safe phrases stay blocked", () => {
-  for (const q of ["sex", "sexy", "vagina", "penis", "ejaculation", "sex education", "what is a vagina",
+  for (const q of ["sex", "sexy", "vagina", "penis", "ejaculation", "bj", "sex education", "what is a vagina",
     "vagina anatomy", "penis anatomy", "sex education images"])
     assert.strictEqual(classify(q), "porn", q);
+  for (const q of ["sex education", "sex ed", "what is a vagina", "vagina anatomy", "penis anatomy"])
+    assert.ok(education(q), q);
+  for (const q of ["sex", "sexy", "vagina", "penis", "ejaculation", "bj", "sex education pics", "vagina photos"])
+    assert.ok(!education(q), q);
+  assert.ok(educationPending("sex "));
+  assert.ok(educationPending("vagina anat"));
+  assert.ok(!educationPending("sexy"));
   assert.strictEqual(classify("sexual health"), "topic");
   assert.strictEqual(classify("what is an erection"), "topic");
   assert.strictEqual(classify("genital anatomy"), "topic");
@@ -96,9 +103,20 @@ const decide = href => new Promise(resolve => {
 
 test("the search check blocks image tabs and keeps bare sexual searches on the block page", async () => {
   assert.match(await decide("https://www.google.com/search?q=sex"), /porn-block\.html/);
-  assert.match(await decide("https://www.google.com/search?q=sex+education"), /porn-block\.html/);
+  assert.match(await decide("https://www.google.com/search?q=sexy"), /porn-block\.html/);
   assert.match(await decide("https://www.google.com/search?q=vagina"), /porn-block\.html/);
-  assert.match(await decide("https://www.google.com/search?q=penis+anatomy"), /porn-block\.html/);
+  assert.match(await decide("https://www.google.com/search?q=penis"), /porn-block\.html/);
+  assert.match(await decide("https://www.google.com/search?q=ejaculation"), /porn-block\.html/);
+  assert.match(await decide("https://www.google.com/search?q=bj"), /porn-block\.html/);
+  for (const q of ["sex+education", "what+is+a+vagina", "vagina+anatomy", "penis+anatomy"]) {
+    const dest = await decide("https://www.google.com/search?q=" + q);
+    assert.match(dest, /udm=50/, q);
+    assert.match(dest, /safe=active/, q);
+    assert.doesNotMatch(dest, /porn-block/, q);
+  }
+  assert.match(await decide("https://www.google.com/search?q=sex+education&tbm=isch"), /porn-block\.html/);
+  assert.match(await decide("https://www.google.com/search?q=vagina+anatomy&udm=2"), /porn-block\.html/);
+  assert.match(await decide("https://www.google.com/search?q=sex+education+pics"), /porn-block\.html/);
   assert.match(await decide("https://www.google.com/search?q=sexual+health&tbm=isch"), /porn-block\.html/);
   assert.match(await decide("https://www.google.com/search?q=human+anatomy&tbm=isch"), /porn-block\.html/);
   assert.match(await decide("https://www.google.com/search?q=sexual+health"), /udm=50/);
@@ -106,6 +124,25 @@ test("the search check blocks image tabs and keeps bare sexual searches on the b
   const passed = await decide("https://www.google.com/search?q=Moby+Dick&tbm=isch");
   assert.strictEqual(new URL(passed).searchParams.get("q"), "Moby Dick");
   assert.doesNotMatch(passed, /porn-block/);
+});
+
+test("typing a medical search is not blocked, and a bare sexual search still is", () => {
+  const handlers = {}, sent = [];
+  const document = { addEventListener: (t, f) => (handlers[t] ||= []).push(f), execCommand() {} };
+  const ctx = vm.createContext({ thureaAdult, document, location: new URL("https://www.google.com/"), URLSearchParams,
+    Event: class { constructor(t) { this.type = t; } }, Object, setInterval() {},
+    chrome: { runtime: { id: "x", sendMessage: async m => { sent.push(m); return { services: false }; } } } });
+  ctx.globalThis = ctx;
+  vm.runInContext(read("search-guard.js"), ctx);
+  const box = value => ({ nodeType: 1, tagName: "INPUT", type: "text", value, isConnected: true, dispatchEvent() {}, closest: () => null });
+  const fire = (t, e) => { e.stopped = false; e.preventDefault = () => { e.stopped = true; }; e.stopImmediatePropagation = () => {};
+    for (const f of handlers[t] || []) f(e); return e; };
+  const med = box("sex education");
+  assert.ok(!fire("keydown", { key: "Enter", target: med }).stopped);
+  assert.strictEqual(med.value, "sex education");
+  const bare = box("sex");
+  assert.ok(fire("keydown", { key: "Enter", target: bare }).stopped);
+  assert.strictEqual(bare.value, "");
 });
 
 test("images on an adult or anatomy results page are covered, and the lockout step is unchanged", () => {

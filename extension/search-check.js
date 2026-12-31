@@ -17,9 +17,15 @@
   const decide = services => {
     const kind = thureaAdult.classify(query, { services, feed: thureaAdult.isFeed(url.hostname) });
     const social = !/(^|\.)(google\.[a-z.]+|bing\.com|duckduckgo\.com|yahoo\.com|brave\.com|startpage\.com|ecosia\.org|yandex\.[a-z]+|qwant\.com)$/i.test(url.hostname);
-    // An image search of porn, an adult topic, or anatomy: the block page. No image tab.
-    if (thureaAdult.imageSearch(url.href) && (kind === "porn" || kind === "topic" || thureaAdult.anatomy(query))) {
+    // An image search of porn, an adult topic, anatomy, or a medical query: the block page.
+    if (thureaAdult.imageSearch(url.href) && (kind === "porn" || kind === "topic" || thureaAdult.anatomy(query) || thureaAdult.education(query))) {
       location.replace(chrome.runtime.getURL("porn-block.html"));
+      return;
+    }
+    // A medical or educational search on a search engine: educational results only.
+    // Not an ordinary search. Images on that page are covered by blur.js. SafeSearch stays on.
+    if (thureaAdult.education(query) && !social) {
+      location.replace("https://www.google.com/search?q=" + encodeURIComponent(query) + "&udm=50&safe=active");
       return;
     }
     // Porn: the block page, on every site. An adult topic on a search engine: Google AI Mode.

@@ -224,10 +224,35 @@ globalThis.thureaAdult ||= (() => {
   // those result pages are covered, and the image tab is blocked.
   const anatomy = text => /\b(?:anatomy|anatomical|reproductive|genitalia)\b/i.test(String(text || ""));
   const cover = (text, opts) => !!classify(text, opts) || anatomy(text);
+  // A medical or educational search. The words still classify as porn. This only chooses the
+  // educational page: AI Mode, SafeSearch, images covered. It is not a safe phrase, and a bare
+  // sexual word is not educational. Picture words keep the search blocked.
+  const EDU_PIC = /\b(?:pic|pics|photo|photos|picture|pictures|image|images|nude|nudes|naked|porn|video|videos|gif|gifs)\b/i;
+  const EDU_MARK = /\b(?:anatomy|anatomical|education|educational|medical|medicine)\b/i;
+  const EDU_SEX_ED = /\bsex\s+ed\b/i;
+  const EDU_ASK = /\b(?:what is|what are|how does|define|definition)\b/i;
+  const EDU_SUBJECT = /\b(?:sex|vagina|vaginal|vaginas|penis|penises|ejaculation|ejaculate|genital|genitals|sexual)\b/i;
+  const EDU_ASK_SUBJECT = /\b(?:vagina|vaginal|vaginas|penis|penises|ejaculation|genital|genitals)\b/i;
+  const education = text => {
+    const t = String(text || "");
+    if (!t.trim() || EDU_PIC.test(t) || !EDU_SUBJECT.test(t)) return false;
+    if (EDU_MARK.test(t) || EDU_SEX_ED.test(t)) return true;
+    return EDU_ASK.test(t) && EDU_ASK_SUBJECT.test(t);
+  };
+  // Still being typed toward one of those searches ("sex ", "vagina anat"). A bare word sent
+  // as the whole search is not educational.
+  const EDU_STEMS = ["sex education", "sex educational", "sex ed", "vagina anatomy", "penis anatomy",
+    "vaginal anatomy", "what is a vagina", "what is a penis", "what is vagina", "what is penis",
+    "what are vaginas", "medical vagina", "medical penis", "penis medical", "vagina medical"];
+  const educationPending = text => {
+    const t = String(text || "").trim().toLowerCase().replace(/\s+/g, " ");
+    if (!t || EDU_PIC.test(t)) return false;
+    return education(t) || EDU_STEMS.some(s => s.startsWith(t));
+  };
   return { porn, pair, hints, topic, services, safePorn: SAFE_PORN, safeWords: SAFE_WORDS, strongIn: STRONG_IN, strongStart: STRONG_START,
     compound: ["porn", ...STRONG_IN, ...STRONG_START],
     feedLists: { FEED_PORN, FEED_IN, SOLO, FEED_HINTS, FILLER, FOREIGN },
-    words, classify, isFeed, feedPath, disguised, imageSearch, anatomy, cover };
+    words, classify, isFeed, feedPath, disguised, imageSearch, anatomy, cover, education, educationPending };
 })();
 
 // The same address with its search parameters made invisible to the search rules, which look

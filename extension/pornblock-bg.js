@@ -302,6 +302,13 @@ chrome.webRequest.onBeforeRequest.addListener(d => {
       chrome.tabs.update(d.tabId, { url: chrome.runtime.getURL("porn-block.html") }).catch(() => {});
     return;
   }
+  // A medical or educational search on a search engine is not a bare sexual search. The image
+  // tab is still the block page. Social sites have no SafeSearch, so those stay blocked.
+  if (!social && thureaAdult.education(query)) {
+    if (d.type === "main_frame" && thureaAdult.imageSearch(d.url))
+      chrome.tabs.update(d.tabId, { url: chrome.runtime.getURL("porn-block.html") }).catch(() => {});
+    return;
+  }
   lockStrike().catch(e => thureaError("lockout", e));
   forgetBlockedSearch(d.tabId, d.url).catch(e => thureaError("porn search", e));
   if (d.type !== "main_frame") chrome.tabs.update(d.tabId, { url: chrome.runtime.getURL("porn-block.html") }).catch(() => {});

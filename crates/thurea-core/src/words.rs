@@ -327,6 +327,55 @@ fn classify_text(text: &str, services: bool, feed: Feed) -> Kind {
     if topical { Kind::Topic } else { Kind::None }
 }
 
+/// A medical or educational search. The words still classify as porn. This only chooses the
+/// educational page. It is not a safe phrase, and a bare sexual word is not educational.
+/// Picture words keep the search blocked. Keep extension/adult-words.js in step.
+pub fn education(text: &str) -> bool {
+    let t = text.to_lowercase();
+    if t.trim().is_empty() || edu_pic(&t) || !edu_subject(&t) {
+        return false;
+    }
+    if edu_mark(&t) || edu_has(&t, &["sex"]) && edu_has(&t, &["ed"]) {
+        return true;
+    }
+    edu_ask(&t) && edu_ask_subject(&t)
+}
+
+/// Still being typed toward a medical search ("sex ", "vagina anat").
+pub fn education_pending(text: &str) -> bool {
+    let t = text.trim().to_lowercase().split_whitespace().collect::<Vec<_>>().join(" ");
+    if t.is_empty() || edu_pic(&t) {
+        return false;
+    }
+    const STEMS: &[&str] = &[
+        "sex education", "sex educational", "sex ed", "vagina anatomy", "penis anatomy",
+        "vaginal anatomy", "what is a vagina", "what is a penis", "what is vagina", "what is penis",
+        "what are vaginas", "medical vagina", "medical penis", "penis medical", "vagina medical",
+    ];
+    education(&t) || STEMS.iter().any(|s| s.starts_with(&t))
+}
+
+fn edu_has(text: &str, words: &[&str]) -> bool {
+    let padded = format!(" {} ", text.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" "));
+    words.iter().any(|w| padded.contains(&format!(" {w} ")))
+}
+fn edu_pic(t: &str) -> bool {
+    edu_has(t, &["pic", "pics", "photo", "photos", "picture", "pictures", "image", "images", "nude", "nudes", "naked", "porn", "video", "videos", "gif", "gifs"])
+}
+fn edu_mark(t: &str) -> bool {
+    edu_has(t, &["anatomy", "anatomical", "education", "educational", "medical", "medicine"])
+}
+fn edu_ask(t: &str) -> bool {
+    let n = t.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" ");
+    n.contains("what is") || n.contains("what are") || n.contains("how does") || edu_has(t, &["define", "definition"])
+}
+fn edu_subject(t: &str) -> bool {
+    edu_has(t, &["sex", "vagina", "vaginal", "vaginas", "penis", "penises", "ejaculation", "ejaculate", "genital", "genitals", "sexual"])
+}
+fn edu_ask_subject(t: &str) -> bool {
+    edu_has(t, &["vagina", "vaginal", "vaginas", "penis", "penises", "ejaculation", "genital", "genitals"])
+}
+
 /// Text being typed: only finished words count ("free sex " does, "free sexual" doesn't, and
 /// "join" never stops at "joi"). `finished`: the whole text (Enter, a pause, the box left).
 pub fn classify_typing(text: &str, services: bool, finished: bool) -> Kind {
@@ -377,6 +426,20 @@ mod tests {
             assert_eq!(classify(q, false), P, "{q}");
             assert_eq!(classify(q, true), P, "{q} (adult)");
         }
+    }
+
+    #[test]
+    fn medical_searches_are_educational_and_bare_words_are_not() {
+        for q in ["sex education", "sex ed", "what is a vagina", "vagina anatomy", "penis anatomy", "penis medical"] {
+            assert!(education(q), "{q}");
+            assert_eq!(classify(q, false), P, "{q}");
+        }
+        for q in ["sex", "sexy", "vagina", "penis", "ejaculation", "bj", "sex education pics", "vagina photos"] {
+            assert!(!education(q), "{q}");
+        }
+        assert!(education_pending("sex "));
+        assert!(education_pending("vagina anat"));
+        assert!(!education_pending("sexy"));
     }
 
     #[test]

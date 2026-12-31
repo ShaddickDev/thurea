@@ -330,6 +330,9 @@ public class HelperService extends AccessibilityService {
 
     private boolean checkTyped(boolean finished, boolean sent) {
         String text = typedText;
+        // "sex " may still become "sex education". A bare word is blocked when the search is sent.
+        if (!typedFeed && !finished && !sent && educationPending(text)) return false;
+        if (!typedFeed && (finished || sent) && education(text)) return false;
         if (!isPorn(text, typedFeed, finished, sent)) return false;
         h.removeCallbacks(typedPause);
         h.removeCallbacks(typedLongPause);
@@ -358,6 +361,18 @@ public class HelperService extends AccessibilityService {
         boolean services = !FamilyMode.prefs(this).getBoolean("child", false);
         String t = text.length() > 2000 ? text.substring(0, 2000) : text;
         try { return "topic".equals(Native.adultText(t, services, true)); }
+        catch (Throwable ignored) { return false; }
+    }
+
+    private boolean education(String text) {
+        if (text == null || text.trim().isEmpty()) return false;
+        try { return Native.adultEducation(text.length() > 2000 ? text.substring(0, 2000) : text); }
+        catch (Throwable ignored) { return false; }
+    }
+
+    private boolean educationPending(String text) {
+        if (text == null || text.trim().isEmpty()) return false;
+        try { return Native.adultEducationPending(text.length() > 2000 ? text.substring(0, 2000) : text); }
         catch (Throwable ignored) { return false; }
     }
 
@@ -574,9 +589,10 @@ public class HelperService extends AccessibilityService {
             boolean feed = FEED_SITE.matcher(address.trim()).matches();
             for (String k : new String[]{ "q", "p", "query", "text", "search_query" }) {
                 String q = u.getQueryParameter(k);
+                if (imageSearch(u) && (isPorn(q, feed, true, true) || adultImage(q) || education(q))) return true;
+                // A medical search in the browser is left for educational results. A bare word still blocks.
+                if (!feed && education(q)) continue;
                 if (isPorn(q, feed, true, true)) return true;
-                // An image search of an adult topic or of anatomy is blocked. The words stay as they are.
-                if (imageSearch(u) && adultImage(q)) return true;
             }
             java.util.List<String> path = u.getPathSegments();
             if (!feed || path.size() < 2) return false;

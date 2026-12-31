@@ -33,8 +33,13 @@
   const textOf = el => el.isContentEditable ? el.innerText || el.textContent || "" : el.value || "";
   // X and Reddit have no SafeSearch, so more counts there (opts.feed in adult-words.js).
   const onFeed = thureaAdult.isFeed(location.hostname);
-  const isPorn = (text, feed = true) => !!text.trim() &&
-    thureaAdult.classify(text.slice(0, 2000), { services, feed: onFeed && feed }) === "porn";
+  const isPorn = (text, feed = true) => {
+    const t = String(text || "").slice(0, 2000);
+    if (!t.trim()) return false;
+    // A medical search on a site with SafeSearch is left for the educational page.
+    if (!onFeed && thureaAdult.education(t)) return false;
+    return thureaAdult.classify(t, { services, feed: onFeed && feed }) === "porn";
+  };
 
   const empty = el => {
     try {
@@ -66,6 +71,8 @@
     last = el;
     const text = textOf(el);
     const done = text.replace(/[\p{L}\p{N}*]+$/u, "");
+    // "sex " may still become "sex education". A bare word is blocked when the search is sent.
+    if (!onFeed && thureaAdult.educationPending(text)) return;
     if (isPorn(done, "typing")) block(el);
   }, true);
 
