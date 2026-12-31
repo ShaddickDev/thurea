@@ -89,7 +89,7 @@ final class Policy {
 
     /** Applies every setting; returns a short report for the screen. Off the main thread. */
     static String apply(Context c) {
-        if (!isOwner(c)) return usedPhone(c);
+        if (!isOwner(c)) return "Thurea is not the device owner yet — nothing is enforced.";
         // Whatever needs no network goes first, so a slow network never delays hiding a new app.
         Local l = local(c);
         final boolean[] doh = { false };
@@ -378,42 +378,6 @@ final class Policy {
             Setup.remind(c);
             return "! Thurea helper is off — open Thurea → Finish setup to switch it on";
         }
-    }
-
-    /**
-     * A phone that is already set up cannot become fully managed: Android only allows that
-     * before setup finishes. While the helper is on, the same adult-app and browser lists still
-     * decide what is sent home. Owner phones keep the stronger lock in apply().
-     */
-    static String usedPhone(Context c) {
-        if (!c.getSharedPreferences("setup", Context.MODE_PRIVATE).getBoolean("protect", false) && !Setup.helperOn(c))
-            return "Thurea is not protecting this phone yet.";
-        String helper = step("Thurea helper", () -> helperService(c) + "\n");
-        if (!Setup.helperOn(c))
-            return helper + "! Switch on the Thurea helper to block porn searches.\n";
-        return helper
-            + "✓ Porn searches are blocked with the same word lists. Other browsers and adult apps are sent home.\n"
-            + "! Android will not let Thurea take full charge of a phone that is already set up. Family DNS is not locked, and the app can still be removed.\n";
-    }
-
-    private static long browsersAt;
-    private static Set<String> browserCache = new HashSet<>();
-
-    /** Same lists as an owner phone: another browser, or an adult app, should not stay open. */
-    static boolean blockedHere(Context c, String pkg) {
-        if (isOwner(c) || pkg == null || pkg.isEmpty() || pkg.equals(c.getPackageName())) return false;
-        if (!Setup.helperOn(c)) return false;
-        try {
-            Native.policy(c);
-            if (keep(c).contains(pkg) || Pins.packages(c).contains(pkg)) return false;
-            long now = android.os.SystemClock.elapsedRealtime();
-            if (now - browsersAt > 5000 || browserCache.isEmpty()) {
-                browserCache = browsers(c);
-                browsersAt = now;
-            }
-            if (browserCache.contains(pkg)) return true;
-            return adult(c, c.getPackageManager().getApplicationInfo(pkg, 0));
-        } catch (Exception e) { return false; }
     }
 
     /** Installed apps that open any web address (browsers), except the ones we keep. */

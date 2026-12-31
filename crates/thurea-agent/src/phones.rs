@@ -1,6 +1,5 @@
-//! Phone setup inside the Thurea window: runs `thurea setup-phone --tray --install` (a phone
-//! already in use: the camera opens a page, apps and accounts stay) or `thurea setup-phone --tray`
-//! (a phone still on its first Welcome screen) and keeps
+//! Phone setup inside the Thurea window: runs `thurea setup-phone --tray` (a new or
+//! factory-reset phone) or `thurea adopt-phone --tray` (update, or a phone with no accounts) and keeps
 //! what they print for the page to ask about. Before 1.2 this lived in thurea-tray's own page;
 //! now the one Thurea window (`thurea control-center`) does everything.
 //!
@@ -42,20 +41,18 @@ impl Phones {
         p.generation += 1;
     }
 
-    /// `keep`: a phone already in use scans a camera code. Otherwise the Welcome QR.
-    pub fn start(&self, wifi: bool, keep: bool) {
+    /// The Welcome-screen QR only. Device owner is the only setup this window starts.
+    pub fn start(&self, wifi: bool, _keep: bool) {
         self.stop();
         let exe = std::env::current_exe().unwrap_or_else(|_| "thurea".into());
         let mut cmd = Command::new(exe);
         cmd.args(["setup-phone", "--tray"]);
-        if keep {
-            cmd.arg("--install");
-        } else if wifi {
+        if wifi {
             cmd.arg("--wifi-current");
         }
         let mut p = self.0.lock().unwrap();
         let generation = p.generation;
-        *p = Phone { generation, mode: if keep { "keep" } else { "reset" }.into(), ..Default::default() };
+        *p = Phone { generation, mode: "reset".into(), ..Default::default() };
         match cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn() {
             Err(e) => p.error = format!("Couldn't start Thurea's phone setup: {e}"),
             Ok(mut child) => {

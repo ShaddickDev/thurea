@@ -615,11 +615,6 @@ public class HelperService extends AccessibilityService {
             ScreenTime.foreground(this, from);
         if (e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && "android".equals(from)) crashBox(e);
         if (e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && !Pins.watched(this).contains(from)) leftApp(30_000);
-        // A phone Android will not fully manage: still send other browsers and adult apps home.
-        if (e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && Policy.blockedHere(this, from)) {
-            performGlobalAction(GLOBAL_ACTION_HOME);
-            android.widget.Toast.makeText(this, "Thurea: this app is blocked on this phone", android.widget.Toast.LENGTH_LONG).show();
-        }
         if (!YT.equals(from) && !SETTINGS.equals(from) && !Pins.watched(this).contains(from)) {
             if (!covers.isEmpty()) queueScan(60);     // left YouTube: take the covers down
             return;

@@ -486,7 +486,7 @@ function render() {
   const head = (title, sub) => h("div.page-head", h("h1", title), sub ? h("p", sub) : null);
   if (r === "home") { app.replaceChildren(protectStrip(hm), ...homePage(s, hm)); return; }
   if (r === "downloads") { app.replaceChildren(head("Downloads", "Save a video or its sound, from YouTube and most sites."), ...downloadsPage()); return; }
-  if (r === "phone" || r === "newphone" || r === "keepphone") { app.replaceChildren(head("Set up a phone", r === "newphone" ? "A phone still on its first Welcome screen. Scan one code. Thurea is in charge before the home screen." : "A phone you already use. Scan with the camera. Apps, photos, and accounts stay."), ...phonePage(r === "newphone" ? "reset" : "keep")); return; }
+  if (r === "phone" || r === "newphone" || r === "keepphone") { app.replaceChildren(head("Set up a phone", "Scan one code. Thurea is in charge before the home screen. Family DNS is locked, and filtering stays on."), ...phonePage("reset")); return; }
   if (r === "settings") { app.replaceChildren(head("Settings"), ...settingsPage(s, hm, setup)); return; }
   if (r === "buddy") { app.replaceChildren(protectStrip(hm), head("Buddy", "One short path. Someone you trust hears when something happens. Never what you looked at. Nothing is reset."), ...buddyPage(s)); return; }
   if (r.startsWith("preview/")) { app.replaceChildren(head("Preview", "What the Family page shows a computer that isn't set up yet. Nothing here is saved."), ...previewPage(r.slice(8))); return; }
@@ -542,7 +542,7 @@ function homePage(s, hm) {
     : [n ? `${n} request${n === 1 ? "" : "s"} waiting` : "Family", n ? "Approve or decline what your children asked for." : `${Object.keys(s.children || {}).length} children · requests, screen time, pause and lock`];
   const link = (to, ic, title, sub, tone) => { const a = h("a.row", { href: "#/" + to }, ico(ic, tone), h("div.main", h("div.title", title), h("div.sub", sub)), h("div.actions", icon("arrow"))); return a; };
   const list = h("div.card.list", link("overview", "users", fam[0], fam[1], n && s.parent ? "warn" : "accent"));
-  if (hm.phones) list.append(link("phone", "phone", "Set up a phone", "Scan one code with the camera. A phone you already use keeps its apps, photos, and accounts."));
+  if (hm.phones) list.append(link("phone", "phone", "Set up a phone", "Scan one code on the Welcome screen. Thurea is in charge before the home screen."));
   const bd = s.buddy || {}, nb = (bd.buddies || []).length, nw = (bd.watches || []).length;
   list.append(link("buddy", "hand", nb ? `Your buddy: ${bd.buddies.map(b => b.name).join(", ")}` : "Add a buddy",
     nb ? "They hear when something happens, never what you looked at." : nw ? `You look out for ${bd.watches.map(w => w.person).join(", ")}.` : "Optional: someone you trust hears when your browser locks or protection stops. Never what you looked at."));
@@ -692,24 +692,14 @@ function phonePage(mode) {
   const wifi = h("input", { type: "checkbox", role: "switch", "aria-label": "Include this computer's Wi-Fi" }); wifi.checked = phoneWifi;
   wifi.addEventListener("change", () => { phoneWifi = wifi.checked; start(); });
   const step = (n, text) => h("div.step", h("b", n), h("p", text));
-  const steps = mode === "keep"
-    ? h("div.phone-steps",
-        step("1", "Keep this phone as it is. Apps, photos, and accounts stay. Put it on the same Wi-Fi as this computer."),
-        step("2", "Open the camera and scan this code."),
-        step("3", "Tap Install Thurea. If the phone asks, allow the install. Open Thurea, tap Protect this phone, and switch on the Thurea helper."))
-    : h("div.phone-steps",
-        step("1", "Use a phone that is still on its first Welcome screen."),
-        step("2", "On the Welcome screen, tap the same spot 6 times. A camera opens."),
-        step("3", "Scan this code. Thurea goes on and stays on. Then sign in."));
-  const erase = mode === "keep"
-    ? h("div.erase", h("h3", "What this path does"),
-        h("p", "Nothing is erased, and nobody signs out."),
-        h("p", "Porn searches are blocked with the same word lists once the helper is on. Other browsers and adult apps are sent home."),
-        h("p", "Android will not let Thurea take full charge of a phone that is already set up. Family DNS is not locked on this path, and the app can still be removed. A phone still on its first Welcome screen can take the full lock."))
-    : h("div.erase", h("h3", "What this path does"),
-        h("p", "This phone has not been set up yet, so nothing on it is erased."),
-        h("p", "Thurea becomes the phone's owner before the home screen. Filtering cannot be switched off."),
-        h("p", "After that, sign in as usual."));
+  const steps = h("div.phone-steps",
+        step("1", "A phone that is already set up cannot become device owner until it is factory reset. Factory reset erases the phone. Back up photos first."),
+        step("2", "On the first Welcome screen, tap the same spot 6 times. A camera opens."),
+        step("3", "Scan this code. Thurea is in charge before the home screen. Then sign in, and switch on the Thurea helper."));
+  const erase = h("div.erase", h("h3", "What this path does"),
+        h("p", "A new phone is not erased. A phone that is already set up is factory reset first, and that erases it."),
+        h("p", "Thurea becomes the phone's owner. Family DNS is locked, and filtering cannot be switched off."),
+        h("p", "Nobody is signed out in the middle of setup. After the phone is set up, sign in."));
   let drawn = false, gen = 0;
   async function poll() {
     if (!phoneOn || gen !== phoneGen) return;
@@ -717,11 +707,11 @@ function phonePage(mode) {
       const ph = await (await fetch("/api/phone?t=" + T, { cache: "no-store" })).json();
       if (ph.error) { qr.replaceChildren(); qr.hidden = true; progress.textContent = ph.error; }
       else {
-        if (ph.rows && ph.rows.length && !drawn) { qr.innerHTML = qrStyled(ph.rows, mode === "keep"); drawn = true; }  // rows are 0/1 only (checked by Thurea)
-        if (ph.event && ["connected", "phone", "installing", "installed", "downloaded"].includes(ph.event[0]) && mode !== "keep") qr.hidden = true;
-        progress.textContent = ph.event ? (mode === "keep" && ph.event[0] === "downloaded" ? "The phone has Thurea. Open it, tap Protect this phone, and switch on the helper." : (PHONE_EVENTS[ph.event[0]] || (() => ""))(ph.event[1] || "")) : ph.ready ? "Waiting for the phone… (on the same network as this computer)" : "Preparing the setup code…";
+        if (ph.rows && ph.rows.length && !drawn) { qr.innerHTML = qrStyled(ph.rows, false); drawn = true; }  // rows are 0/1 only (checked by Thurea)
+        if (ph.event && ["connected", "phone", "installing", "installed"].includes(ph.event[0])) qr.hidden = true;
+        progress.textContent = ph.event ? (PHONE_EVENTS[ph.event[0]] || (() => ""))(ph.event[1] || "") : ph.ready ? "Waiting for the phone… (on the same network as this computer)" : "Preparing the setup code…";
       }
-      note.textContent = !ph.ready ? "" : mode === "keep" ? "The phone opens a page on this computer. The page stops working when you leave this screen." : (ph.household ? "This code holds your household key: don't photograph or share it." : "The phone is protected on its own (this computer isn't in a household yet: set one up in Family first to manage it).") + (ph.wifi ? ` It joins Wi-Fi “${ph.wifi}”.` : "");
+      note.textContent = !ph.ready ? "" : (ph.household ? "This code holds your household key: don't photograph or share it." : "The phone is protected on its own (this computer isn't in a household yet: set one up in Family first to manage it).") + (ph.wifi ? ` It joins Wi-Fi “${ph.wifi}”.` : "");
     } catch { /* the next poll tries again */ }
     if (gen !== phoneGen) return;
     phoneTimer = setTimeout(poll, 1000);
@@ -734,11 +724,8 @@ function phonePage(mode) {
   }
   setTimeout(start, 0);
   return [
-    h("div.split", { style: "margin-bottom:14px" },
-      btn("This phone", { cls: mode === "keep" ? "primary" : "" }, () => go("phone")),
-      btn("New phone", { cls: mode === "reset" ? "primary" : "" }, () => go("newphone"))),
     h("div.card.pad", { style: "text-align:center;padding:28px 24px" }, qr, progress, steps, erase,
-      mode === "reset" ? h("div", { style: "display:flex;gap:10px;align-items:center;justify-content:center;margin-top:12px" }, h("label.switch", wifi, h("span")), "Include this computer's Wi-Fi in the code") : null, note),
+      h("div", { style: "display:flex;gap:10px;align-items:center;justify-content:center;margin-top:12px" }, h("label.switch", wifi, h("span")), "Include this computer's Wi-Fi in the code"), note),
     h("p.muted", { style: "margin:12px 6px 0" }, "Then mark a child's phone in Family → Devices, so their rules and screen time apply.")];
 }
 

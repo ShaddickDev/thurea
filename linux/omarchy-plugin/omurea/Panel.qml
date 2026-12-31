@@ -214,8 +214,8 @@ Panel {
     function show(): void { root.open() }
     function hide(): void { root.close() }
     function toggle(): void { root.toggle() }
-    function setupPhone(): void { phone.show("keep") }
-    function keepPhone(): void { phone.show("keep") }
+    function setupPhone(): void { phone.show("reset") }
+    function keepPhone(): void { phone.show("reset") }
     function closePhone(): void { phone.hide() }
     function settings(): void { root.open(); root.settingsOpen = true }
     function family(): void { root.openFamily("") }
@@ -656,9 +656,8 @@ Panel {
     id: phone
 
     property bool shown: false
-    // "keep": a phone already in use scans a camera code. Apps, photos and accounts stay.
-    // "reset": a phone still on its first Welcome screen scans the Welcome code.
-    property string mode: "keep"
+    // The Welcome-screen code only. A phone already set up is factory reset first.
+    property string mode: "reset"
     property bool connected: false
     property bool done: false
     property bool withWifi: true
@@ -677,7 +676,7 @@ Panel {
     readonly property color dim: Qt.darker(root.foreground, 1.5)
 
     function show(m) {
-      if (m === "keep" || m === "reset") mode = m
+      mode = "reset"
       shown = true
       start()
       Qt.callLater(function() { if (phone.shown) phoneKeys.forceActiveFocus() })
@@ -692,12 +691,8 @@ Panel {
       rows = []; pending = []; size = 0; code = []; error = ""; progress = strings.t("phone.preparing"); wifiName = ""
       connected = false; done = false
       expectedStop = false
-      var cmd
-      if (mode === "keep") cmd = [root.thureaBin, "setup-phone", "--tray", "--install"]
-      else {
-        cmd = [root.thureaBin, "setup-phone", "--tray"]
-        if (withWifi) cmd.push("--wifi-current")
-      }
+      var cmd = [root.thureaBin, "setup-phone", "--tray"]
+      if (withWifi) cmd.push("--wifi-current")
       qrProc.command = cmd
       qrProc.running = true
     }
@@ -793,26 +788,6 @@ Panel {
               }
             }
             Connections { target: phone; function onShownChanged() { if (phone.shown && root.prefs.animation !== false) phoneMark.play() } }
-
-            // ── Which kind of setup ──
-            RowLayout {
-              Layout.fillWidth: true
-              spacing: Style.space(8)
-              Repeater {
-                model: [{ id: "keep", label: strings.t("mode.keep") }, { id: "reset", label: strings.t("mode.reset") }]
-                Button {
-                  required property var modelData
-                  Layout.fillWidth: true
-                  text: modelData.label
-                  selected: phone.mode === modelData.id
-                  bordered: true
-                  foreground: phone.text
-                  accent: root.accent
-                  fontFamily: root.fontFamily
-                  onClicked: if (phone.mode !== modelData.id) { phone.mode = modelData.id; phone.start() }
-                }
-              }
-            }
 
             // ── The code, dressed up: rounded modules on a white card, round-cornered finder eyes
             //    in Thurea blue. The "Keep my phone" code also has the logo in a clear centre: it
@@ -915,9 +890,7 @@ Panel {
               Layout.fillWidth: true
               spacing: Style.space(10)
               Repeater {
-                model: phone.mode === "keep"
-                  ? [strings.t("keep.step1"), strings.t("keep.step2"), strings.t("keep.step3")]
-                  : [strings.t("phone.step1"), strings.t("phone.step2"), strings.t("phone.step3")]
+                model: [strings.t("phone.step1"), strings.t("phone.step2"), strings.t("phone.step3")]
                 RowLayout {
                   required property var modelData
                   required property int index
@@ -944,7 +917,7 @@ Panel {
 
             // ── Wi-Fi in the code ──
             Toggle {
-              visible: phone.mode === "reset"
+              visible: true
               Layout.fillWidth: true
               label: phone.wifiName !== "" ? strings.t("phone.wifiLabel").arg(phone.wifiName) : strings.t("phone.wifiLabelNone")
               description: phone.withWifi
@@ -958,7 +931,7 @@ Panel {
             }
 
             CardText {
-              text: phone.mode === "keep" ? strings.t("keep.note") : phone.household ? strings.t("phone.household") : strings.t("phone.standalone")
+              text: phone.household ? strings.t("phone.household") : strings.t("phone.standalone")
               color: phone.dim
               font.pixelSize: Style.font.caption
             }

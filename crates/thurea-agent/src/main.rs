@@ -31,17 +31,17 @@ Set up (as root / Administrator):
   thurea join CODE [--name NAME]   Join a household with its pairing code
   thurea install                   Run Thurea at startup (and start it now)
   thurea setup-phone [--name N] [--wifi SSID | --wifi-current] [--apk PATH] [--address IP]
-                     [--save FILE.svg] [--tray] [--install]
-                                   --install: a phone that is already set up scans a page with
-                                   its camera. Apps, photos and accounts stay. Without it: a
-                                   phone still on its first Welcome screen scans one code, and
-                                   Thurea becomes the device owner. --tray: the line format the
-                                   tray apps and Omarchy plugin read
+                     [--save FILE.svg] [--tray]
+                                   Set up a new or factory-reset phone with one QR scan: it
+                                   installs Thurea from this computer, makes it the device
+                                   owner and (as root, with a household) joins the household.
+                                   Wi-Fi password: asked, or THUREA_WIFI_PASSWORD. --tray: the
+                                   line format the tray apps and Omarchy plugin read
   thurea adopt-phone [--apk PATH] [--tray]
                                    Put Thurea on a phone with no accounts signed in, WITHOUT resetting
                                    it: pairs by QR (Wireless debugging) or USB, installs Thurea, makes
                                    it the device owner. Never signs accounts out. If accounts are
-                                   signed in, stop and use setup-phone after starting the phone over.
+                                   signed in, stop. Factory reset the phone, then use setup-phone.
                                    No admin needed; needs adb (android-tools)
   thurea update-phone [--apk PATH] [--tray]
                                    Update Thurea on a phone over USB or Wireless debugging, keeping
@@ -213,7 +213,6 @@ fn dispatch(args: &[String]) -> Result<String, String> {
                 save: flag(args, "--save").map(Into::into),
                 print_only: args.iter().any(|a| a == "--print-only"),
                 tray,
-                install: args.iter().any(|a| a == "--install"),
             })
         }
         "adopt-phone" => adopt::run(flag(args, "--apk").map(Into::into), args.iter().any(|a| a == "--tray"), false),

@@ -125,7 +125,7 @@ fn open(what: &str) -> Value {
 fn open_tray(what: &str) -> Value {
     let tray = me().with_file_name("ThureaTray.exe");
     // A running tray takes the request and this copy exits at once.
-    let args: &[&str] = if matches!(what, "phone" | "reset") { &["--keep-phone"] } else { &[] };
+    let args: &[&str] = if matches!(what, "phone" | "reset") { &["--setup-phone"] } else { &[] };
     match spawn(&tray, args) {
         Ok(()) => ok(),
         Err(e) => fail(format!("Couldn't open Thurea: {e}")),

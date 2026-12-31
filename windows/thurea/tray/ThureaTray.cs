@@ -5,9 +5,11 @@
 //     written every 5 minutes by the "Thurea" task);
 //   * the Thurea window: the logo draws itself, the verse of the day (NIV,
 //     Biblica, used by permission), protection status, settings (appearance, updates) and credits;
-//   * "Set up a phone": a camera code for a phone already in use, or the Welcome-screen code
-//     for a phone that has not been set up. The download exists only while the window is open;
-//   * "Get Thurea on another device": a page on this PC offering Thurea for Android / Windows.
+//   * "Set up a phone": the Android setup QR code. A new or factory-reset phone scans it on its
+//     Welcome screen, downloads Thurea from this PC (checked by SHA-256) and makes Thurea its
+//     device owner. The download exists only while the window is open, at a random address;
+//   * "Get Thurea on another device": a page on this PC offering Thurea for Windows. A phone is
+//     protected only by "Set up a phone".
 // Settings are shared with Thurea's other desktop apps: %APPDATA%\Thurea\prefs.json.
 using System;
 using System.Collections.Generic;
@@ -49,7 +51,7 @@ namespace Thurea
             using (var m = new Mutex(true, "Local\\ThureaTray", out first))
             {
                 bool setup = args.Contains("--setup-phone") || args.Contains("--keep-phone");
-                bool keep = !args.Contains("--setup-phone") || args.Contains("--keep-phone");
+                bool keep = false;
                 if (!first)
                 {
                     // Already running: ask it to open its window (unless this is the login start).
@@ -616,7 +618,7 @@ namespace Thurea
             timer.Tick += delegate { Refresh(); };
             timer.Start();
             new Thread(() => { while (true) { openSignal.WaitOne(); try { ui.BeginInvoke((MethodInvoker)ShowMain); } catch (Exception) { } } }) { IsBackground = true }.Start();
-            new Thread(() => { while (true) { keepSignal.WaitOne(); try { ui.BeginInvoke((MethodInvoker)delegate { ShowPhone(true); }); } catch (Exception) { } } }) { IsBackground = true }.Start();
+            new Thread(() => { while (true) { keepSignal.WaitOne(); try { ui.BeginInvoke((MethodInvoker)delegate { ShowPhone(false); }); } catch (Exception) { } } }) { IsBackground = true }.Start();
             // System and Expressive follow Windows' light or dark mode, as it changes.
             Microsoft.Win32.SystemEvents.UserPreferenceChanged += OnSystemTheme;
             Refresh();
@@ -742,14 +744,13 @@ namespace Thurea
             }) { IsBackground = true }.Start();
         }
 
-        // A phone already in use is the first choice: the camera scans, and the phone stays.
-        public void ShowPhone() { ShowPhone(true); }
+        // The Welcome-screen code is the first choice: scan it, and nobody is signed out.
+        public void ShowPhone() { ShowPhone(false); }
 
         public void ShowPhone(bool keep)
         {
-            if (phone != null && !phone.IsDisposed) { if (keep) phone.SetMode(true); phone.Activate(); return; }
+            if (phone != null && !phone.IsDisposed) { phone.Activate(); return; }
             phone = new PhoneForm();
-            phone.SetMode(keep);
             phone.Show();
         }
 
@@ -1227,20 +1228,20 @@ namespace Thurea
         readonly Label progress = Theme.Label("", 9.5f, Theme.Muted);
         readonly TextBox ssid = new TextBox(), pass = new TextBox { UseSystemPasswordChar = true };
         readonly CheckBox withWifi;
-        // A phone already in use: the camera opens a page on this PC. Apps, photos and accounts stay.
+        // Update path: a phone that already has Thurea, or one with no accounts. thurea.exe adopt-phone pairs with it by
+        // Android's Wireless debugging QR (or USB) and does the setup; this window shows its progress.
         readonly List<Control> resetControls = new List<Control>();
         readonly Panel keepPanel = new Panel { BackColor = Color.Transparent };
         readonly PictureBox keepPic = new PictureBox { SizeMode = PictureBoxSizeMode.Zoom, BackColor = Theme.Bg };
         readonly Label keepProgress = Theme.Label("", 10f, Theme.Text, FontStyle.Bold);
-        readonly Button keepTab = Theme.Button("This phone", false), resetTab = Theme.Button("New phone", false);
+        readonly Button keepTab = Theme.Button("Update this phone", false), resetTab = Theme.Button("Scan this code", false);
         Process adopt;
         List<string> pendingRows = new List<string>();
-        string pageUrl;
 
         public PhoneForm()
         {
             Text = "Set up a phone with Thurea";
-            ClientSize = new Size(520, 800);
+            ClientSize = new Size(520, 830);
 
             var logo = new LogoView { Bounds = new Rectangle(230, 16, 60, 60) };
             Controls.Add(logo);
@@ -1249,60 +1250,31 @@ namespace Thurea
             Controls.Add(title);
             pic.Bounds = new Rectangle(90, 116, 340, 320);
             Controls.Add(pic);
-            var steps = Theme.Label("Use a phone that is still on its first Welcome screen.\n\n"
+            var steps = Theme.Label("A phone that is already set up cannot become device owner until it is factory reset. Factory reset erases the phone. Back up photos first.\n\n"
                 + "1. On the first Welcome screen, tap the same spot 6 times.\n"
-                + "2. Scan this code. Thurea goes on and stays on. Then sign in.", 10.5f, Theme.Text);
-            steps.TextAlign = ContentAlignment.TopLeft; steps.Bounds = new Rectangle(36, 448, 448, 100);
+                + "2. Scan this code. Thurea is in charge before the home screen. Then sign in, and switch on the helper.", 10.5f, Theme.Text);
+            steps.TextAlign = ContentAlignment.TopLeft; steps.Bounds = new Rectangle(36, 448, 448, 120);
             Controls.Add(steps);
-            progress.TextAlign = ContentAlignment.TopCenter; progress.Bounds = new Rectangle(24, 556, 472, 40);
+            progress.TextAlign = ContentAlignment.TopCenter; progress.Bounds = new Rectangle(24, 576, 472, 40);
             Controls.Add(progress);
 
             withWifi = Theme.Check("Put this Wi-Fi in the code, so the phone joins it by itself", true);
-            withWifi.Location = new Point(40, 604);
+            withWifi.Location = new Point(40, 624);
             Controls.Add(withWifi);
-            var l1 = Theme.Label("Wi-Fi name", 9.5f, Theme.Muted); l1.Bounds = new Rectangle(40, 638, 120, 24); Controls.Add(l1);
-            ssid.Bounds = new Rectangle(170, 636, 300, 26); ssid.Text = Lan.CurrentSsid(); Controls.Add(ssid);
-            var l2 = Theme.Label("Wi-Fi password", 9.5f, Theme.Muted); l2.Bounds = new Rectangle(40, 672, 120, 24); Controls.Add(l2);
-            pass.Bounds = new Rectangle(170, 670, 300, 26); Controls.Add(pass);
-            var update = Theme.Button("Update the code", true); update.Bounds = new Rectangle(170, 708, 180, 44);
+            var l1 = Theme.Label("Wi-Fi name", 9.5f, Theme.Muted); l1.Bounds = new Rectangle(40, 658, 120, 24); Controls.Add(l1);
+            ssid.Bounds = new Rectangle(170, 656, 300, 26); ssid.Text = Lan.CurrentSsid(); Controls.Add(ssid);
+            var l2 = Theme.Label("Wi-Fi password", 9.5f, Theme.Muted); l2.Bounds = new Rectangle(40, 692, 120, 24); Controls.Add(l2);
+            pass.Bounds = new Rectangle(170, 690, 300, 26); Controls.Add(pass);
+            var update = Theme.Button("Update the code", true); update.Bounds = new Rectangle(170, 728, 180, 44);
             update.Click += delegate { MakeCode(); };
             Controls.Add(update);
             withWifi.CheckedChanged += delegate { ssid.Enabled = pass.Enabled = withWifi.Checked; MakeCode(); };
             var note = Theme.Label("The password only goes into the code on screen; it isn't saved. The download stops when this window closes.", 8.5f, Theme.Muted);
-            note.TextAlign = ContentAlignment.TopCenter; note.Bounds = new Rectangle(24, 760, 472, 40);
+            note.TextAlign = ContentAlignment.TopCenter; note.Bounds = new Rectangle(24, 780, 472, 40);
             Controls.Add(note);
-
-            // Mode tabs: everything above belongs to "Reset phone" and moves down under them.
-            foreach (Control c in Controls) if (c != logo && c != title) { c.Top += 56; resetControls.Add(c); }
-            ClientSize = new Size(520, 890);
-            resetTab.Bounds = new Rectangle(40, 116, 214, 44);
-            keepTab.Bounds = new Rectangle(266, 116, 214, 44);
-            resetTab.Click += delegate { SetMode(false); };
-            keepTab.Click += delegate { SetMode(true); };
-            Controls.Add(keepTab); Controls.Add(resetTab);
-
-            keepPanel.Bounds = new Rectangle(0, 168, 520, 720);
-            keepPic.Bounds = new Rectangle(115, 0, 290, 290);
-            keepPanel.Controls.Add(keepPic);
-            keepProgress.TextAlign = ContentAlignment.TopCenter; keepProgress.Bounds = new Rectangle(24, 300, 472, 48);
-            keepPanel.Controls.Add(keepProgress);
-            var keepSteps = Theme.Label(
-                "Keep this phone as it is. Apps, photos, and accounts stay.\n\n"
-              + "1.  Put the phone on the same Wi-Fi as this PC.\n\n"
-              + "2.  Open the camera and scan this code.\n\n"
-              + "3.  Tap Install Thurea. Open Thurea, tap Protect this phone, and switch on the Thurea helper.", 11f, Theme.Text);
-            keepSteps.Bounds = new Rectangle(36, 354, 448, 210);
-            keepPanel.Controls.Add(keepSteps);
-            var keepNote = Theme.Label("Nothing is erased, and nobody signs out. Android will not let Thurea take full charge of a phone that is already set up. "
-                + "A phone still on its first Welcome screen can take the full lock.", 9f, Theme.Muted);
-            keepNote.TextAlign = ContentAlignment.TopCenter; keepNote.Bounds = new Rectangle(24, 572, 472, 64);
-            keepPanel.Controls.Add(keepNote);
-            keepPanel.Visible = false;
-            Controls.Add(keepPanel);
 
             Shown += delegate { if (Prefs.Get("animation")) logo.Play(); };
             Start();
-            SetMode(true);
         }
 
         public void SetMode(bool keep)
@@ -1311,20 +1283,28 @@ namespace Thurea
             keepPanel.Visible = keep;
             resetTab.BackColor = keep ? Theme.Card : Theme.Accent; resetTab.ForeColor = keep ? Theme.Text : Theme.Bg;
             keepTab.BackColor = keep ? Theme.Accent : Theme.Card; keepTab.ForeColor = keep ? Theme.Bg : Theme.Text;
-            if (keep) MakeKeepCode();
+            if (keep && adopt == null) StartAdopt();
         }
 
-        void MakeKeepCode()
+        void StartAdopt()
         {
-            if (pageUrl == null) { keepProgress.Text = progress.Text; return; }
+            string exe = Path.Combine(Paths.Home, "thurea.exe");
+            keepProgress.Text = "Preparing the pairing code...";
+            pendingRows = new List<string>();
             try
             {
-                var old = keepPic.Image;
-                keepPic.Image = QrArt.Draw(QrCode.Encode(Encoding.UTF8.GetBytes(pageUrl)), 8, Theme.Bg, true);
-                if (old != null) old.Dispose();
-                keepProgress.Text = "Waiting for the phone to scan with its camera (same Wi-Fi as this PC)";
+                var psi = new ProcessStartInfo(exe, "adopt-phone --tray --apk \"" + Paths.Apk + "\"")
+                { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true, StandardOutputEncoding = Encoding.UTF8 };
+                adopt = Process.Start(psi);
             }
-            catch (Exception e) { keepProgress.Text = "Couldn't make the code: " + e.Message; }
+            catch (Exception e) { keepProgress.Text = "Couldn't start Thurea's phone setup: " + e.Message; return; }
+            var p = adopt;
+            new Thread(() =>
+            {
+                string l;
+                while ((l = p.StandardOutput.ReadLine()) != null) { var line = l; try { BeginInvoke((MethodInvoker)delegate { AdoptLine(line); }); } catch (Exception) { return; } }
+            }) { IsBackground = true }.Start();
+            new Thread(() => { try { p.StandardError.ReadToEnd(); } catch (Exception) { } }) { IsBackground = true }.Start();
         }
 
         static readonly Dictionary<string, string> AdoptText = new Dictionary<string, string> {
@@ -1367,8 +1347,7 @@ namespace Thurea
             using (var sha = SHA256.Create()) using (var f = File.OpenRead(Paths.Apk))
                 apkSum = Convert.ToBase64String(sha.ComputeHash(f)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
             token = Lan.Token();
-            pageUrl = "http://" + ip + ":" + Port + "/" + token + "/";
-            url = pageUrl + "Thurea.apk";
+            url = "http://" + ip + ":" + Port + "/" + token + "/Thurea.apk";
             try
             {
                 listener = new HttpListener();
@@ -1432,25 +1411,7 @@ namespace Thurea
                 string who = c.Request.RemoteEndPoint.Address.ToString();
                 try
                 {
-                    string path = c.Request.Url.AbsolutePath;
-                    if ((path == "/" + token + "/" || path == "/" + token) && (c.Request.HttpMethod == "GET" || c.Request.HttpMethod == "HEAD"))
-                    {
-                        string html = "<!doctype html><html><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>Install Thurea</title>"
-                            + "<style>body{font-family:system-ui,sans-serif;margin:0;padding:24px;background:#111318;color:#eceef2}h1{font-size:26px}"
-                            + "a.b{display:block;margin:18px 0;padding:18px;border-radius:12px;background:#8cc8ff;color:#111318;text-decoration:none;font-size:20px;text-align:center;font-weight:600}"
-                            + "p,li{color:#c9ced6;line-height:1.45}</style></head><body><h1>Install Thurea</h1>"
-                            + "<p>This phone keeps its apps, photos, and accounts. Nothing is signed out.</p>"
-                            + "<ol><li>Tap Install Thurea.</li><li>If the phone asks, allow the download and the install.</li>"
-                            + "<li>Open Thurea. Tap Protect this phone. Switch on the Thurea helper.</li></ol>"
-                            + "<a class=b href='Thurea.apk'>Install Thurea</a>"
-                            + "<p>Porn searches are then blocked with the same word lists. Android will not let Thurea take full charge of a phone that is already set up.</p>"
-                            + "</body></html>";
-                        byte[] body = Encoding.UTF8.GetBytes(html);
-                        c.Response.ContentType = "text/html; charset=utf-8";
-                        c.Response.ContentLength64 = body.Length;
-                        if (c.Request.HttpMethod == "GET") c.Response.OutputStream.Write(body, 0, body.Length);
-                    }
-                    else if (path == "/" + token + "/Thurea.apk" && (c.Request.HttpMethod == "GET" || c.Request.HttpMethod == "HEAD"))
+                    if (c.Request.Url.AbsolutePath == "/" + token + "/Thurea.apk" && (c.Request.HttpMethod == "GET" || c.Request.HttpMethod == "HEAD"))
                     {
                         Say(who + " is downloading Thurea...");
                         c.Response.ContentType = "application/vnd.android.package-archive";
@@ -1460,11 +1421,7 @@ namespace Thurea
                             c.Response.ContentLength64 = s.Length;
                             if (c.Request.HttpMethod == "GET") s.CopyTo(c.Response.OutputStream);
                         }
-                        if (c.Request.HttpMethod == "GET")
-                        {
-                            Say("The phone has Thurea and is setting itself up. You can close this window once it shows Thurea.");
-                            try { BeginInvoke((MethodInvoker)delegate { keepProgress.Text = "The phone has Thurea. Open it, tap Protect this phone, and switch on the helper."; }); } catch (Exception) { }
-                        }
+                        if (c.Request.HttpMethod == "GET") Say("The phone has Thurea and is setting itself up. You can close this window once it shows Thurea.");
                     }
                     else c.Response.StatusCode = 404;
                 }
@@ -1482,7 +1439,8 @@ namespace Thurea
         }
     }
 
-    // ── "Get Thurea on another device": a page on this PC to download Thurea for Android / Windows ──
+    // ── "Get Thurea on another device": a page on this PC to download Thurea for Windows.
+    //    A phone is protected only by Set up a phone. ──
 
     class ShareForm : ThureaForm
     {
@@ -1513,8 +1471,8 @@ namespace Thurea
             var qr = QrCode.Encode(Encoding.UTF8.GetBytes(url));
             var pic = new PictureBox { Image = qr.ToBitmap(8), SizeMode = PictureBoxSizeMode.Zoom, Bounds = new Rectangle(40, 16, 360, 360), BackColor = Color.White };
             Controls.Add(pic);
-            AddText("For a phone that's already set up, or another PC: scan with its camera (same Wi-Fi as this PC). "
-                + "To set up a new or reset phone fully, use \"Set up a phone\" instead.", 384);
+            AddText("Scan with a camera on the same Wi-Fi to get Thurea on another computer. "
+                + "To protect a phone, use Set up a phone. A phone that is already set up cannot become device owner until it is factory reset.", 384);
             var link = new LinkLabel { Text = url, AutoSize = false, TextAlign = ContentAlignment.MiddleCenter, Bounds = new Rectangle(10, 466, 420, 24), LinkColor = Theme.Accent, ActiveLinkColor = Theme.Accent };
             link.LinkClicked += delegate { Clipboard.SetText(url); status.Text = "Address copied."; };
             Controls.Add(link);
@@ -1550,8 +1508,7 @@ namespace Thurea
                     string path = c.Request.Url.AbsolutePath;
                     string rest = path.Length > token.Length + 2 ? path.Substring(token.Length + 2) : "";
                     string who = c.Request.RemoteEndPoint.Address.ToString();
-                    if (rest == "Thurea.apk" && File.Exists(Paths.Apk)) { Say(who + " is downloading Thurea for Android"); SendFile(c, Paths.Apk, "application/vnd.android.package-archive"); }
-                    else if (rest == "thurea-windows.zip" && File.Exists(Paths.WinZip)) { Say(who + " is downloading Thurea for Windows"); SendFile(c, Paths.WinZip, "application/zip"); }
+                    if (rest == "thurea-windows.zip" && File.Exists(Paths.WinZip)) { Say(who + " is downloading Thurea for Windows"); SendFile(c, Paths.WinZip, "application/zip"); }
                     else if (rest == "") { SendPage(c); Say(who + " opened the page"); }
                     else { c.Response.StatusCode = 404; }
                 }
@@ -1574,8 +1531,8 @@ namespace Thurea
                 + "a.b{display:block;margin:14px 0;padding:18px;border-radius:12px;background:#8cc8ff;color:#111318;text-decoration:none;font-size:18px;text-align:center;font-weight:600}"
                 + "p{color:#c9ced6;line-height:1.45}.n{font-size:14px;color:#9aa0aa}</style></head><body><h1>&#128737; Thurea</h1>"
                 + "<p>Family protection that blocks ads and harmful sites. Choose this device:</p>"
-                + (File.Exists(Paths.Apk) ? "<a class=b href='Thurea.apk'>Thurea for Android</a><p class=n>Open the downloaded file and allow installing from your browser if Android asks. "
-                    + "A phone you already use can scan <i>Set up a phone</i> on the PC. A phone still on its first Welcome screen can take the full lock.</p>" : "")
+                + "<p>To protect a phone, open Thurea on this PC and choose <i>Set up a phone</i>. "
+                + "A phone that is already set up cannot become device owner until it is factory reset. Factory reset erases the phone. Back up photos first.</p>"
                 + (File.Exists(Paths.WinZip) ? "<a class=b href='thurea-windows.zip'>Thurea for Windows</a><p class=n>Unzip it on the PC, then right-click <b>Install Thurea.cmd</b> and choose <b>Run as administrator</b>.</p>" : "")
                 + "</body></html>";
             byte[] b = Encoding.UTF8.GetBytes(html);

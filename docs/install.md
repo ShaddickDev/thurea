@@ -51,19 +51,15 @@ Thurea for Windows uses no kernel driver, so it can't blue-screen the PC, and ga
 anti-cheat (Valorant's Vanguard, Easy Anti-Cheat, BattlEye) keep working: see
 [docs/windows.md](windows.md) for how it protects, what it's compatible with, and releasing.
 
-**Android.** A phone you already use keeps its apps, photos, and accounts. A phone still on
-its first Welcome screen can make Thurea the device owner, and then filtering cannot be
-switched off.
+**Android.** Thurea protects a phone as its device owner. Family DNS is locked, and filtering
+cannot be switched off.
 
-* *A phone you already use:* on a computer with Thurea, open Thurea / Omurea → **Phones** →
-  **This phone** (or `thurea setup-phone --install`). Open the camera and scan the code. Tap
-  **Install Thurea**, open Thurea, tap **Protect this phone**, and switch on the helper.
-  Nothing is erased, and nobody signs out. Porn searches use the same word lists. Android
-  will not let Thurea take full charge of a phone that is already set up: family DNS is not
-  locked on this path, and the app can still be removed.
-* *A new phone:* **Phones** → **New phone** (or `thurea setup-phone`). On the first Welcome
-  screen, tap the same spot 6 times and scan the code. Thurea is in charge before the home
-  screen. Then sign in.
+* *Set up a phone:* on a computer with Thurea, open Thurea / Omurea → **Phones** (or
+  `thurea setup-phone`). A phone that is already set up cannot become device owner until it
+  is factory reset. Factory reset erases the phone. Back up photos first. On the first
+  Welcome screen, tap the same spot 6 times and scan the code. Thurea is in charge before
+  the home screen. Then sign in, and switch on the helper. Nobody is signed out in the
+  middle of setup.
 * *Update a phone that already has Thurea:* the app updates itself. A computer can also use
   `thurea update-phone`.
 * *No computer:* host `thurea-android.apk` yourself and make a setup code with

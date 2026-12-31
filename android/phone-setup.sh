@@ -1,7 +1,8 @@
 #!/bin/bash
 # Guided setup: installs Thurea and makes it the device owner when the phone has no accounts.
 # Thurea never signs accounts out and never touches passwords. A phone that is already signed in
-# keeps its accounts: use the camera code from `thurea setup-phone --install`.
+# cannot become device owner until it is factory reset. Factory reset erases the phone.
+# Then scan the Welcome code from `thurea setup-phone`.
 # Runs without keyboard input (progress is printed); stops safely at any problem.
 #
 #   phone-setup.sh          set up, or update a Thurea that is already device owner or device admin

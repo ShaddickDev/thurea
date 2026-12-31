@@ -698,8 +698,8 @@ Omurea $VERSION: Thurea, made for Omarchy. One app: everything opens the same wi
 
   omurea [open]              open Omurea (SUPER + CTRL + U; the app launcher; the bar)
   omurea family              … on Family: requests, children, screen time, devices
-  omurea phone               … on Phones: scan with the camera. A phone you already use keeps its apps and accounts
-  omurea keep-phone          … on Phones: the same setup. Nothing is erased and nobody signs out
+  omurea phone               … on Phones: scan the Welcome code. A phone already set up is factory reset first
+  omurea keep-phone          … on Phones: the same Welcome-screen setup
   omurea downloads           … on video downloads
   omurea settings            … on Settings
   omurea toggle              the bar panel, a quick look (Omarchy 4)

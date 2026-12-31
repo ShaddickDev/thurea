@@ -64,8 +64,8 @@ mesh keeps every device on the same rules within a minute.
 <td valign="top">
 
 ### 📱 Phones in one scan
-A new phone scans one QR code on its welcome screen. A phone already in use is set up over
-Wi-Fi with nothing erased. Twitch and YouTube are patched ad-free on the phone itself.
+A phone scans one QR code on its Welcome screen. Thurea is in charge before the home screen.
+A phone that is already set up is factory reset first. Twitch and YouTube are patched ad-free on the phone itself.
 
 </td>
 </tr>
@@ -151,9 +151,9 @@ right-click `Thurea\Install Thurea.cmd` → *Run as administrator*.)
 <details>
 <summary><b>🤖 Android</b></summary>
 
-On a computer with Thurea, open Thurea (Omurea on Omarchy) → **Phones** → **This phone**.
-Scan with the camera. A phone you already use keeps its apps, photos, and accounts.
-A phone still on its first Welcome screen uses **New phone**.
+On a computer with Thurea, open Thurea (Omurea on Omarchy) → **Phones**.
+A phone that is already set up is factory reset first. That erases the phone.
+On the Welcome screen, tap the same spot 6 times, scan, then sign in.
 
 </details>
 

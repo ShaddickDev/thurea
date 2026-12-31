@@ -43,7 +43,6 @@ final class Buddy {
         try {
             if (Policy.isOwner(c) || c.getSystemService(android.app.admin.DevicePolicyManager.class).isAdminActive(Policy.admin(c))) return false;
             if (Setup.helperOn(c) || c.getSharedPreferences("setup", Context.MODE_PRIVATE).getBoolean("helperWasOn", false)) return false;
-            if (c.getSharedPreferences("setup", Context.MODE_PRIVATE).getBoolean("protect", false)) return false;
             Native.policy(c);
             return !new JSONObject(Native.household()).optBoolean("joined");
         } catch (Exception e) { return false; }

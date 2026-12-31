@@ -5,13 +5,12 @@ Each release's section below is used as its GitHub release notes (`release/publi
 ## 1.1.10
 
 ### Phone setup without signing out
-- **A phone you already use keeps its apps, photos, and accounts.** Phones opens on a camera
-  code. Scan it, install Thurea, tap Protect this phone, and switch on the helper. Nobody signs
-  out, and the phone is not started over.
-- **Android will not make Thurea the device owner of a phone that is already set up.** That lock
-  stays on a phone still on its first Welcome screen: tap 6 times and scan. On a phone already
-  in use, the helper blocks porn searches with the same word lists, and other browsers and adult
-  apps are sent home. Family DNS is not locked on that path, and the app can still be removed.
+- **Scan one code.** On the first Welcome screen, tap the same spot 6 times and scan. Thurea is
+  in charge before the home screen. Then sign in, and switch on the helper. Nobody is signed out
+  in the middle of setup. Family DNS is locked, and filtering cannot be switched off.
+- **A phone that is already set up cannot become device owner until it is factory reset.**
+  Factory reset erases the phone. Back up photos first. There is no setup that leaves the app
+  removable or family DNS unlocked.
 - Updating a phone that already has Thurea still leaves every account signed in.
 
 ### Clearer protection, and sexual searches blocked
@@ -31,10 +30,10 @@ Each release's section below is used as its GitHub release notes (`release/publi
   lockout is unchanged: 5 minutes, then 10, 15…
 - **Calmer screens, and setup a beginner can follow.** The control centre, Android, the Windows
   window, Omurea and the extension screens show whether the device is protected, with larger
-  status, quieter warnings, obvious primary actions and readable steps. Phone setup
-  starts with "Keep my phone", says what is and isn't erased, and still needs device ownership
-  and Android's developer steps. Adding a buddy is one path, and nothing is reset. Filtering
-  still can't be switched off.
+  status, quieter warnings, obvious primary actions and readable steps. Phone setup is one
+  Welcome-screen scan. A phone that is already set up is factory reset first. There is no setup
+  that leaves the app removable or family DNS unlocked. Adding a buddy is one path, and nothing
+  is reset. Filtering still can't be switched off.
 
 ### Adding a buddy is easy
 - **Your buddy's phone needs no reset and no setup.** They install Thurea like any app, tap **Paste

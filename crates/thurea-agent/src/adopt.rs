@@ -185,7 +185,7 @@ fn run_inner(out: &Out, apk: Option<PathBuf>, update_only: bool) -> Result<Strin
     } else {
         print!("{}", qr.to_terminal());
         println!("\nThis path is only for a phone with no accounts signed in. Thurea will not sign accounts out.");
-        println!("If the phone is already signed in, keep it as it is and use `thurea setup-phone --install`.");
+        println!("If the phone is already signed in, factory reset it first. Factory reset erases the phone. Then scan the Welcome code from `thurea setup-phone`.");
         println!("On the phone: Settings → About phone → tap Build number 7 times (Developer options).");
         println!("Then Settings → Developer options → Wireless debugging: on → Pair device with QR code, and scan this.");
         println!("(Or plug the phone in by USB with USB debugging on.) Waiting…\n");
@@ -316,7 +316,7 @@ pub fn signed_in_block(accounts: &[(String, String)]) -> Option<String> {
     if accounts.is_empty() {
         None
     } else {
-        Some("This phone still has accounts signed in. Android will not let Thurea take charge while they are there, and Thurea will not sign them out. Start the phone over, then scan the Welcome code. Back up photos first.".into())
+        Some("This phone still has accounts signed in. Android will not let Thurea take charge while they are there, and Thurea will not sign them out. Factory reset the phone, then scan the Welcome code. Factory reset erases the phone. Back up photos first.".into())
     }
 }
 
