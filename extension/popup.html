@@ -7,25 +7,26 @@
 <style>
   /* The popup is for the page you're on. Everything that applies everywhere is in Settings. */
   html { overflow-x: hidden; }
-  body { width: 372px; padding: 18px 16px 16px; font-size: 13px; line-height: 18px; }
-  header { padding: 12px 12px 10px; margin: -4px -2px 14px; border-radius: var(--tile); background: var(--card); border: 1px solid var(--line); }
-  .status-note { margin: -6px 0 12px; padding: 8px 12px; border-radius: var(--control); background: var(--good-soft); color: var(--good); font-size: 12px; font-weight: 600; }
-  h2 { font-size: 11px; text-transform: uppercase; letter-spacing: var(--caption-tracking); font-weight: var(--caption-weight); color: var(--faint); margin: 16px 0 6px; }
+  body { width: 400px; padding: 14px 14px 16px; font-size: 14px; line-height: 20px; }
+  header { padding: 18px 16px 16px; margin: 0 0 12px; border-radius: calc(var(--radius) + 4px); background: linear-gradient(160deg, var(--good-soft), var(--card) 70%); border: 1px solid var(--line); box-shadow: 0 12px 32px #00000018; }
+  .status-note { margin: 0 0 14px; padding: 10px 14px; border-radius: 999px; background: var(--good-soft); color: var(--good); font-size: 13px; font-weight: 650; text-align: center; }
+  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: var(--caption-tracking); font-weight: var(--caption-weight); color: var(--faint); margin: 18px 0 8px; }
   .panel > h2:first-child { margin-top: 0; }
-  .card { padding: 2px 12px; }
-  .card + .card { margin-top: 8px; }
-  .row { padding: 9px 0; }
-  .row .help { font-size: 11px; line-height: 15px; }
+  .card { padding: 8px 16px; }
+  .card + .card { margin-top: 10px; }
+  .row { padding: 12px 0; }
+  .row .help { font-size: 12px; line-height: 17px; }
   .full { width: 100%; }
 
-  /* Header: whether this computer is protected, as Thurea's window says it. */
-  header { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
-  header > div { flex: 1; min-width: 0; }
-  header h1 { font-size: 16px; line-height: 21px; font-weight: var(--title-weight); letter-spacing: var(--title-tracking); }
-  header h1.bad { color: var(--bad); }
-  #line { color: var(--muted); font-size: 12px; }
-  #line.bad { color: var(--bad); }
-  header .gear { width: 34px; height: 34px; padding: 0; font-size: 17px; }
+  /* Header: protection first, large, then the rest of the popup. */
+  header { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+  .hero-top { display: flex; align-items: center; width: 100%; gap: 12px; }
+  .hero-top .grow { flex: 1; }
+  header h1 { font-size: 22px; line-height: 28px; font-weight: var(--display-weight); letter-spacing: var(--title-tracking); }
+  header h1.bad { color: var(--warn); }
+  #line { color: var(--muted); font-size: 13px; line-height: 18px; margin-top: 2px; }
+  #line.bad { color: var(--warn); }
+  header .gear { width: 40px; height: 40px; padding: 0; font-size: 18px; margin-left: auto; }
   /* The logo draws itself: outline 0–0.9s, fill 0.75–1.15s, check 1.05–1.4s. */
   .mark { flex: none; }
   .mark .o { fill: none; stroke: #8cc8ff; stroke-width: 2.6; stroke-linejoin: round; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; }
@@ -40,7 +41,8 @@
 
   .banner { display: flex; gap: 10px; align-items: center; padding: 9px 12px; border-radius: var(--tile); margin-bottom: 10px; font-size: 12px; line-height: 17px; }
   .banner.family { background: color-mix(in srgb, var(--accent) 14%, var(--card)); }
-  .banner.warn { background: var(--warn-soft); color: var(--text); }
+  .banner.warn { background: var(--card); color: var(--text); border: 1px solid var(--line); }
+  .banner.warn b { color: var(--warn); }
   .banner b { display: block; font-size: 13px; }
 
   .tabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; margin: 0 0 12px; background: var(--card); border: 1px solid var(--line); border-radius: var(--control); padding: 3px; }
@@ -117,20 +119,25 @@
   .mix-warn { font-size: 11px; color: var(--warn); margin-top: 2px; }
   .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
 
-  footer { display: flex; gap: 6px; margin-top: 14px; }
-  footer button { flex: 1; }
+  footer { display: flex; gap: 8px; margin-top: 16px; }
+  footer button { flex: 1; min-height: 42px; }
+  footer #settingsBtn { background: var(--accent); color: var(--on-accent); }
 </style>
 </head>
 <body data-page="popup">
   <header>
-    <svg class="mark" id="mark" width="40" height="40" viewBox="26 26.5 56 56" aria-hidden="true">
-      <defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="31" y1="27" x2="77" y2="82"><stop offset="0" stop-color="#A9D8FF"/><stop offset="1" stop-color="#4F86E0"/></linearGradient></defs>
-      <path class="f" d="M54,27 L77,35.5 V52 C77,66.5 67.5,76.5 54,82 C40.5,76.5 31,66.5 31,52 V35.5 Z" fill="url(#g)"/>
-      <path class="o" pathLength="1" d="M54,27 L77,35.5 V52 C77,66.5 67.5,76.5 54,82 C40.5,76.5 31,66.5 31,52 V35.5 Z"/>
-      <path class="c" pathLength="1" d="M43.5,54.5 L51,62 L65,47"/>
-    </svg>
-    <div><h1 id="title">Thurea</h1><div id="line" role="status"></div></div>
-    <button class="gear quiet" id="openSettings" title="Settings" aria-label="Settings">⚙</button>
+    <div class="hero-top">
+      <svg class="mark" id="mark" width="56" height="56" viewBox="26 26.5 56 56" aria-hidden="true">
+        <defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="31" y1="27" x2="77" y2="82"><stop offset="0" stop-color="#A9D8FF"/><stop offset="1" stop-color="#4F86E0"/></linearGradient></defs>
+        <path class="f" d="M54,27 L77,35.5 V52 C77,66.5 67.5,76.5 54,82 C40.5,76.5 31,66.5 31,52 V35.5 Z" fill="url(#g)"/>
+        <path class="o" pathLength="1" d="M54,27 L77,35.5 V52 C77,66.5 67.5,76.5 54,82 C40.5,76.5 31,66.5 31,52 V35.5 Z"/>
+        <path class="c" pathLength="1" d="M43.5,54.5 L51,62 L65,47"/>
+      </svg>
+      <div class="grow"></div>
+      <button class="gear quiet" id="openSettings" title="Settings" aria-label="Settings">⚙</button>
+    </div>
+    <h1 id="title">Thurea is protecting this browser</h1>
+    <div id="line" role="status">Ads, trackers and harmful sites are blocked.</div>
   </header>
   <div class="status-note" id="protectNote">Filtering stays on. This popup cannot switch it off.</div>
 

@@ -233,8 +233,9 @@ const pbQueryOf = url => {
   } catch { return ""; }
 };
 const pbHostIn = (host, list) => list.some(d => host === d || host.endsWith("." + d));
-// Drop the blocked search from history and replace the tab, so the address, the page and the
-// results are gone. The lockout still runs for its full time.
+// Drop the blocked search from history, then restart this browser window as far as the
+// extension can: a fresh window opens on the lock page and the old window closes, so the
+// address, the page and the results are gone. The lockout still runs for its full time.
 async function forgetBlockedSearch(tabId, url) {
   try { if (url && chrome.history) await chrome.history.deleteUrl({ url }); } catch {}
   try {
@@ -246,10 +247,19 @@ async function forgetBlockedSearch(tabId, url) {
       }
     }
   } catch {}
+  try {
+    if (chrome.browsingData && chrome.browsingData.removeCache)
+      await chrome.browsingData.removeCache({ since: Date.now() - 15 * 60 * 1000 });
+  } catch {}
   if (!(tabId >= 0)) return;
   const lock = chrome.runtime.getURL("lock.html");
   try {
     const tab = chrome.tabs.get ? await chrome.tabs.get(tabId) : null;
+    if (tab && chrome.windows && chrome.windows.create && chrome.windows.remove) {
+      await chrome.windows.create({ url: lock, focused: true, type: "normal" });
+      await chrome.windows.remove(tab.windowId);
+      return;
+    }
     if (tab && chrome.tabs.remove) {
       await chrome.tabs.create({ windowId: tab.windowId, index: (tab.index || 0) + 1, url: lock, active: true });
       await chrome.tabs.remove(tabId);

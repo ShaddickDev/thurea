@@ -179,12 +179,16 @@ public class MainActivity extends Activity {
                 who += (who.isEmpty() ? "" : ", ") + w.optJSONObject(i).optString("person");
         } catch (Exception ignored) {}
         LinearLayout c = Ui.card(this);
-        c.addView(Ui.title(this, who.isEmpty() ? "Someone asked you to be their buddy?" : "You look out for " + who, 20));
+        c.setPadding(Ui.dp(this, 22), Ui.dp(this, 22), Ui.dp(this, 22), Ui.dp(this, 22));
+        c.addView(Ui.role(this, who.isEmpty() ? "Someone asked you to be their buddy?" : "You look out for " + who, Tokens.HEADLINE, Ui.TEXT));
         c.addView(Ui.text(this, who.isEmpty()
             ? "Copy the whole message they sent you, then tap the button. You'll hear when something happens on their devices, never what they looked at."
-            : "Thurea tells you when something happens, never what they looked at.", 14, Ui.MUTED), Ui.gapTop(this, 6));
-        if (who.isEmpty()) c.addView(Ui.button(this, "Paste the invite", true, Ui.ACCENT, () -> PageActivity.openInvite(this, Buddy.clipboard(this))), Ui.gapTop(this, 14));
-        else c.addView(Ui.button(this, "See what happened", true, Ui.ACCENT, () -> PageActivity.open(this, PageActivity.BUDDY)), Ui.gapTop(this, 14));
+            : "Thurea tells you when something happens, never what they looked at.", 15, Ui.MUTED), Ui.gapTop(this, 10));
+        if (who.isEmpty()) {
+            c.addView(Ui.step(this, "1", "Copy the whole invite message."), Ui.gapTop(this, 14));
+            c.addView(Ui.step(this, "2", "Tap Paste the invite."));
+            c.addView(Ui.button(this, "Paste the invite", true, Ui.ACCENT, () -> PageActivity.openInvite(this, Buddy.clipboard(this))), Ui.gapTop(this, 8));
+        } else c.addView(Ui.button(this, "See what happened", true, Ui.ACCENT, () -> PageActivity.open(this, PageActivity.BUDDY)), Ui.gapTop(this, 14));
         col.addView(c);
         if (Verses.on(this)) col.addView(verseCard());
         col.addView(Ui.text(this, "Nothing on this phone is blocked or changed, and it isn't protected by Thurea. To protect it too, open Thurea on a computer → Phones.", 13, Ui.MUTED), Ui.gapTop(this, 14));
@@ -223,37 +227,33 @@ public class MainActivity extends Activity {
 
     private View statusCard() {
         Status s = status(this);
+        boolean ok = s.problems == 0 && !s.lines.isEmpty();
         LinearLayout c = Ui.card(this);
-        c.setBackground(Ui.ripple(s.problems == 0 && !s.lines.isEmpty() ? Ui.GOOD_TINT : Ui.CARD, Ui.radius(this)));
-        c.setPadding(Ui.dp(this, 18), Ui.dp(this, 18), Ui.dp(this, 16), Ui.dp(this, 18));
-        c.setOrientation(LinearLayout.HORIZONTAL);
-        c.setGravity(Gravity.CENTER_VERTICAL);
-        int color = s.lines.isEmpty() ? Ui.MUTED : s.problems == 0 ? Ui.GOOD : Ui.WARN;
+        c.setBackground(Ui.ripple(ok ? Ui.GOOD_TINT : Ui.CARD, Ui.radius(this)));
+        c.setPadding(Ui.dp(this, 22), Ui.dp(this, 24), Ui.dp(this, 22), Ui.dp(this, 22));
+        c.setGravity(Gravity.START);
+        int color = s.lines.isEmpty() ? Ui.MUTED : ok ? Ui.GOOD : Ui.WARN;
         View icon;
-        if (!s.lines.isEmpty() && s.problems == 0) {          // protected: Thurea's own logo
+        if (ok) {          // protected: Thurea's own logo, large
             android.widget.ImageView iv = new android.widget.ImageView(this);
             iv.setImageDrawable(getDrawable(R.drawable.logo));
-            iv.setPadding(Ui.dp(this, 12), Ui.dp(this, 12), Ui.dp(this, 12), Ui.dp(this, 12));
+            iv.setPadding(Ui.dp(this, 14), Ui.dp(this, 14), Ui.dp(this, 14), Ui.dp(this, 14));
             icon = iv;
         } else {
-            TextView t = Ui.text(this, s.lines.isEmpty() ? "…" : "!", 26, color);
+            TextView t = Ui.text(this, s.lines.isEmpty() ? "…" : "!", 30, color);
             t.setGravity(Gravity.CENTER);
             t.setTypeface(null, Typeface.BOLD);
             icon = t;
         }
         icon.setBackground(Ui.shape((color & 0x00FFFFFF) | 0x26000000, 999, 0, 0));
-        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(Ui.dp(this, 56), Ui.dp(this, 56));
-        ilp.rightMargin = Ui.dp(this, 16);
-        c.addView(icon, ilp);
-        LinearLayout tx = Ui.column(this);
+        c.addView(icon, new LinearLayout.LayoutParams(Ui.dp(this, 80), Ui.dp(this, 80)));
         String summary = s.lines.isEmpty() ? "Checking protection…"
-            : s.problems == 0 ? getString(R.string.protection_summary) + ". Filtering stays on." : "A few things need a look";
-        TextView head = Ui.role(this, summary, Tokens.HEADLINE, Ui.TEXT);
-        tx.addView(head);
-        if (s.when > 0) tx.addView(Ui.text(this, "Checked " + android.text.format.DateUtils.getRelativeTimeSpanString(s.when)
-            + (s.problems == 0 ? ". Tap for details." : ". Tap to see what to do."), 13, Ui.MUTED), Ui.gapTop(this, 2));
-        c.addView(tx, new LinearLayout.LayoutParams(0, Ui.WRAP, 1));
-        c.addView(Ui.text(this, "›", 24, Ui.MUTED));
+            : ok ? getString(R.string.protection_summary) : "A few things need a look";
+        TextView head = Ui.role(this, summary, Tokens.DISPLAY, Ui.TEXT);
+        c.addView(head, Ui.gapTop(this, 14));
+        c.addView(Ui.stays(this), Ui.gapTop(this, 12));
+        if (s.when > 0) c.addView(Ui.text(this, "Checked " + android.text.format.DateUtils.getRelativeTimeSpanString(s.when)
+            + (ok ? ". Tap for details." : ". Tap to see what to do."), 14, Ui.MUTED), Ui.gapTop(this, 10));
         c.setOnClickListener(v -> PageActivity.open(this, PageActivity.STATUS));
         return c;
     }

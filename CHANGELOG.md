@@ -12,10 +12,12 @@ Each release's section below is used as its GitHub release notes (`release/publi
   education, cum laude, same sex) now block. Names that contain another word (Moby Dick, blue
   tits, naked eye) still pass.
 - **A blocked search is cleared.** On Android the search box is emptied and the app starts again.
-  In the browser the search is removed from history, the tab is replaced, and the lockout is
-  unchanged: 5 minutes, then 10, 15…
+  In the browser the search is removed from history, and the browser window is restarted as far
+  as the extension can: a new window opens on the lock page and the old window closes. The
+  lockout is unchanged: 5 minutes, then 10, 15…
 - **Calmer screens, and setup a beginner can follow.** The control centre, Android, the Windows
-  window, Omurea and the extension screens show whether the device is protected. Phone setup
+  window, Omurea and the extension screens show whether the device is protected, with larger
+  status, quieter warnings, obvious primary actions and readable steps. Phone setup
   starts with "Keep my phone", says what is and isn't erased, and still needs device ownership
   and Android's developer steps. Adding a buddy is one path, and nothing is reset. Filtering
   still can't be switched off.

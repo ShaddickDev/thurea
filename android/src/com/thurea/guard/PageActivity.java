@@ -197,14 +197,15 @@ public class PageActivity extends Activity {
             // nothing to add here: a buddy of its own needs a protected phone
         } else if (nb == 0) {
             LinearLayout c = Ui.card(this);
-            c.addView(Ui.title(this, "It's your choice", 17));
-            c.addView(Ui.text(this, "Optional. One path:\n\n"
-                + "1. Tap Add a buddy and type their name.\n"
-                + "2. Share the message Thurea makes.\n"
-                + "3. They install Thurea like any app and paste that message.\n\n"
-                + "Nothing is erased. Their phone is not reset. This phone stays protected, and filtering stays on. A buddy hears that something happened, never what you looked at.", 14, Ui.MUTED), Ui.gapTop(this, 6));
-            if (joined) c.addView(Ui.button(this, "Add a buddy", true, Ui.ACCENT, add), Ui.gapTop(this, 14));
-            else c.addView(Ui.text(this, "To have a buddy, set this phone up with Thurea on a computer first (Phones). You can still be someone else's buddy below.", 14, Ui.TEXT), Ui.gapTop(this, 12));
+            c.setPadding(Ui.dp(this, 22), Ui.dp(this, 22), Ui.dp(this, 22), Ui.dp(this, 22));
+            c.addView(Ui.role(this, "It's your choice", Tokens.HEADLINE, Ui.TEXT));
+            c.addView(Ui.text(this, "Optional. Someone you trust hears that something happened, never what you looked at.", 15, Ui.MUTED), Ui.gapTop(this, 8));
+            c.addView(Ui.stays(this), Ui.gapTop(this, 12));
+            c.addView(Ui.step(this, "1", "Tap Add a buddy and type their name."), Ui.gapTop(this, 14));
+            c.addView(Ui.step(this, "2", "Share the message Thurea makes."));
+            c.addView(Ui.step(this, "3", "They install Thurea like any app and paste that message. Their phone is not reset."));
+            if (joined) c.addView(Ui.button(this, "Add a buddy", true, Ui.ACCENT, add), Ui.gapTop(this, 8));
+            else c.addView(Ui.text(this, "To have a buddy, set this phone up with Thurea on a computer first (Phones). You can still be someone else's buddy below.", 15, Ui.TEXT), Ui.gapTop(this, 12));
             col.addView(c);
         } else {
             col.addView(Ui.section(this, nb == 1 ? "Your buddy" : "Your buddies"));
@@ -720,11 +721,15 @@ public class PageActivity extends Activity {
 
     private void status() {
         MainActivity.Status s = MainActivity.status(this);
-        if (s.when > 0) {
-            TextView w = Ui.text(this, "Checked " + DateUtils.getRelativeTimeSpanString(s.when), 13, Ui.MUTED);
-            w.setPadding(Ui.dp(this, 6), Ui.dp(this, 4), 0, Ui.dp(this, 12));
-            col.addView(w);
-        }
+        boolean ok = s.problems == 0 && !s.lines.isEmpty();
+        LinearLayout hero = Ui.card(this);
+        hero.setBackground(Ui.shape(ok ? Ui.GOOD_TINT : Ui.CARD, Ui.radius(this), 0, 0));
+        hero.setPadding(Ui.dp(this, 22), Ui.dp(this, 22), Ui.dp(this, 22), Ui.dp(this, 22));
+        hero.addView(Ui.role(this, s.lines.isEmpty() ? "Checking protection…"
+            : ok ? getString(R.string.protection_summary) : "A few things need a look", Tokens.DISPLAY, Ui.TEXT));
+        hero.addView(Ui.stays(this), Ui.gapTop(this, 12));
+        if (s.when > 0) hero.addView(Ui.text(this, "Checked " + DateUtils.getRelativeTimeSpanString(s.when), 14, Ui.MUTED), Ui.gapTop(this, 10));
+        col.addView(hero);
         LinearLayout l = Ui.list(this);
         boolean first = true;
         for (String line : s.lines) {
@@ -755,8 +760,8 @@ public class PageActivity extends Activity {
         else if (p > 0 && t.endsWith(")")) { head = t.substring(0, p); detail = t.substring(p + 2, t.length() - 1); }
         if (detail != null && !detail.isEmpty()) detail = Character.toUpperCase(detail.charAt(0)) + detail.substring(1);
         LinearLayout r = new LinearLayout(this);
-        r.setPadding(Ui.dp(this, 16), Ui.dp(this, 14), Ui.dp(this, 16), Ui.dp(this, 14));
-        TextView dot = Ui.text(this, bad ? "!" : "✓", 15, bad ? Ui.WARN : Ui.GOOD);
+        r.setPadding(Ui.dp(this, 18), Ui.dp(this, 16), Ui.dp(this, 18), Ui.dp(this, 16));
+        TextView dot = Ui.text(this, bad ? "!" : "✓", 16, bad ? Ui.WARN : Ui.GOOD);
         dot.setTypeface(null, Typeface.BOLD);
         dot.setGravity(Gravity.CENTER);
         dot.setBackground(Ui.shape(((bad ? Ui.WARN : Ui.GOOD) & 0x00FFFFFF) | 0x26000000, 999, 0, 0));
@@ -764,8 +769,8 @@ public class PageActivity extends Activity {
         dlp.rightMargin = Ui.dp(this, 14);
         r.addView(dot, dlp);
         LinearLayout tx = Ui.column(this);
-        tx.addView(Ui.title(this, head, 15));
-        if (detail != null) tx.addView(Ui.text(this, detail, 13, Ui.MUTED), Ui.gapTop(this, 2));
+        tx.addView(Ui.title(this, head, 16));
+        if (detail != null) tx.addView(Ui.text(this, detail, 14, Ui.MUTED), Ui.gapTop(this, 4));
         r.addView(tx, new LinearLayout.LayoutParams(0, Ui.WRAP, 1));
         return r;
     }
@@ -1163,32 +1168,36 @@ public class PageActivity extends Activity {
     // ── Finish setup (after QR setup there's no computer: these steps happen here) ──
 
     private void setup() {
-        TextView intro = Ui.text(this, "Two short steps, once. Protection is already on. These finish it. Nothing on this phone is erased by these steps. Filtering stays on either way, and it can't be switched off.", 14, Ui.MUTED);
-        intro.setPadding(Ui.dp(this, 6), 0, Ui.dp(this, 6), Ui.dp(this, 6));
-        col.addView(intro);
+        LinearLayout hero = Ui.card(this);
+        hero.setPadding(Ui.dp(this, 22), Ui.dp(this, 22), Ui.dp(this, 22), Ui.dp(this, 22));
+        hero.addView(Ui.role(this, Setup.done(this) ? "All set" : "Finish setup", Tokens.DISPLAY, Ui.TEXT));
+        hero.addView(Ui.stays(this), Ui.gapTop(this, 12));
+        hero.addView(Ui.text(this, "Two short steps, once. Protection is already on. Nothing on this phone is erased by these steps.", 15, Ui.MUTED), Ui.gapTop(this, 10));
+        col.addView(hero);
 
         col.addView(Ui.section(this, "1 · Thurea helper"));
         LinearLayout h = Ui.card(this);
         boolean on = Setup.helperOn(this);
-        h.addView(Ui.title(this, on ? "✓ Thurea helper is on" : "Switch on the Thurea helper", 16));
+        h.addView(Ui.title(this, on ? "Thurea helper is on" : "Switch on the Thurea helper", 18));
         if (!on) {
-            h.addView(Ui.text(this, "This lets Thurea hide ads and block searches in apps. Android asks you to switch it on:\n"
-                + "1. Tap the button below.\n"
-                + "2. Open Installed apps (or Downloaded apps) → Thurea helper → On → Allow.\n\n"
-                + "If the switch is greyed out: Settings → Apps → Thurea → ⋮ → Allow restricted settings, then try again.", 14, Ui.MUTED), Ui.gapTop(this, 6));
+            h.addView(Ui.text(this, "This lets Thurea hide ads and block searches in apps. Android asks you to switch it on.", 15, Ui.MUTED), Ui.gapTop(this, 8));
+            h.addView(Ui.step(this, "1", "Tap the button below."), Ui.gapTop(this, 12));
+            h.addView(Ui.step(this, "2", "Open Installed apps (or Downloaded apps) → Thurea helper → On → Allow."));
+            h.addView(Ui.text(this, "If the switch is greyed out: Settings → Apps → Thurea → ⋮ → Allow restricted settings, then try again.", 14, Ui.MUTED), Ui.gapTop(this, 4));
             LinearLayout.LayoutParams blp = Ui.gapTop(this, 12);
-            blp.width = Ui.WRAP;
+            blp.width = Ui.MATCH;
             h.addView(Ui.button(this, "Open accessibility settings", true, Ui.ACCENT, () -> Setup.openHelperSettings(this)), blp);
         } else {
-            h.addView(Ui.text(this, "It stays on: Thurea won't let it be switched off.", 14, Ui.MUTED), Ui.gapTop(this, 4));
+            h.addView(Ui.text(this, "It stays on: Thurea won't let it be switched off.", 15, Ui.MUTED), Ui.gapTop(this, 6));
         }
         col.addView(h);
 
         col.addView(Ui.section(this, "2 · App stores"));
         LinearLayout st = Ui.card(this);
-        st.addView(Ui.text(this, "The only apps (with the Play Store) allowed to install apps. Thurea downloads them from their developers and checks their signatures.", 14, Ui.MUTED));
-        st.addView(appStep(Apps.DROIDIFY, true), Ui.gapTop(this, 12));
-        st.addView(appStep(Apps.OBTAINIUM, true), Ui.gapTop(this, 10));
+        st.addView(Ui.title(this, "App stores", 18));
+        st.addView(Ui.text(this, "The only apps (with the Play Store) allowed to install apps. Thurea downloads them from their developers and checks their signatures.", 15, Ui.MUTED), Ui.gapTop(this, 8));
+        st.addView(appStep(Apps.DROIDIFY, true), Ui.gapTop(this, 14));
+        st.addView(appStep(Apps.OBTAINIUM, true), Ui.gapTop(this, 12));
         col.addView(st);
 
         col.addView(Ui.section(this, "Optional"));
@@ -1202,12 +1211,6 @@ public class PageActivity extends Activity {
             + "Thurea only downloads the apps above from GitHub.", 14, Ui.MUTED));
         col.addView(pv);
 
-        if (Setup.done(this)) {
-            LinearLayout d = Ui.card(this);
-            d.setBackground(Ui.shape(Ui.GOOD_TINT, Ui.radius(this), 0, 0));
-            d.addView(Ui.title(this, "✓ All set", 16));
-            col.addView(d, 0);
-        }
         if (anyBusy()) col.postDelayed(() -> { if (!isFinishing()) render(); }, 2000);
         new Thread(() -> Setup.remind(getApplicationContext())).start();
     }

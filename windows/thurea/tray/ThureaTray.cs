@@ -496,7 +496,7 @@ namespace Thurea
 
         public static Button Button(string text, bool primary)
         {
-            var b = new Button { Text = text, FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI Semibold", 10f), Cursor = Cursors.Hand, Height = Expressive ? 42 : 38 };
+            var b = new Button { Text = text, FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI Semibold", 10.5f), Cursor = Cursors.Hand, Height = Expressive ? 46 : 44 };
             b.FlatAppearance.BorderColor = primary ? Accent : Line;
             b.FlatAppearance.BorderSize = 1;
             b.BackColor = primary ? Accent : Card;
@@ -796,7 +796,7 @@ namespace Thurea
         readonly FlowLayoutPanel settings = CreatePage();
         readonly ToolTip hints = new ToolTip();
         readonly Button gear, back;
-        const int W = 440;
+        const int W = 472;
 
         public MainForm(TrayContext tray) : this(tray, false) { }
 
@@ -811,17 +811,18 @@ namespace Thurea
             Controls.AddRange(new Control[] { home, settings });
 
             // Header: the logo draws itself as the window opens.
-            var head = new Panel { Width = W, Height = 92, Margin = Padding.Empty, BackColor = Theme.AccentSoft };
-            logo.Bounds = new Rectangle(0, 4, 68, 68);
+            var head = new Panel { Width = W, Height = 132, Margin = Padding.Empty, BackColor = Theme.AccentSoft };
+            logo.Bounds = new Rectangle(8, 10, 80, 80);
             head.Controls.Add(logo);
-            var title = Theme.Label("Thurea", Theme.Heading(22f), Theme.Text, FontStyle.Bold);
-            title.Bounds = new Rectangle(86, 2, 300, 36);
+            var title = Theme.Label("Thurea", Theme.Heading(26f), Theme.Text, FontStyle.Bold);
+            title.Bounds = new Rectangle(100, 8, W - 148, 40);
             head.Controls.Add(title);
-            line.Bounds = new Rectangle(88, 39, W - 88, 40);
+            line.Font = new Font("Segoe UI Semibold", 11.5f);
+            line.Bounds = new Rectangle(102, 50, W - 116, 44);
             head.Controls.Add(line);
-            version.Bounds = new Rectangle(88, 61, W - 88, 18);
+            version.Bounds = new Rectangle(102, 96, W - 116, 22);
             head.Controls.Add(version);
-            gear = NavigationButton("\u2699", "Settings", W - 36);
+            gear = NavigationButton("\u2699", "Settings", W - 44);
             gear.Click += delegate { ShowSettings(true); };
             head.Controls.Add(gear);
             home.Controls.Add(head);
@@ -839,11 +840,11 @@ namespace Thurea
             verseCard.Controls.Add(verseRef);
             home.Controls.Add(verseCard);
 
-            var actions = new FlowLayoutPanel { Width = W, Height = 48, BackColor = Color.Transparent, Margin = new Padding(0, 10, 0, 0) };
-            var phoneBtn = Theme.Button("Set up a phone", true); phoneBtn.Width = 150; phoneBtn.Click += delegate { tray.ShowPhone(); };
-            var shareBtn = Theme.Button("Another device", false); shareBtn.Width = 140; shareBtn.Click += delegate { tray.ShowShare(); };
+            var actions = new FlowLayoutPanel { Width = W, Height = 56, BackColor = Color.Transparent, Margin = new Padding(0, 12, 0, 0) };
+            var phoneBtn = Theme.Button("Set up a phone", true); phoneBtn.Width = 168; phoneBtn.Click += delegate { tray.ShowPhone(); };
+            var shareBtn = Theme.Button("Another device", false); shareBtn.Width = 148; shareBtn.Click += delegate { tray.ShowShare(); };
             // Parents' control center: children's requests, rules, devices (thurea.exe control-center).
-            var familyBtn = Theme.Button("Family", false); familyBtn.Width = 130; familyBtn.Click += delegate { tray.OpenFamily(); };
+            var familyBtn = Theme.Button("Family", false); familyBtn.Width = 140; familyBtn.Click += delegate { tray.OpenFamily(); };
             actions.Controls.AddRange(new Control[] { phoneBtn, shareBtn, familyBtn });
             home.Controls.Add(actions);
 
@@ -884,8 +885,8 @@ namespace Thurea
 
             // Protection: re-apply now instead of waiting for the 5-minute check.
             AddHeading("Protection");
-            var applyBtn = Theme.Button("Re-apply protection now", false);
-            applyBtn.Width = 220;
+            var applyBtn = Theme.Button("Re-apply protection now", true);
+            applyBtn.Width = 240;
             applyBtn.Margin = new Padding(0, 8, 0, 2);
             applyBtn.Click += delegate { tray.Reapply(); };
             settings.Controls.Add(applyBtn);
@@ -1066,7 +1067,7 @@ namespace Thurea
 
         public void Render(Status s)
         {
-            line.Text = s.Ok ? s.Line + ". Filtering stays on." : s.Line;
+            line.Text = s.Ok ? "This computer is protected. Filtering stays on." : s.Line;
             line.ForeColor = s.Ok ? Theme.Good : Theme.Warn;
             logo.Warning = s.Known && !s.Ok;
             logo.Invalidate();
@@ -1241,60 +1242,60 @@ namespace Thurea
             Text = "Set up a phone with Thurea";
             ClientSize = new Size(520, 800);
 
-            var logo = new LogoView { Bounds = new Rectangle(236, 14, 48, 48) };
+            var logo = new LogoView { Bounds = new Rectangle(230, 16, 60, 60) };
             Controls.Add(logo);
-            var title = Theme.Label("SET UP A PHONE WITH THUREA", 9f, Theme.Accent, FontStyle.Bold);
-            title.TextAlign = ContentAlignment.MiddleCenter; title.Bounds = new Rectangle(0, 66, 520, 22);
+            var title = Theme.Label("Set up a phone", Theme.Heading(18f), Theme.Text, FontStyle.Bold);
+            title.TextAlign = ContentAlignment.MiddleCenter; title.Bounds = new Rectangle(0, 80, 520, 28);
             Controls.Add(title);
-            pic.Bounds = new Rectangle(90, 96, 340, 340);
+            pic.Bounds = new Rectangle(90, 116, 340, 320);
             Controls.Add(pic);
-            var steps = Theme.Label("This path is only for a new phone, or one you are willing to wipe. A reset erases that phone.\n"
+            var steps = Theme.Label("This path is only for a new phone, or one you are willing to wipe. A reset erases that phone.\n\n"
                 + "1. On the first Welcome screen, tap the same spot 6 times.\n"
-                + "2. Scan this code. Thurea installs from this PC and becomes the phone's owner before the home screen. Filtering can't be switched off.", 10f, Theme.Text);
-            steps.TextAlign = ContentAlignment.TopCenter; steps.Bounds = new Rectangle(24, 446, 472, 84);
+                + "2. Scan this code. Thurea installs from this PC and becomes the phone's owner before the home screen. Filtering can't be switched off.", 10.5f, Theme.Text);
+            steps.TextAlign = ContentAlignment.TopLeft; steps.Bounds = new Rectangle(36, 448, 448, 100);
             Controls.Add(steps);
-            progress.TextAlign = ContentAlignment.TopCenter; progress.Bounds = new Rectangle(24, 532, 472, 40);
+            progress.TextAlign = ContentAlignment.TopCenter; progress.Bounds = new Rectangle(24, 556, 472, 40);
             Controls.Add(progress);
 
             withWifi = Theme.Check("Put this Wi-Fi in the code, so the phone joins it by itself", true);
-            withWifi.Location = new Point(40, 580);
+            withWifi.Location = new Point(40, 604);
             Controls.Add(withWifi);
-            var l1 = Theme.Label("Wi-Fi name", 9.5f, Theme.Muted); l1.Bounds = new Rectangle(40, 614, 120, 24); Controls.Add(l1);
-            ssid.Bounds = new Rectangle(170, 612, 300, 26); ssid.Text = Lan.CurrentSsid(); Controls.Add(ssid);
-            var l2 = Theme.Label("Wi-Fi password", 9.5f, Theme.Muted); l2.Bounds = new Rectangle(40, 648, 120, 24); Controls.Add(l2);
-            pass.Bounds = new Rectangle(170, 646, 300, 26); Controls.Add(pass);
-            var update = Theme.Button("Update the code", false); update.Bounds = new Rectangle(170, 684, 180, 36);
+            var l1 = Theme.Label("Wi-Fi name", 9.5f, Theme.Muted); l1.Bounds = new Rectangle(40, 638, 120, 24); Controls.Add(l1);
+            ssid.Bounds = new Rectangle(170, 636, 300, 26); ssid.Text = Lan.CurrentSsid(); Controls.Add(ssid);
+            var l2 = Theme.Label("Wi-Fi password", 9.5f, Theme.Muted); l2.Bounds = new Rectangle(40, 672, 120, 24); Controls.Add(l2);
+            pass.Bounds = new Rectangle(170, 670, 300, 26); Controls.Add(pass);
+            var update = Theme.Button("Update the code", true); update.Bounds = new Rectangle(170, 708, 180, 44);
             update.Click += delegate { MakeCode(); };
             Controls.Add(update);
             withWifi.CheckedChanged += delegate { ssid.Enabled = pass.Enabled = withWifi.Checked; MakeCode(); };
             var note = Theme.Label("The password only goes into the code on screen; it isn't saved. The download stops when this window closes.", 8.5f, Theme.Muted);
-            note.TextAlign = ContentAlignment.TopCenter; note.Bounds = new Rectangle(24, 732, 472, 40);
+            note.TextAlign = ContentAlignment.TopCenter; note.Bounds = new Rectangle(24, 760, 472, 40);
             Controls.Add(note);
 
             // Mode tabs: everything above belongs to "Reset phone" and moves down under them.
-            foreach (Control c in Controls) if (c != logo && c != title) { c.Top += 50; resetControls.Add(c); }
-            ClientSize = new Size(520, 850);
-            keepTab.Bounds = new Rectangle(40, 96, 214, 36);
-            resetTab.Bounds = new Rectangle(266, 96, 214, 36);
+            foreach (Control c in Controls) if (c != logo && c != title) { c.Top += 56; resetControls.Add(c); }
+            ClientSize = new Size(520, 890);
+            keepTab.Bounds = new Rectangle(40, 116, 214, 44);
+            resetTab.Bounds = new Rectangle(266, 116, 214, 44);
             resetTab.Click += delegate { SetMode(false); };
             keepTab.Click += delegate { SetMode(true); };
             Controls.Add(keepTab); Controls.Add(resetTab);
 
-            keepPanel.Bounds = new Rectangle(0, 146, 520, 700);
+            keepPanel.Bounds = new Rectangle(0, 168, 520, 720);
             keepPic.Bounds = new Rectangle(115, 0, 290, 290);
             keepPanel.Controls.Add(keepPic);
             keepProgress.TextAlign = ContentAlignment.TopCenter; keepProgress.Bounds = new Rectangle(24, 300, 472, 48);
             keepPanel.Controls.Add(keepProgress);
             var keepSteps = Theme.Label(
                 "Keep my phone is the usual path. Nothing is erased.\n\n"
-              + "1.  On the phone: Settings > About phone > tap Build number 7 times. Android needs this. Or plug it in by USB and skip to 3.\n\n"
-              + "2.  Settings > System > Developer options > Wireless debugging > Pair device with QR code.\n\n"
-              + "3.  Scan this code. Thurea becomes the phone's owner. You sign back in on the phone. Filtering stays on and can't be switched off.", 10f, Theme.Text);
-            keepSteps.Bounds = new Rectangle(40, 354, 440, 190);
+              + "1.  On the phone: Settings → About phone → tap Build number 7 times. Android needs this. Or plug it in by USB and skip to 3.\n\n"
+              + "2.  Settings → System → Developer options → Wireless debugging → Pair device with QR code.\n\n"
+              + "3.  Scan this code. Thurea becomes the phone's owner. You sign back in on the phone. Filtering stays on and can't be switched off.", 11f, Theme.Text);
+            keepSteps.Bounds = new Rectangle(36, 354, 448, 210);
             keepPanel.Controls.Add(keepSteps);
             var keepNote = Theme.Label("Nothing on the phone is erased: apps, photos and settings stay. You enter passwords on the phone; Thurea never types or sees them. "
-                + "Needs Android's platform tools (adb) on this PC.", 8.5f, Theme.Muted);
-            keepNote.TextAlign = ContentAlignment.TopCenter; keepNote.Bounds = new Rectangle(24, 558, 472, 60);
+                + "Needs Android's platform tools (adb) on this PC.", 9f, Theme.Muted);
+            keepNote.TextAlign = ContentAlignment.TopCenter; keepNote.Bounds = new Rectangle(24, 572, 472, 64);
             keepPanel.Controls.Add(keepNote);
             keepPanel.Visible = false;
             Controls.Add(keepPanel);
