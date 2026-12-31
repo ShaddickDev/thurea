@@ -9,14 +9,13 @@ and **Settings**. The tray icon and the Omarchy bar widget only show status and 
 * **Status:** a single protection summary on the home screen. Use the gear to open Settings.
 * **Verse of the day:** the New International Version (NIV, used by permission of Biblica), the same verse on every device
   (`policy/verses.json`). It can be switched off in Settings on every platform, Android included.
-* **Set up a phone:** a QR code for a new or factory-reset Android phone. Tap the Welcome screen
-  6 times, then scan. The phone downloads Thurea from this computer, checks its SHA-256, and makes
-  Thurea the device owner. The download exists only while the code is on screen.
-* **Keep my phone:** the same, for a phone that's already in use, with nothing erased. The
-  computer shows the QR code for Android's *Wireless debugging → Pair device with QR code* (or
-  takes a phone plugged in by USB). `thurea adopt-phone` then installs Thurea, signs the
-  accounts out for the one moment Android requires, makes Thurea the device owner, and signs
-  them back in (you enter passwords on the phone). Needs adb (`android-tools` on Arch).
+* **Set up a phone:** a QR code for a new Android phone, or one started over. Tap the Welcome
+  screen 6 times, then scan. The phone downloads Thurea from this computer, checks its SHA-256,
+  and makes Thurea the device owner. Your accounts stay signed in. After setup you sign in
+  as usual. The download exists only while the code is on screen.
+* **Update this phone:** for a phone that already has Thurea, or a phone with no accounts.
+  Thurea never signs accounts out. If the phone is already signed in and Thurea is not in
+  charge yet, start it over and scan the Welcome code. Needs adb (`android-tools` on Arch).
 * **Opening animation:** the Thurea logo draws itself (outline, fill, check), the same 1.4 s
   timeline on Android, Windows and Linux. It can be switched off.
 

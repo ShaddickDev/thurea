@@ -365,7 +365,7 @@ async function load(force) {
     const key = JSON.stringify({ ...s, now: 0, home });
     state = s;
     // The Downloads and phone pages keep themselves up to date (and what was typed there stays).
-    if (!force && ["downloads", "phone", "newphone"].includes(route())) return;
+    if (!force && ["downloads", "phone", "newphone", "keepphone"].includes(route())) return;
     // Never redraw under the parent's hands: while they type, pick or read a dialog.
     if (!force && (editing() || document.getElementById("dlg").open)) return;
     if (force || key !== lastJson || Date.now() - renderedAt > 60000) { lastJson = key; render(); }
@@ -475,18 +475,18 @@ function render() {
   let r = route();
   if (r.startsWith("child/") && !kids.includes(r.slice(6))) r = "overview";
   if (["devices"].includes(r) && setup) r = "overview";
-  if (["phone", "newphone"].includes(r) && !hm.phones) r = "home";
+  if (["phone", "newphone", "keepphone"].includes(r) && !hm.phones) r = "home";
   const badge = n && s.parent ? h("span.badge", { "aria-label": `${n} waiting` }, n) : null;
   const tabs = [["home", "Home"], ["overview", "Family", badge], ...kids.map(k => ["child/" + k, k]), ["buddy", "Buddy"],
     ...(setup ? [] : [["devices", "Devices"]]), ...(hm.phones ? [["phone", "Phones"]] : []), ["downloads", "Downloads"], ["settings", "Settings"]];
-  const here = r === "newphone" ? "phone" : r.startsWith("preview/") ? "settings" : r;
+  const here = r === "newphone" || r === "keepphone" ? "phone" : r.startsWith("preview/") ? "settings" : r;
   nav.replaceChildren(...tabs.map(([id, label, extra]) => h("a", { href: "#/" + id, "aria-current": here === id ? "page" : null }, label, extra)));
-  if (!["phone", "newphone"].includes(r)) phoneStop();
+  if (!["phone", "newphone", "keepphone"].includes(r)) phoneStop();
 
   const head = (title, sub) => h("div.page-head", h("h1", title), sub ? h("p", sub) : null);
   if (r === "home") { app.replaceChildren(protectStrip(hm), ...homePage(s, hm)); return; }
   if (r === "downloads") { app.replaceChildren(head("Downloads", "Save a video or its sound, from YouTube and most sites."), ...downloadsPage()); return; }
-  if (r === "phone" || r === "newphone") { app.replaceChildren(protectStrip(hm), head("Set up a phone", "Start with a phone you already use. Nothing is erased on that path. Filtering stays on, and the phone can't switch it off."), ...phonePage(r === "newphone" ? "reset" : "keep")); return; }
+  if (r === "phone" || r === "newphone" || r === "keepphone") { app.replaceChildren(protectStrip(hm), head("Set up a phone", r === "keepphone" ? "Update Thurea, or take charge of a phone with no accounts. Your accounts stay signed in." : "Scan one code. Your accounts stay signed in. Filtering stays on, and the phone can't switch it off."), ...phonePage(r === "keepphone" ? "keep" : "reset")); return; }
   if (r === "settings") { app.replaceChildren(head("Settings"), ...settingsPage(s, hm, setup)); return; }
   if (r === "buddy") { app.replaceChildren(protectStrip(hm), head("Buddy", "One short path. Someone you trust hears when something happens. Never what you looked at. Nothing is reset."), ...buddyPage(s)); return; }
   if (r.startsWith("preview/")) { app.replaceChildren(head("Preview", "What the Family page shows a computer that isn't set up yet. Nothing here is saved."), ...previewPage(r.slice(8))); return; }
@@ -542,7 +542,7 @@ function homePage(s, hm) {
     : [n ? `${n} request${n === 1 ? "" : "s"} waiting` : "Family", n ? "Approve or decline what your children asked for." : `${Object.keys(s.children || {}).length} children · requests, screen time, pause and lock`];
   const link = (to, ic, title, sub, tone) => { const a = h("a.row", { href: "#/" + to }, ico(ic, tone), h("div.main", h("div.title", title), h("div.sub", sub)), h("div.actions", icon("arrow"))); return a; };
   const list = h("div.card.list", link("overview", "users", fam[0], fam[1], n && s.parent ? "warn" : "accent"));
-  if (hm.phones) list.append(link("phone", "phone", "Set up a phone", "Put Thurea on an Android phone with one QR scan, new or already in use."));
+  if (hm.phones) list.append(link("phone", "phone", "Set up a phone", "Scan one code on the phone's first Welcome screen. Your accounts stay signed in."));
   const bd = s.buddy || {}, nb = (bd.buddies || []).length, nw = (bd.watches || []).length;
   list.append(link("buddy", "hand", nb ? `Your buddy: ${bd.buddies.map(b => b.name).join(", ")}` : "Add a buddy",
     nb ? "They hear when something happens, never what you looked at." : nw ? `You look out for ${bd.watches.map(w => w.person).join(", ")}.` : "Optional: someone you trust hears when your browser locks or protection stops. Never what you looked at."));
@@ -677,15 +677,9 @@ const PHONE_EVENTS = { downloading: d => `${d} is downloading Thurea…`, downlo
   finished: () => "Done: the phone is protected. You can close this.", expired: () => "No phone after 45 minutes. Start again when the phone is ready.",
   found: () => "Found the phone. Pairing…", paired: () => "Paired. Connecting…", connected: () => "Connected to the phone",
   phone: d => `Setting up ${d}`, installing: () => "Installing Thurea…", installed: () => "Thurea is installed",
-  signout: d => `Signing out for a moment: ${d}. Confirm on the phone, and enter your PIN there if it asks.`,
-  "signout-wait": d => `Signing out for a moment: ${d}. Confirm on the phone, and enter your PIN there if it asks.`,
-  owner: () => "Thurea is in charge of the phone. Signing your accounts back in…",
-  "owner-failed": d => `Thurea couldn't take charge (${d}). Signing your accounts back in.`,
-  signin: d => `Signing back in to ${d}: enter your password or use your passkey on the phone.`,
-  "signin-samsung": d => `Add account is open on the phone: sign back in to your Samsung account (${d}).`,
-  signedin: d => `${d} is back.`, "signin-later": d => `${d} isn't back yet: add it later in Settings → Accounts.`,
-  apps: d => `Open these apps once to sign back in: ${d}`,
-  done: d => d === "updated" ? "Thurea was already in charge of this phone. It's updated." : "All done. Thurea is in charge, your accounts are back, and Wireless debugging is off again." };
+  owner: () => "Thurea is in charge of the phone.",
+  "owner-failed": d => `Thurea couldn't take charge (${d}). Your accounts were not touched.`,
+  done: d => d === "updated" ? "Thurea was already in charge of this phone. It's updated. Your accounts stayed signed in." : "All done. Thurea is in charge. You can sign in now." };
 let phoneTimer = 0, phoneOn = false, phoneWifi = true, phoneGen = 0;
 function phoneStop() {
   clearTimeout(phoneTimer);
@@ -700,22 +694,22 @@ function phonePage(mode) {
   const step = (n, text) => h("div.step", h("b", n), h("p", text));
   const steps = mode === "keep"
     ? h("div.phone-steps",
-        step("1", "On the phone, open Settings → About phone, then tap Build number 7 times. Android needs this before it will show the developer tools. Or plug the phone in by USB and skip to step 3."),
-        step("2", "Open Settings → System → Developer options → Wireless debugging → Pair device with QR code. Leave that screen open."),
-        step("3", "Scan this code with the phone. Thurea becomes the phone's owner. Android asks once to sign accounts out; you sign back in on the phone. Filtering then stays on, and the phone cannot switch it off."))
+        step("1", "Use this only to update a phone that already has Thurea, or a phone with no accounts signed in."),
+        step("2", "On the phone, open Settings → About phone, then tap Build number 7 times. Or plug the phone in by USB."),
+        step("3", "Open Settings → System → Developer options → Wireless debugging → Pair device with QR code, then scan this code. Your accounts stay signed in."))
     : h("div.phone-steps",
-        step("1", "Use a new phone, or reset this one first. A reset is the only path that erases the phone."),
-        step("2", "On the first Welcome screen, tap the same spot 6 times. A scanner opens. That is Android's own setup step."),
-        step("3", "Scan this code. Thurea installs from this computer and becomes the phone's owner before the home screen. Filtering stays on, and it can't be switched off."));
+        step("1", "Use a new phone. If this phone is already set up, back up photos, then start it over. Android only allows this on the first Welcome screen."),
+        step("2", "On the Welcome screen, tap the same spot 6 times. A camera opens."),
+        step("3", "Scan this code. Thurea goes on and stays on. After that, sign in to Google as you would on a new phone."));
   const erase = mode === "keep"
     ? h("div.erase", h("h3", "What this path does"),
-        h("p", "Erased: nothing. Apps, photos, messages and settings stay."),
-        h("p", "Not skipped: Thurea still becomes the phone's owner, and Android's developer steps are still needed."),
+        h("p", "If Thurea is already in charge, this only updates it. Your accounts stay signed in."),
+        h("p", "If the phone still has accounts, Thurea stops and leaves them signed in. Start the phone over and use the Welcome code instead."),
         h("p", "After setup, filtering cannot be switched off from the phone."))
     : h("div.erase", h("h3", "What this path does"),
-        h("p", "Erased: everything on a phone you reset. Use this only for a new phone, or one you are willing to wipe."),
-        h("p", "Kept: nothing from the old phone, unless you restore it yourself later."),
-        h("p", "Not skipped: Thurea becomes the phone's owner during Android's first setup. Filtering cannot be switched off."));
+        h("p", "A new phone is not erased. Starting a phone over does erase it. Back up photos first."),
+        h("p", "Your accounts stay signed in through setup."),
+        h("p", "Thurea becomes the phone's owner before the home screen. Filtering cannot be switched off."));
   let drawn = false, gen = 0;
   async function poll() {
     if (!phoneOn || gen !== phoneGen) return;
@@ -741,8 +735,8 @@ function phonePage(mode) {
   setTimeout(start, 0);
   return [
     h("div.split", { style: "margin-bottom:14px" },
-      btn("Keep my phone — nothing erased", { cls: mode === "keep" ? "primary" : "" }, () => go("phone")),
-      btn("New or reset phone — this erases it", { cls: mode === "reset" ? "primary" : "" }, () => go("newphone"))),
+      btn("Scan this code", { cls: mode === "reset" ? "primary" : "" }, () => go("phone")),
+      btn("Update a phone that already has Thurea", { cls: mode === "keep" ? "primary" : "" }, () => go("keepphone"))),
     h("div.card.pad", { style: "text-align:center;padding:28px 24px" }, qr, progress, steps, erase,
       mode === "reset" ? h("div", { style: "display:flex;gap:10px;align-items:center;justify-content:center;margin-top:12px" }, h("label.switch", wifi, h("span")), "Include this computer's Wi-Fi in the code") : null, note),
     h("p.muted", { style: "margin:12px 6px 0" }, "Then mark a child's phone in Family → Devices, so their rules and screen time apply.")];

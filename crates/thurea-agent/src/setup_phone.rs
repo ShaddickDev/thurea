@@ -309,10 +309,11 @@ fn run_inner(o: Options) -> Result<String, String> {
     print!("{}", qr.to_terminal());
     let wifi_step = if o.wifi.is_some() { " (it joins Wi-Fi from the code)" } else { " (connect it to Wi-Fi if it asks)" };
     println!();
-    println!("Set up the phone (new, or factory reset — resetting erases it):");
-    println!("  1. On its first Welcome screen, tap the same spot 6 times. A QR scanner opens{wifi_step}.");
+    println!("Set up the phone. Use a new phone, or start this one over first (that erases it).");
+    println!("  1. On its first Welcome screen, tap the same spot 6 times. A scanner opens{wifi_step}.");
     println!("  2. Scan the code above. The phone downloads Thurea from this computer, checks it,");
-    println!("     and makes Thurea its device owner: protection is on before the home screen.");
+    println!("     and makes Thurea its owner. Protection is on before the home screen.");
+    println!("     You do not sign out of any account. After this you can sign in as usual.");
     match (&o.name, household.is_some()) {
         (Some(n), true) => println!("  3. It joins this household by itself, as \"{n}\"."),
         (None, true) => println!("  3. It joins this household by itself."),

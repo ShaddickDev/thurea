@@ -658,7 +658,7 @@ Panel {
     property bool shown: false
     // "reset": a new or factory-reset phone scans the Welcome-screen code (setup-phone).
     // "keep": a phone in use, nothing erased; it pairs by Wireless debugging (adopt-phone).
-    property string mode: "keep"
+    property string mode: "reset"
     property bool connected: false
     property bool done: false
     property bool withWifi: true
@@ -799,7 +799,7 @@ Panel {
               Layout.fillWidth: true
               spacing: Style.space(8)
               Repeater {
-                model: [{ id: "keep", label: strings.t("mode.keep") }, { id: "reset", label: strings.t("mode.reset") }]
+                model: [{ id: "reset", label: strings.t("mode.reset") }, { id: "keep", label: strings.t("mode.keep") }]
                 Button {
                   required property var modelData
                   Layout.fillWidth: true

@@ -1,18 +1,17 @@
-//! `thurea adopt-phone`: put Thurea on a phone that's already in use, without resetting it. Apps,
-//! photos and settings stay.
+//! `thurea adopt-phone`: put Thurea on a phone that has no accounts yet, without resetting it.
+//! Apps, photos and settings stay.
 //!
-//! Android only lets an app become the device owner on a phone with no accounts on it. So, as
-//! android/phone-setup.sh does over USB, this:
+//! Android only lets an app become the device owner on a phone with no accounts on it. Thurea
+//! does not sign accounts out. The usual path for a beginner is the Welcome-screen code from
+//! `thurea setup-phone`: a new phone, or one started over, scans it before anyone signs in.
+//! This command:
 //!   1. connects to the phone: by USB if one is plugged in, otherwise wirelessly. The computer
 //!      shows a QR code for Android's own "Wireless debugging → Pair device with QR code";
-//!   2. installs Thurea;
-//!   3. has Thurea's account helper sign the accounts out (you confirm on the phone, and enter
-//!      your PIN there if asked; Thurea never types passwords);
-//!   4. makes Thurea the device owner;
-//!   5. signs the accounts back in (Thurea fills in the email; you do the password / passkey);
-//!   6. switches Wireless debugging off again.
+//!   2. stops if any account is still signed in, and leaves every account as it is;
+//!   3. installs Thurea and makes it the device owner;
+//!   4. switches Wireless debugging off again.
 //!
-//! `thurea update-phone` does steps 1 and 2 only: it installs this computer's Thurea over the one
+//! `thurea update-phone` does steps 1 and 3 only: it installs this computer's Thurea over the one
 //! on the phone (same app, same signing key) and never signs anything out, whether Thurea is the
 //! device owner, a device admin, or was taken off the phone.
 //!
@@ -185,7 +184,9 @@ fn run_inner(out: &Out, apk: Option<PathBuf>, update_only: bool) -> Result<Strin
         out.line(&["ready", "adopt"]);
     } else {
         print!("{}", qr.to_terminal());
-        println!("\nOn the phone: Settings → About phone → tap Build number 7 times (Developer options).");
+        println!("\nThis path is only for a phone with no accounts signed in. Thurea will not sign accounts out.");
+        println!("If the phone is already signed in, start it over and scan the Welcome code from `thurea setup-phone`.");
+        println!("On the phone: Settings → About phone → tap Build number 7 times (Developer options).");
         println!("Then Settings → Developer options → Wireless debugging: on → Pair device with QR code, and scan this.");
         println!("(Or plug the phone in by USB with USB debugging on.) Waiting…\n");
     }
@@ -234,7 +235,7 @@ fn run_inner(out: &Out, apk: Option<PathBuf>, update_only: bool) -> Result<Strin
     }
     let owners = adb.sh("dpm list-owners");
     let already = owners.contains(PKG);
-    // Before anything is signed out: a phone another app manages can't take Thurea as its owner.
+    // A phone another app manages can't take Thurea as its owner.
     if !already && !update_only {
         if let Some(other) = other_owner(&owners) {
             return Err(format!("Another app already manages this phone ({other}). Nothing was changed."));
@@ -246,8 +247,14 @@ fn run_inner(out: &Out, apk: Option<PathBuf>, update_only: bool) -> Result<Strin
             "The phone has {users} users or profiles (Secure Folder, Dual Messenger, a work profile or a guest). Remove the extra ones, then try again."
         ));
     }
+    if !already && !update_only {
+        let accounts = parse_accounts(&adb.sh("dumpsys account"));
+        if let Some(msg) = signed_in_block(&accounts) {
+            return Err(msg);
+        }
+    }
 
-    // ── 3. Install Thurea while still signed in ──
+    // ── 3. Install Thurea ──
     out.event("installing", "");
     let verify = adb.sh("settings get global verifier_verify_adb_installs");
     let _ = adb.sh("settings put global verifier_verify_adb_installs 0");
@@ -267,14 +274,6 @@ fn run_inner(out: &Out, apk: Option<PathBuf>, update_only: bool) -> Result<Strin
     let _ = adb.sh(&format!("appops set {PKG} ACCESS_RESTRICTED_SETTINGS allow"));
     let _ = adb.sh(&format!("pm grant {PKG} android.permission.WRITE_SECURE_SETTINGS"));
     out.event("installed", "");
-    let helper = |mode: &str, email: Option<&str>| {
-        let mut c = format!("am start -f 0x10008000 -n {PKG}/.Remote --es account_mode {mode}");
-        if let Some(e) = email {
-            c.push_str(&format!(" --es email '{}'", e.replace('\'', "")));
-        }
-        let _ = adb.sh(&c);
-    };
-
     if already || update_only {
         let _ = adb.sh(&format!("am start -n {PKG}/.MainActivity"));
         let _ = adb.sh("settings put global adb_wifi_enabled 0");
@@ -284,28 +283,7 @@ fn run_inner(out: &Out, apk: Option<PathBuf>, update_only: bool) -> Result<Strin
         return Ok(format!("Thurea{ver} is on the phone; your accounts weren't touched."));
     }
 
-    // ── 4. Accounts out for a moment (Android requires it once) ──
-    let accounts = parse_accounts(&adb.sh("dumpsys account"));
-    save_list(&accounts);
-    if !accounts.is_empty() {
-        out.event("signout", &accounts.iter().map(|a| a.1.clone()).collect::<Vec<_>>().join(", "));
-        helper("remove", None);
-        let t = Instant::now();
-        loop {
-            let left = parse_accounts(&adb.sh("dumpsys account"));
-            if left.is_empty() {
-                break;
-            }
-            if t.elapsed() > Duration::from_secs(20 * 60) {
-                helper("off", None);
-                return Err("Accounts are still on the phone after 20 minutes. Nothing was changed; sign back in to any you removed.".into());
-            }
-            out.event("signout-wait", &left.iter().map(|a| a.1.clone()).collect::<Vec<_>>().join(", "));
-            std::thread::sleep(Duration::from_secs(3));
-        }
-    }
-
-    // ── 5. Device owner ──
+    // ── 4. Device owner ──
     // Right after installing, Android sometimes isn't ready to accept the new admin yet: retry.
     let (mut owner, mut msg) = (false, String::new());
     for attempt in 0..5 {
@@ -323,49 +301,23 @@ fn run_inner(out: &Out, apk: Option<PathBuf>, update_only: bool) -> Result<Strin
         out.event("owner", "");
     } else {
         out.event("owner-failed", &msg);
+        let _ = adb.sh("settings put global adb_wifi_enabled 0");
+        return Err(format!("Thurea couldn't become the device owner ({msg}). Your accounts were not touched."));
     }
-
-    // ── 6. Accounts back in ──
     let _ = adb.sh(&format!("am start -n {PKG}/.MainActivity"));
-    std::thread::sleep(Duration::from_secs(2));
-    let mut later = Vec::new();
-    for (ty, name) in &accounts {
-        let signed_in = |adb: &Adb| parse_accounts(&adb.sh("dumpsys account")).iter().any(|(t, n)| t == ty && n == name);
-        if signed_in(&adb) {
-            continue;
-        }
-        match ty.as_str() {
-            "com.google" => {
-                helper("add", Some(name));
-                out.event("signin", name);
-            }
-            "com.osp.app.signin" => {
-                let _ = adb.sh("am start -a android.settings.ADD_ACCOUNT_SETTINGS");
-                out.event("signin-samsung", name);
-            }
-            _ => {
-                later.push(name.clone()); // app accounts (WhatsApp, Signal…) come back when the app is opened
-                continue;
-            }
-        }
-        let t = Instant::now();
-        while !signed_in(&adb) && t.elapsed() < Duration::from_secs(10 * 60) {
-            std::thread::sleep(Duration::from_secs(3));
-        }
-        out.event(if signed_in(&adb) { "signedin" } else { "signin-later" }, name);
-    }
-    helper("off", None);
-    if !owner {
-        return Err(format!("Thurea couldn't become the device owner ({msg}). Your accounts are back; try again."));
-    }
-    clear_list();
-    if !later.is_empty() {
-        out.event("apps", &later.join(", "));
-    }
     // Wireless debugging was only for this: switch it off again.
     let _ = adb.sh("settings put global adb_wifi_enabled 0");
     out.event("done", "");
-    Ok("Thurea is in charge of the phone, and your accounts are back.".into())
+    Ok("Thurea is in charge of the phone. You can sign in now. Nothing was signed out.".into())
+}
+
+/// Android refuses device owner while any account is on the phone. Thurea leaves those accounts alone.
+pub fn signed_in_block(accounts: &[(String, String)]) -> Option<String> {
+    if accounts.is_empty() {
+        None
+    } else {
+        Some("This phone still has accounts signed in. Android will not let Thurea take charge while they are there, and Thurea will not sign them out. Start the phone over, then scan the Welcome code. Back up photos first.".into())
+    }
 }
 
 /// The useful line of an Android error (its exception message, not the stack trace).
@@ -377,28 +329,6 @@ fn reason(out: &str) -> String {
         .or_else(|| out.lines().map(str::trim).find(|l| !l.is_empty()))
         .unwrap_or("no answer from the phone");
     line.rsplit_once("Exception: ").map(|x| x.1).unwrap_or(line).to_string()
-}
-
-/// The accounts that were signed out, kept on this computer until they're back (so an
-/// interrupted run still knows what to restore).
-fn list_path() -> PathBuf {
-    crate::prefs::path().with_file_name("accounts-to-readd")
-}
-fn save_list(a: &[(String, String)]) {
-    if a.is_empty() {
-        return;
-    }
-    let p = list_path();
-    let _ = std::fs::create_dir_all(p.parent().unwrap());
-    let _ = std::fs::write(&p, a.iter().map(|(t, n)| format!("{t} {n}\n")).collect::<String>());
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let _ = std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o600));
-    }
-}
-fn clear_list() {
-    let _ = std::fs::remove_file(list_path());
 }
 
 #[cfg(test)]
@@ -440,5 +370,13 @@ mod tests {
     #[test]
     fn pairing_code_is_what_android_scans() {
         assert_eq!(pairing_qr("thurea-abc234", "0123456789"), "WIFI:T:ADB;S:thurea-abc234;P:0123456789;;");
+    }
+
+    #[test]
+    fn signed_in_accounts_are_left_alone() {
+        assert!(signed_in_block(&[]).is_none());
+        let msg = signed_in_block(&[("com.google".into(), "sam@gmail.com".into())]).unwrap();
+        assert!(msg.contains("will not sign them out"));
+        assert!(!msg.to_lowercase().contains("sign back"));
     }
 }

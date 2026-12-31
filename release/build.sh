@@ -266,7 +266,7 @@ cp "$C/extension-id" "$C/firefox-id" "$C/release-key.json" "$W/data/"
 python3 -I -c 'import json, sys; p = json.load(open(sys.argv[1])); p["policies"].pop("DNSOverHTTPS", None); json.dump(p, open(sys.argv[2], "w"))' \
   "$C/firefox-policies.json" "$W/data/firefox-policies.json"
 cp "$R/policy/verses.json" "$W/data/verses.json"
-# The Rust agent for Windows: the tray runs it for "Keep my phone" (setup without a reset).
+# The Rust agent for Windows: the tray runs it to update a phone, or take charge of one with no accounts.
 ( cd "$R" && PATH="$HOME/.cargo/bin:$PATH" cargo build --release -p thurea-agent --target x86_64-pc-windows-gnu ) >> "$B/rust.log" 2>&1 || { tail -20 "$B/rust.log"; echo "Windows agent build failed"; exit 1; }
 cp "$R/target/x86_64-pc-windows-gnu/release/thurea.exe" "$W/thurea.exe"
 # The tray app, built here so the release can ship it signed. Without mcs (mono), Thurea.ps1

@@ -1,17 +1,17 @@
 #!/bin/bash
-# Guided setup: installs Thurea and makes it the device owner, with your accounts signed out
-# only for the moment Android requires. Never touches passwords: you remove and re-add the
-# accounts on the phone; this script opens the right screens, waits, and does the rest.
+# Guided setup: installs Thurea and makes it the device owner when the phone has no accounts.
+# Thurea never signs accounts out and never touches passwords. A phone that is already signed in
+# should start over and scan the Welcome code from `thurea setup-phone`.
 # Runs without keyboard input (progress is printed); stops safely at any problem.
 #
 #   phone-setup.sh          set up, or update a Thurea that is already device owner or device admin
 #   phone-setup.sh check    show what would happen, change nothing
-#   phone-setup.sh owner    make a device-admin Thurea the device owner (signs accounts out once)
+#   phone-setup.sh owner    make a device-admin Thurea the device owner (phone must have no accounts)
 #   phone-setup.sh update   only install Thurea over what's on the phone; never signs anything out
 #
 # Updating never signs anything out: Thurea is installed over itself (same package, same signing
-# key), as its own hourly update does. Only becoming device owner the first time needs the phone
-# to have no accounts, because Android allows `dpm set-device-owner` only then.
+# key), as its own hourly update does. Becoming device owner needs the phone to have no accounts,
+# because Android allows `dpm set-device-owner` only then. Thurea does not sign accounts out.
 set -uo pipefail
 A=$(cd "$(dirname "$0")" && pwd)
 LOG=${THUREA_SETUP_LOG:-/dev/null}
@@ -64,9 +64,7 @@ app_stores() {  # Droid-ify and Obtainium: the only apps allowed to install othe
     sh appops set "$pkg" REQUEST_INSTALL_PACKAGES allow && say "✓ $pkg may install apps."
   done
 }
-helper() { sh am start -f 0x10008000 -n com.thurea.guard/.Remote --es account_mode "$@" >/dev/null; }   # Thurea's account helper
 accounts() { sh dumpsys account | grep -E '^\s+Account \{name=' | sed -E 's/^\s+Account \{name=([^,]*), type=([^}]*)\}.*/\2 \1/' | sort -u; }
-signed_in() { accounts | grep -qxF "$1 $2"; }    # exact "type name" match
 
 # ── 1. Checks (nothing is changed if any fail) ──
 [ -s "$A/Thurea.apk" ] || { say "STOP: $A/Thurea.apk is missing — run build.sh first."; exit 1; }
@@ -95,7 +93,7 @@ fi
 if [ "${1:-}" != check ] && [ "${1:-}" != owner ] && sh dumpsys device_policy | grep -q 'com.thurea.guard/.AdminReceiver'; then
   say "Thurea is already a device admin on this phone — updating it. Your accounts (WhatsApp included) stay signed in."
   install_thurea || exit 1; grant; sh am start -n com.thurea.guard/.MainActivity >/dev/null
-  say "Done. (To make Thurea the device owner as well, which signs accounts out once, run: phone-setup.sh owner)"
+  say "Done. (To make Thurea the device owner as well, the phone must have no accounts. Thurea will not sign them out. Start the phone over and scan the Welcome code, or run: phone-setup.sh owner)"
   exit 0
 fi
 users=$(sh pm list users | grep -c "UserInfo{")
@@ -122,81 +120,40 @@ web_apps() {
 # ── Dry run: "phone-setup.sh check" shows what would happen and changes nothing ──
 if [ "${1:-}" = check ]; then
   say "Users/profiles: $users (must be 1)"
-  say "Accounts that would be signed out for a moment:"; accounts | sed 's/^/        /'
+  say "Accounts signed in now (Thurea will not sign these out):"; accounts | sed 's/^/        /'
+  [ -z "$(accounts)" ] || say "Android needs no accounts before Thurea can take charge. Start the phone over and scan the Welcome code."
   say "Apps Thurea would hide (browsers):"; web_apps | sed 's/^/        /'
   say "VPN apps installed:"; sh pm list packages | sed 's/package://' | grep -iE 'vpn|wireguard|tunnel|proton' | sed 's/^/        /'
   say "Check only — nothing was changed."
   exit 0
 fi
 
-# ── 2. Install Thurea while you're still signed in ──
+# ── 2. Stop if anyone is signed in. Thurea does not sign accounts out. ──
+before=$(accounts)
+if [ -n "$before" ]; then
+  say "STOP: this phone still has accounts signed in. Android will not let Thurea take charge while they are there."
+  echo "$before" | while read -r type name; do say "   • $name   ($type)"; done
+  say "Thurea will not sign them out. Start the phone over, then scan the Welcome code from Thurea → Phones."
+  say "Back up photos first. After Thurea is on, you can sign in as usual."
+  exit 1
+fi
+
+# ── 3. Install Thurea ──
 install_thurea || { say "STOP: nothing was changed."; exit 1; }
 say "Thurea installed."
 grant
 
-# ── 3. Remember which accounts to put back (kept on this computer only) ──
-before=$(accounts)
-REMIND=$A/.accounts-to-readd
-if [ -z "$before" ] && [ -s "$REMIND" ] && grep -q . "$REMIND"; then
-  # An earlier run was interrupted after signing out: keep its list so those accounts still come back.
-  say "Using the account list saved by the last (interrupted) run: $(awk '{print $2}' "$REMIND" | paste -sd, -)"
-else
-  echo "$before" > "$REMIND"; chmod 600 "$REMIND"
-fi
-if [ -n "$before" ]; then
-  say "Accounts on the phone (Thurea signs these out for a moment — Android needs that once):"
-  echo "$before" | while read -r type name; do say "   • $name   ($type)"; done
-  helper remove
-  say "Thurea is tapping Remove account for each one. If the phone asks for your PIN, pattern or"
-  say "Samsung password, enter it yourself — Thurea never types those. Waiting (up to 20 minutes)…"
-  for i in $(seq 1 400); do
-    left=$(accounts)
-    [ -z "$left" ] && break
-    [ $((i % 10)) = 0 ] && say "   still signed in: $(echo "$left" | awk '{print $2}' | paste -sd, -)"
-    sleep 3
-  done
-  [ -z "$(accounts)" ] || { say "STOP: accounts are still on the phone after 20 minutes. Nothing was changed; sign back in if you removed any."; exit 1; }
-fi
-
 # ── 4. Device owner, right away ──
-say "No accounts left — making Thurea the device owner…"
-owner=1
+say "No accounts on the phone — making Thurea the device owner…"
 if out=$(adb shell dpm set-device-owner com.thurea.guard/.AdminReceiver </dev/null 2>&1); then
   say "✓ Thurea is the device owner."
 else
-  owner=0
-  say "Device owner failed: $(echo "$out" | tr -d '\r' | tail -1)"
-  say "Nothing is locked. Signing your accounts back in now; then run phone-setup.sh again."
+  say "STOP: Device owner failed: $(echo "$out" | tr -d '\r' | tail -1)"
+  say "Nothing is locked. Your accounts were not touched."
+  exit 1
 fi
+sh am start -n com.thurea.guard/.MainActivity >/dev/null
 
-# ── 5. Back in: Thurea opens Google's sign-in and fills in the email; you do the password/YubiKey ──
-sh am start -n com.thurea.guard/.MainActivity >/dev/null; sleep 2
-if [ -s "$REMIND" ]; then
-  apps_back=()
-  while read -r type name <&3; do
-    [ -n "$name" ] || continue
-    signed_in "$type" "$name" && continue
-    case $type in
-      com.google)
-        helper add --es email "$name"
-        say "Signing back into $name: Thurea fills in the address and picks \"Use your passkey\" — touch or tap your YubiKey (and enter its PIN if asked)."
-        for i in $(seq 1 200); do signed_in "$type" "$name" && break; sleep 3; done
-        signed_in "$type" "$name" && say "   ✓ $name is back." || say "   ! $name isn't back yet — add it later in Settings → Accounts." ;;
-      com.osp.app.signin)   # Samsung account
-        sh am start -a android.settings.ADD_ACCOUNT_SETTINGS >/dev/null
-        say "Add account is open: tap Samsung account and sign back in as $name with your Samsung password"
-        say "(no YubiKey — Samsung may text you a 2-step code). Thurea doesn't touch this one. Waiting up to 10 minutes…"
-        for i in $(seq 1 200); do signed_in "$type" "$name" && break; sleep 3; done
-        signed_in "$type" "$name" && say "   ✓ Samsung account is back." || say "   ! Samsung account isn't back yet — Settings → Accounts and backup → Manage accounts." ;;
-      *) apps_back+=("$type") ;;   # app accounts (WhatsApp, Signal, Telegram…) come back on their own
-    esac
-  done 3< "$REMIND"
-  [ ${#apps_back[@]} -gt 0 ] && say "Open these apps and sign back in if they ask (WhatsApp and Meet reconnect by themselves): $(printf '%s\n' "${apps_back[@]}" | sort -u | paste -sd, -)"
-fi
-helper off
-
-# ── 6. Ad-free YouTube and YouTube Music, pinned (Thurea keeps a backup on the phone for repairs) ──
-[ "$owner" = 1 ] || { say "STOP: Thurea isn't in charge of the phone yet (see above). Fix that, then run phone-setup.sh again."; exit 1; }
-: > "$REMIND"
+# ── 5. Ad-free YouTube and YouTube Music, pinned (Thurea keeps a backup on the phone for repairs) ──
 pin_apps; app_stores
-say "Done. Thurea is in charge; your accounts are back. Pinned YouTube signs in separately inside MicroG-RE (email + YubiKey)."
+say "Done. Thurea is in charge. You can sign in now. Nothing was signed out. Pinned YouTube signs in separately inside MicroG-RE (email + YubiKey)."

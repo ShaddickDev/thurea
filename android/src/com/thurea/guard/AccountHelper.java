@@ -17,9 +17,9 @@ import java.util.List;
 import java.util.regex.Pattern;
 
 /**
- * Account sign-out / sign-in helper, used only while phone-setup.sh makes Thurea the device
- * owner (Android requires no accounts on the phone for that moment).
- *  • remove: taps through Settings → your account → Remove account → Remove account.
+ * Account helper for Google sign-in from Thurea's Accounts page, and for the MicroG battery step.
+ * Setup no longer signs accounts out: Android still needs a phone with no accounts before Thurea
+ * can become the device owner, and the usual path is the Welcome-screen code before anyone signs in.
  *  • add: opens Google's own sign-in, fills in the email address, taps Next, then picks Google's
  *    "Use your passkey / security key" option (via "Try another way" if needed) — leaving only the YubiKey.
  * It NEVER types passwords or PINs and never touches the YubiKey step — those are yours.

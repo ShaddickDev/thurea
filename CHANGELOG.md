@@ -4,6 +4,16 @@ Each release's section below is used as its GitHub release notes (`release/publi
 
 ## 1.1.10
 
+### Phone setup without signing out
+- **Scan one code.** Phone setup starts with the Welcome-screen code. Use a new phone, or start
+  this one over, tap the Welcome screen 6 times, and scan. Thurea is in charge before the home
+  screen. Accounts stay signed in. Nobody signs back into everything in the middle of setup.
+- **Android still needs a phone with no accounts** before Thurea can take charge. Thurea will not
+  sign accounts out to get around that. A phone that is already signed in is started over first.
+  After Thurea is on, you sign in as usual.
+- Updating a phone that already has Thurea still leaves every account signed in. Filtering still
+  can't be switched off.
+
 ### Clearer protection, and sexual searches blocked
 - **Sexual search words are blocked on their own** (sex, sexy, vagina, penis, bj, joi, cei, cum,
   ejaculation, dildo, and other sexual words such as nude, naked, fuck and dick), including when

@@ -1172,7 +1172,7 @@ public class PageActivity extends Activity {
         hero.setPadding(Ui.dp(this, 22), Ui.dp(this, 22), Ui.dp(this, 22), Ui.dp(this, 22));
         hero.addView(Ui.role(this, Setup.done(this) ? "All set" : "Finish setup", Tokens.DISPLAY, Ui.TEXT));
         hero.addView(Ui.stays(this), Ui.gapTop(this, 12));
-        hero.addView(Ui.text(this, "Two short steps, once. Protection is already on. Nothing on this phone is erased by these steps.", 15, Ui.MUTED), Ui.gapTop(this, 10));
+        hero.addView(Ui.text(this, "Two short steps, once. Protection is already on. Your accounts stay signed in.", 15, Ui.MUTED), Ui.gapTop(this, 10));
         col.addView(hero);
 
         col.addView(Ui.section(this, "1 · Thurea helper"));
