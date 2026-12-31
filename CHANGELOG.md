@@ -4,6 +4,28 @@ Each release's section below is used as its GitHub release notes (`release/publi
 
 ## 1.1.10
 
+### Clearer protection, and sexual searches blocked
+- **Sexual search words are blocked on their own** (sex, sexy, vagina, penis, bj, joi, cei, cum,
+  ejaculation, dildo, and other sexual words such as nude, naked, fuck and dick), including when
+  they are spaced out or disguised, on search engines, social sites and in-app search. "sex" as
+  its own word always blocks. A bare sexual search stays blocked, with the same lockout.
+  A medical search such as sex education, what is a vagina, vagina anatomy or penis anatomy
+  opens educational results only: Google AI Mode, SafeSearch on, every image covered, and the
+  Images tab is the block page. Names that contain another word (Moby Dick, blue tits, naked
+  eye) still pass. Adult-topic searches still open in Google AI Mode, with SafeSearch on and
+  every image covered. An image search of an adult topic, of anatomy, or of a sexual word is
+  the block page.
+- **A blocked search is cleared.** On Android the search box is emptied and the app starts again.
+  In the browser the search is removed from history, and the browser window is restarted as far
+  as the extension can: a new window opens on the lock page and the old window closes. The
+  lockout is unchanged: 5 minutes, then 10, 15…
+- **Calmer screens, and setup a beginner can follow.** The control centre, Android, the Windows
+  window, Omurea and the extension screens show whether the device is protected, with larger
+  status, quieter warnings, obvious primary actions and readable steps. Phone setup
+  starts with "Keep my phone", says what is and isn't erased, and still needs device ownership
+  and Android's developer steps. Adding a buddy is one path, and nothing is reset. Filtering
+  still can't be switched off.
+
 ### Adding a buddy is easy
 - **Your buddy's phone needs no reset and no setup.** They install Thurea like any app, tap **Paste
   the invite**, and that's it. On a phone that's only someone's buddy, Thurea blocks nothing, changes

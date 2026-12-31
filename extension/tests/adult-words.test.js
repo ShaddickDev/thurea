@@ -1,6 +1,6 @@
 // node --test extension/tests/*.test.js
-// The porn blocker's search words (adult-words.js): whole words only, and words that are also
-// names or ordinary words count only in context.
+// The porn blocker's search words (adult-words.js): whole words only. Sexual search words
+// count on their own; other words that are also names still count only in context.
 const test = require("node:test");
 const assert = require("node:assert");
 require("../lib/obscenity.min.js");
@@ -9,9 +9,9 @@ const { classify } = globalThis.thureaAdult, pass = globalThis.thureaAdultPass;
 
 test("names and ordinary words are not adult", () => {
   for (const q of ["Luke Shaddick", "shaddick", "ShaddickDev github", "Moby Dick", "Dick Van Dyke", "Philip K. Dick",
-    "magna cum laude", "blue tits", "pussy cat", "Ford Escort", "naked eye", "sex of my baby", "analysis", "anal gland",
+    "blue tits", "pussy cat", "Ford Escort", "naked eye", "analysis", "anal gland",
     "Sussex", "Scunthorpe", "cocktail", "cock-a-doodle-doo", "hookup wire", "java jav", "Hancock", "Dickens",
-    "Moby Dick video", "Moby Dick audiobook free", "titanic", "shit", "fuck you song", "dicks"])
+    "Moby Dick video", "Moby Dick audiobook free", "titanic", "shit"])
     assert.strictEqual(classify(q), "", q);
 });
 
@@ -27,9 +27,20 @@ test("porn words count on their own", () => {
     assert.strictEqual(classify(q), "porn", q);
 });
 
+test("sexual search words count on their own, spaced out and disguised", () => {
+  for (const q of ["sex", "sexy", "Sexy", "vagina", "penis", "bj", "joi", "cei", "cum", "ejaculation", "dildo",
+    "s e x", "s.e.x", "c u m", "b j", "s3x", "s*x", "d1ldo", "what is a vagina", "penis size"])
+    assert.strictEqual(classify(q), "porn", q);
+  for (const q of ["sex education", "sex of my baby", "same sex", "magna cum laude", "cum laude", "fuck you song", "dicks"])
+    assert.strictEqual(classify(q), "porn", q);
+  for (const q of ["Sussex", "analysis", "join"])
+    assert.strictEqual(classify(q), "", q);
+});
+
 test("adult topics", () => {
   for (const q of ["sexual health", "what is an erection", "condoms"]) assert.strictEqual(classify(q), "topic", q);
   assert.strictEqual(classify("penis dick"), "porn");
+  assert.strictEqual(classify("penis"), "porn");
 });
 
 test("a passed search keeps its meaning and no context word stays readable", () => {

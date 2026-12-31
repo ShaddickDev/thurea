@@ -312,35 +312,47 @@ Panel {
           width: parent.width
           spacing: Style.space(12)
 
-          // ── Hero: the logo draws itself as the panel opens ──
-          RowLayout {
+          // ── Status: whether this computer is protected stays first and visible ──
+          BorderSurface {
             visible: !root.settingsOpen
+            width: parent.width
+            implicitHeight: statusCol.implicitHeight + Style.space(32)
+            radius: Style.cornerRadius
+            color: root.isProtected ? Style.hoverFillFor(root.foreground, root.accent) : Style.hoverFillFor(root.foreground, root.foreground)
+            borderSpec: Border.controlSpec("normal", root.foreground, root.accent)
+          Column {
+            id: statusCol
+            anchors.left: parent.left; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+            anchors.leftMargin: Style.space(16); anchors.rightMargin: Style.space(16)
+            spacing: Style.space(10)
+          RowLayout {
+            id: statusRow
             width: parent.width
             spacing: Style.space(14)
             ThureaMark {
               id: heroMark
-              Layout.preferredWidth: Style.space(56)
-              Layout.preferredHeight: Style.space(56)
+              Layout.preferredWidth: Style.space(72)
+              Layout.preferredHeight: Style.space(72)
               warning: !root.isProtected && root.status.state !== "unknown"
             }
             ColumnLayout {
               Layout.fillWidth: true
-              spacing: Style.space(2)
+              spacing: Style.space(4)
               // The hierarchy of Thurea's window: whether this computer is protected is the
               // title; the app's name and version are the small line under it.
               PlainText {
                 Layout.fillWidth: true
                 text: root.isProtected ? strings.t("status.protected") : (root.status.line || strings.t("status.checking"))
-                color: root.isProtected ? root.foreground : root.urgent
-                font.pixelSize: Style.font.title
+                color: root.foreground
+                font.pixelSize: Style.font.heading
                 font.bold: true
                 wrapMode: Text.WordWrap
               }
               PlainText {
                 Layout.fillWidth: true
-                text: root.status.version ? "Omurea · " + strings.t("status.version").arg(root.status.version) : "Omurea"
+                text: root.isProtected ? "Filtering stays on" : (root.status.version ? "Omurea · " + strings.t("status.version").arg(root.status.version) : "Omurea")
                 color: root.dim
-                font.pixelSize: Style.font.caption
+                font.pixelSize: Style.font.bodySmall
                 wrapMode: Text.WordWrap
               }
             }
@@ -352,6 +364,8 @@ Panel {
               fontFamily: root.fontFamily
               onClicked: root.settingsOpen = true
             }
+          }
+          }
           }
 
           // ── Settings header: back to Thurea ──
@@ -482,6 +496,7 @@ Panel {
               text: strings.t("action.setupPhone")
               iconText: "\u{f011c}"
               bordered: true
+              selected: true
               foreground: root.foreground
               accent: root.accent
               fontFamily: root.fontFamily
@@ -743,7 +758,7 @@ Panel {
           id: cardFrame
           readonly property int pad: Style.space(24)
           anchors.centerIn: parent
-          width: Style.space(400)
+          width: Style.space(440)
           height: card.implicitHeight + pad * 2
           radius: Style.cornerRadius
           color: root.surface
@@ -761,7 +776,7 @@ Panel {
             RowLayout {
               Layout.fillWidth: true
               spacing: Style.space(12)
-              ThureaMark { id: phoneMark; Layout.preferredWidth: Style.space(36); Layout.preferredHeight: Style.space(36) }
+              ThureaMark { id: phoneMark; Layout.preferredWidth: Style.space(48); Layout.preferredHeight: Style.space(48) }
               ColumnLayout {
                 Layout.fillWidth: true
                 spacing: Style.space(2)
@@ -909,22 +924,20 @@ Panel {
                   Layout.fillWidth: true
                   spacing: Style.space(12)
                   Rectangle {
-                    Layout.preferredWidth: Style.space(22); Layout.preferredHeight: Style.space(22)
+                    Layout.preferredWidth: Style.space(32); Layout.preferredHeight: Style.space(32)
                     Layout.alignment: Qt.AlignTop
                     radius: width / 2
-                    color: "transparent"
-                    border.width: 1
-                    border.color: root.accent
+                    color: root.accent
                     CardText {
                       anchors.centerIn: parent
                       width: implicitWidth
                       text: String(index + 1)
-                      color: root.accent
-                      font.pixelSize: Style.font.caption
+                      color: root.surface
+                      font.pixelSize: Style.font.bodySmall
                       font.bold: true
                     }
                   }
-                  CardText { text: modelData; font.pixelSize: Style.font.bodySmall; lineHeight: 1.15 }
+                  CardText { text: modelData; font.pixelSize: Style.font.body; lineHeight: 1.3 }
                 }
               }
             }

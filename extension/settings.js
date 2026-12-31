@@ -243,8 +243,8 @@ drawLook();
     box.onchange = () => askThurea({ type: "prefs", key: k, on: box.checked });
   }
   const st = h.status;
-  if (st.state === "ok") { $("ovTitle").textContent = "Your device is protected by Thurea"; $("ovLine").textContent = "Thurea on this computer and this browser are both on."; }
-  else if (st.state) { $("ovTitle").textContent = "Not fully protected"; $("ovLine").textContent = st.line || "Open Thurea to see what's wrong."; }
+  if (st.state === "ok") { $("ovTitle").textContent = "This computer is protected"; $("ovLine").textContent = "Thurea on this computer and this browser are both on."; }
+  else if (st.state) { $("ovTitle").textContent = "Protection needs a look"; $("ovLine").textContent = st.line || "Open Thurea to see what to do."; }
 })();
 
 // ── Overview counts ──
