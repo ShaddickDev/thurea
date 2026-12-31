@@ -76,6 +76,9 @@ Each release's section below is used as its GitHub release notes (`release/publi
 - **Changes handed to Thurea's service aren't lost** when it looks while one is still being written, and
   nothing put in that folder can make the service hang.
 - **Android**: an app store download that was interrupted can be started again.
+- **Windows: the protection report is right.** It always said the extension was missing from a browser,
+  even with every browser in order, and it said "protected" when exactly one check had failed.
+- **Android: Repair also installs the new MicroG** when that is all that's missing for signing in to YouTube.
 - Windows: the verse of the day changes at your midnight, not at midnight UTC.
 
 ### YouTube and Twitch update without getting in your way (Android)
