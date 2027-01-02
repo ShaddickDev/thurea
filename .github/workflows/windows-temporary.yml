@@ -1,0 +1,55 @@
+# TEMPORARY: installs 1.1.9 on Windows, updates it to this branch while it runs, and photographs the windows. Never merged.
+name: Windows (temporary)
+on:
+  push:
+    branches: [claude/release-1.1.10]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - name: Check out
+        run: |
+          git init -q . ; git remote add origin "https://github.com/$env:GITHUB_REPOSITORY"
+          git fetch -q --depth=1 origin "$env:GITHUB_SHA" ; git checkout -q FETCH_HEAD
+      - name: Build and test
+        run: |
+          $ErrorActionPreference = 'Continue'
+          cargo test -p thurea-agent --bins 2>&1 | Select-String "^test result|FAILED|failed|panicked|^error" | ForEach-Object { "$_" }
+          cargo build --release -p thurea-agent 2>&1 | Select-Object -Last 2 | ForEach-Object { "$_" }
+          exit 0
+      - name: Update and look
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $w = "$env:TEMP\t"; mkdir $w | Out-Null
+          (New-Object Net.WebClient).DownloadFile("https://github.com/ShaddickDev/thurea/releases/download/v1.1.9/thurea-windows.zip", "$w\old.zip")
+          Expand-Archive "$w\old.zip" "$w\old"; Expand-Archive "$w\old.zip" "$w\new"
+          $ps = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
+          & $ps -NoProfile -ExecutionPolicy Bypass -File "$w\old\Thurea\Thurea.ps1" -Install -Package "$w\old.zip" 2>&1 | Select-Object -Last 2; "1.1.9 install exit $LASTEXITCODE"
+          $exe = "$env:ProgramFiles\Thurea\thurea.exe"
+          Copy-Item windows\thurea\Thurea.ps1 "$w\new\Thurea\Thurea.ps1" -Force
+          Copy-Item target\release\thurea.exe "$w\new\Thurea\thurea.exe" -Force
+          Get-ChildItem "$w\new\Thurea" | ForEach-Object Name
+          $cs = Get-ChildItem windows\thurea\tray\*.cs | ForEach-Object FullName
+          & "$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /out:"$w\new\Thurea\ThureaTray.exe" /win32icon:windows\thurea\thurea.ico /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll /r:System.Core.dll $cs; "tray compile exit $LASTEXITCODE"
+          "1.1.10" | Set-Content "$w\new\Thurea\VERSION"
+          & $ps -NoProfile -ExecutionPolicy Bypass -File "$w\new\Thurea\Thurea.ps1" -Install -Package "$w\old.zip" 2>&1 | Select-Object -Last 4; "update exit $LASTEXITCODE"
+          "replaced: $((Get-FileHash $exe).Hash -eq (Get-FileHash "$w\new\Thurea\thurea.exe").Hash); version $(Get-Content "$env:ProgramFiles\Thurea\VERSION")"
+          & $ps -NoProfile -ExecutionPolicy Bypass -File "$env:ProgramFiles\Thurea\Thurea.ps1" -Status
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          function Shot($name) {
+            $b = [Windows.Forms.SystemInformation]::VirtualScreen; $i = New-Object Drawing.Bitmap $b.Width, $b.Height
+            $g = [Drawing.Graphics]::FromImage($i); $g.CopyFromScreen($b.Location, [Drawing.Point]::Empty, $b.Size)
+            $i.Save("$w\$name.png"); "@@SHOT $name $([Convert]::ToBase64String([IO.File]::ReadAllBytes("$w\$name.png")))"
+          }
+          $tray = "$w\new\Thurea\ThureaTray.exe"
+          Get-Process ThureaTray -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Process $tray; Start-Sleep 8; Shot 'win-main'
+          Start-Process $tray -ArgumentList '--setup-phone'; Start-Sleep 10; Shot 'win-phone'
+          Get-Process ThureaTray | Format-Table Id, MainWindowTitle
+          exit 0
