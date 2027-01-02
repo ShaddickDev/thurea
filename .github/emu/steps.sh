@@ -12,8 +12,8 @@ s "cat $D/shared_prefs/blocked_in.xml"; s am start -a android.settings.APP_SEARC
 s input keyevent 3; s am start -a android.settings.APP_SEARCH_SETTINGS >/dev/null; sleep 3; s input text "battery"; sleep 4; echo "ordinary search: $(front)"
 # A porn search opened in Chrome's own tab, with nothing to go back to: it must be gone, and not come back again and again.
 echo "chrome: $(s pm path com.android.chrome | head -1)"
-s "echo 'chrome --disable-fre --no-default-browser-check --no-first-run' > /data/local/tmp/chrome-command-line"
-s am start -a android.intent.action.VIEW -d https://www.google.com/ com.android.chrome >/dev/null; sleep 12; shot 48-chrome-start
+s am set-debug-app --persistent com.android.chrome; s "echo 'chrome --disable-fre --no-default-browser-check --no-first-run' > /data/local/tmp/chrome-command-line"
+s "chmod 644 /data/local/tmp/chrome-command-line"; s am force-stop com.android.chrome; s am start -a android.intent.action.VIEW -d https://www.google.com/ com.android.chrome >/dev/null; sleep 12; shot 48-chrome-start
 adb logcat -c; s "am start -a android.intent.action.VIEW -d 'https://www.google.com/search?q=hotporn' com.android.chrome" >/dev/null
 for i in 1 2 3 4 5 6 7 8 9 10 11 12; do sleep 4; echo "chrome +$((i*4))s: $(front)"; [ $i = 4 ] && shot 49-chrome-16s; done; shot 50-chrome-48s
 adb logcat -d | grep -i "ActivityTaskManager: START.*chrome" | cut -c1-220 | tail -20
