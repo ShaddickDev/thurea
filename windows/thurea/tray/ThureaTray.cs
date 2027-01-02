@@ -167,7 +167,7 @@ namespace Thurea
     }
 
     // ── Thurea's setup codes, dressed up: rounded modules on a white card, round-cornered finder
-    //    eyes in Thurea blue. The "Keep my phone" code also has the logo in a clear centre: it has
+    //    eyes in Thurea violet. The "Keep my phone" code also has the logo in a clear centre: it has
     //    High error correction (30%) and the centre hides under 9% of it, so it still scans. The
     //    "Reset phone" code is dense, so nothing covers it. Same drawing as the tray page
     //    (qrStyled in page.html) and the Omarchy panel (keepQr in Panel.qml). ──
@@ -209,7 +209,7 @@ namespace Thurea
             var bmp = new Bitmap(size, size);
             using (var g = Graphics.FromImage(bmp))
             using (var dark = new SolidBrush(Color.FromArgb(0x14, 0x17, 0x1C)))
-            using (var blue = new SolidBrush(Color.FromArgb(0x1D, 0x4A, 0x94)))
+            using (var violet = new SolidBrush(Color.FromArgb(0x4A, 0x32, 0xB8)))
             {
                 g.SmoothingMode = SmoothingMode.AntiAlias;
                 g.Clear(outside);
@@ -231,9 +231,9 @@ namespace Thurea
                     {
                         ring.AddPath(hole, false);
                         ring.FillMode = FillMode.Alternate;
-                        g.FillPath(blue, ring);
+                        g.FillPath(violet, ring);
                     }
-                    using (var dot = Round(ex + 2 * u, ey + 2 * u, 3 * u, 3 * u, 0.9f * u)) g.FillPath(blue, dot);
+                    using (var dot = Round(ex + 2 * u, ey + 2 * u, 3 * u, 3 * u, 0.9f * u)) g.FillPath(violet, dot);
                 }
                 if (logo)
                 {
@@ -300,6 +300,12 @@ namespace Thurea
         // Timeline of 1400 ms: outline 0-900, fill 750-1150, check 1050-1400 (as on Android and Linux).
         public static void Draw(Graphics g, RectangleF box, float progress, bool warning)
         {
+            Draw(g, box, progress, warning ? Color.FromArgb(0xE0, 0x8A, 0x1E) : Color.FromArgb(0x6A, 0x4B, 0xEA), warning ? Color.FromArgb(0x24, 0x1B, 0x3A) : Color.White, warning);
+        }
+
+        // In any two colours: the shield, and its tick (or "!" when something needs a look).
+        public static void Draw(Graphics g, RectangleF box, float progress, Color main, Color tick, bool warning)
+        {
             float ms = progress * 1400f;
             float outline = Ease(Clamp(ms / 900f)), fill = Clamp((ms - 750f) / 400f), check = Ease(Clamp((ms - 1050f) / 350f));
             g.SmoothingMode = SmoothingMode.AntiAlias;
@@ -307,15 +313,12 @@ namespace Thurea
             float s = Math.Min(box.Width, box.Height) / 58f;
             g.TranslateTransform(box.X + (box.Width - 56 * s) / 2 - 26 * s, box.Y + (box.Height - 56 * s) / 2 - 26.5f * s);
             g.ScaleTransform(s, s);
-            Color main = warning ? Color.FromArgb(0xF2, 0x9B, 0x38) : Color.FromArgb(0x8C, 0xC8, 0xFF);
             if (fill > 0)
             {
                 using (var path = new GraphicsPath())
                 {
                     path.AddPolygon(Outline);
-                    Brush b = warning ? (Brush)new SolidBrush(Color.FromArgb((int)(fill * 255), main))
-                        : new LinearGradientBrush(new PointF(31, 27), new PointF(77, 82), Color.FromArgb((int)(fill * 255), 0xA9, 0xD8, 0xFF), Color.FromArgb((int)(fill * 255), 0x4F, 0x86, 0xE0));
-                    using (b) g.FillPath(b, path);
+                    using (var b = new SolidBrush(Color.FromArgb((int)(fill * 255), main))) g.FillPath(b, path);
                 }
             }
             if (fill < 1)
@@ -327,10 +330,11 @@ namespace Thurea
             }
             if (check > 0)
             {
-                var pts = Trim(Check, check);
+                var pts = warning ? new[] { new PointF(54, 41), new PointF(54, 41 + 15 * check) } : Trim(Check, check);
                 if (pts.Length > 1)
-                    using (var pen = new Pen(Color.FromArgb(0x11, 0x13, 0x18), 5f) { LineJoin = LineJoin.Round, StartCap = LineCap.Round, EndCap = LineCap.Round })
+                    using (var pen = new Pen(tick, 5.6f) { LineJoin = LineJoin.Round, StartCap = LineCap.Round, EndCap = LineCap.Round })
                         g.DrawLines(pen, pts);
+                if (warning) using (var dot = new SolidBrush(tick)) g.FillEllipse(dot, 54 - 3.2f, 66 - 3.2f, 6.4f, 6.4f);
             }
             g.Restore(state);
         }
@@ -371,6 +375,8 @@ namespace Thurea
         readonly Stopwatch clock = new Stopwatch();
         float progress = 1f;
         public bool Warning;
+        // Set: the shield and its tick in these colours (on the protection tile).
+        public Color Shield = Color.Empty, Tick = Color.Empty;
 
         public LogoView()
         {
@@ -386,7 +392,11 @@ namespace Thurea
 
         public void Play() { progress = 0; clock.Restart(); timer.Start(); Invalidate(); }
 
-        protected override void OnPaint(PaintEventArgs e) { Logo.Draw(e.Graphics, new RectangleF(0, 0, Width, Height), progress, Warning); }
+        protected override void OnPaint(PaintEventArgs e) 
+        {
+            var box = new RectangleF(0, 0, Width, Height);
+            if (Shield.IsEmpty) Logo.Draw(e.Graphics, box, progress, Warning); else Logo.Draw(e.Graphics, box, progress, Shield, Tick, Warning);
+        }
 
         protected override void Dispose(bool disposing) { if (disposing) timer.Dispose(); base.Dispose(disposing); }
     }
@@ -396,7 +406,7 @@ namespace Thurea
 
     static class Theme
     {
-        public static Color Bg, Card, Line, Text, Muted, Accent, AccentSoft, AccentInk, Good, Warn;
+        public static Color Bg, Card, Line, Text, Muted, Accent, AccentSoft, AccentInk, Good, Warn, Safe, OnSafe, WarnSoft;
         public static bool Dark, Expressive;
 
         // Settings → Appearance: value, name, what it looks like.
@@ -435,13 +445,15 @@ namespace Thurea
             Expressive = theme == "expressive";
             bool dark = theme == "dark" || theme == "black" || ((theme == "auto" || Expressive) && SystemDark());
             Dark = dark;
+            // The protection tile: green when all is well, amber when something needs a look (control.html).
+            Safe = Rgb(dark ? 0x125C49 : 0x0E6B54); OnSafe = Rgb(dark ? 0xEFFCF6 : 0xFFFFFF); WarnSoft = Rgb(dark ? 0x40300F : 0xFFEBC2);
             if (Expressive) { Tonal(Hues[Array.IndexOf(Accents, CurrentAccent())], dark); return; }
             if (theme == "black")
-                Set(0x000000, 0x0C0D10, 0x1F2228, 0xF2F3F5, 0x9AA0AA, 0x8AC8FF, 0x14263A, 0x04111F, 0x4ADE80, 0xFBBF24);
+                Set(0x000000, 0x110E19, 0x2B243D, 0xF3EFFC, 0xB9AECD, 0xB9A6FF, 0x2A2246, 0x1F1247, 0x7FDDB9, 0xFFC868);
             else if (dark)
-                Set(0x111318, 0x1B1E26, 0x2A2F3B, 0xECEEF2, 0x9AA0AA, 0x8CC8FF, 0x1C2433, 0x0B1B2B, 0x5DD39E, 0xFFB454);
+                Set(0x16121F, 0x221C30, 0x3D3450, 0xF3EFFC, 0xB9AECD, 0xB9A6FF, 0x382E5C, 0x1F1247, 0x7FDDB9, 0xFFC868);
             else
-                Set(0xF4F5F8, 0xFFFFFF, 0xE3E6EC, 0x161A22, 0x5D6573, 0x2563EB, 0xE5EDFF, 0xFFFFFF, 0x15803D, 0xB45309);
+                Set(0xF4F1FB, 0xFFFFFF, 0xDFD8F0, 0x241B3A, 0x5F5578, 0x5B3FD6, 0xE9E3FB, 0xFFFFFF, 0x0E6B54, 0x8A5200);
         }
 
         static void Set(int bg, int card, int line, int text, int muted, int accent, int soft, int ink, int good, int warn)
@@ -496,17 +508,37 @@ namespace Thurea
 
         public static Button Button(string text, bool primary)
         {
-            var b = new Button { Text = text, FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI Semibold", 10.5f), Cursor = Cursors.Hand, Height = Expressive ? 46 : 44 };
-            b.FlatAppearance.BorderColor = primary ? Accent : Line;
-            b.FlatAppearance.BorderSize = 1;
-            b.BackColor = primary ? Accent : Card;
-            b.ForeColor = primary ? AccentInk : Text;
-            return b;
+            return new PillButton { Text = text, Font = new Font("Segoe UI Semibold", 10.5f), Cursor = Cursors.Hand, Height = Expressive ? 48 : 46,
+                BackColor = primary ? Accent : AccentSoft, ForeColor = primary ? AccentInk : Text };
         }
 
         public static CheckBox Check(string text, bool on)
         {
-            return new CheckBox { Text = text, Checked = on, ForeColor = Text, BackColor = Color.Transparent, Font = new Font("Segoe UI", 10f), AutoSize = true, Cursor = Cursors.Hand };
+            return new Switch { Text = text, Checked = on, ForeColor = Text, BackColor = Color.Transparent, Font = new Font("Segoe UI Semibold", 11f), Cursor = Cursors.Hand };
+        }
+
+        /// The colour behind a control: its parent's, past the transparent ones.
+        public static Color Behind(Control c)
+        {
+            for (var p = c.Parent; p != null; p = p.Parent)
+            {
+                var t = p as Tile;
+                if (t != null) return t.Fill;
+                if (p.BackColor.A == 255) return p.BackColor;
+            }
+            return Bg;
+        }
+
+        public static GraphicsPath Round(float x, float y, float w, float h, float r)
+        {
+            var p = new GraphicsPath();
+            float d = Math.Max(1, Math.Min(r * 2, Math.Min(w, h)));
+            p.AddArc(x, y, d, d, 180, 90);
+            p.AddArc(x + w - d, y, d, d, 270, 90);
+            p.AddArc(x + w - d, y + h - d, d, d, 0, 90);
+            p.AddArc(x, y + h - d, d, d, 90, 90);
+            p.CloseFigure();
+            return p;
         }
 
         public static ComboBox Choice(string name, IEnumerable<string> items, int selected)
@@ -515,6 +547,96 @@ namespace Thurea
             c.Items.AddRange(items.Cast<object>().ToArray());
             c.SelectedIndex = Math.Max(0, selected);
             return c;
+        }
+    }
+
+    // A rounded card, in its own colour.
+    class Tile : Panel
+    {
+        Color fill = Theme.Card;
+        public Color Fill { get { return fill; } set { fill = value; Invalidate(true); } }
+
+        public Tile()
+        {
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
+        }
+
+        protected override void OnPaintBackground(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.Clear(Theme.Behind(this));
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.PixelOffsetMode = PixelOffsetMode.Half;
+            using (var box = Theme.Round(0, 0, Width, Height, Theme.Expressive ? 32 : 24))
+            using (var b = new SolidBrush(fill)) g.FillPath(b, box);
+        }
+    }
+
+    // A pill: filled for the main action, soft for the others. BackColor is its colour.
+    class PillButton : Button
+    {
+        bool over, down;
+
+        public PillButton()
+        {
+            FlatStyle = FlatStyle.Flat;
+            FlatAppearance.BorderSize = 0;
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
+        }
+
+        protected override void OnMouseEnter(EventArgs e) { over = true; Invalidate(); base.OnMouseEnter(e); }
+        protected override void OnMouseLeave(EventArgs e) { over = down = false; Invalidate(); base.OnMouseLeave(e); }
+        protected override void OnMouseDown(MouseEventArgs e) { down = true; Invalidate(); base.OnMouseDown(e); }
+        protected override void OnMouseUp(MouseEventArgs e) { down = false; Invalidate(); base.OnMouseUp(e); }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            // High contrast: Windows' own colours, and an outline instead of a fill.
+            bool plain = SystemInformation.HighContrast;
+            var g = e.Graphics;
+            g.Clear(plain ? SystemColors.Control : Theme.Behind(this));
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.PixelOffsetMode = PixelOffsetMode.Half;
+            using (var box = Theme.Round(1, 1, Width - 2, Height - 2, Height))
+            {
+                using (var b = new SolidBrush(plain ? SystemColors.Control : BackColor)) g.FillPath(b, box);
+                if (!plain && (over || down)) using (var b = new SolidBrush(Color.FromArgb(down ? 44 : 22, ForeColor))) g.FillPath(b, box);
+                if (plain) using (var p = new Pen(SystemColors.ControlText, 1)) g.DrawPath(p, box);
+            }
+            if (Focused && ShowFocusCues)
+                using (var ring = Theme.Round(4, 4, Width - 8, Height - 8, Height))
+                using (var p = new Pen(plain ? SystemColors.Highlight : ForeColor, 2)) g.DrawPath(p, ring);
+            var ink = plain ? SystemColors.ControlText : ForeColor;
+            TextRenderer.DrawText(g, Text, Font, ClientRectangle, Enabled ? ink : Color.FromArgb(150, ink),
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
+        }
+    }
+
+    // A check box drawn as the switch of Thurea's other apps: the label on the left, the switch on the right.
+    class Switch : CheckBox
+    {
+        public Switch()
+        {
+            AutoSize = false;
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            bool plain = SystemInformation.HighContrast;
+            var g = e.Graphics;
+            g.Clear(plain ? SystemColors.Control : Theme.Behind(this));
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.PixelOffsetMode = PixelOffsetMode.Half;
+            float w = 46, h = 28, x = Width - w - 2, y = (Height - h) / 2f;
+            var on = plain ? SystemColors.Highlight : Theme.Accent;
+            var off = plain ? SystemColors.GrayText : Color.FromArgb((Theme.Muted.R + Theme.Card.R) / 2, (Theme.Muted.G + Theme.Card.G) / 2, (Theme.Muted.B + Theme.Card.B) / 2);
+            using (var track = Theme.Round(x, y, w, h, h)) using (var b = new SolidBrush(Checked ? on : off)) g.FillPath(b, track);
+            using (var b = new SolidBrush(plain ? SystemColors.Window : Checked ? Theme.AccentInk : Color.White)) g.FillEllipse(b, Checked ? x + w - h + 4 : x + 4, y + 4, h - 8, h - 8);
+            TextRenderer.DrawText(g, Text, Font, new Rectangle(2, 0, (int)x - 10, Height), plain ? SystemColors.ControlText : ForeColor,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.WordBreak | TextFormatFlags.NoPadding);
+            if (Focused && ShowFocusCues)
+                using (var ring = Theme.Round(x - 2, y - 2, w + 4, h + 4, h)) using (var p = new Pen(plain ? SystemColors.ControlText : Theme.Text, 2)) g.DrawPath(p, ring);
         }
     }
 
@@ -783,9 +905,11 @@ namespace Thurea
         readonly LogoView logo = new LogoView();
         readonly Label line = Theme.Label("", 10.5f, Theme.Muted);
         readonly Label version = Theme.Label("", 9f, Theme.Muted);
-        readonly Panel verseCard = new Panel();
-        readonly Label verseText = Theme.Label("", 12f, Theme.Text, FontStyle.Italic);
-        readonly Label verseRef = Theme.Label("", 9f, Theme.Muted);
+        readonly Tile head = new Tile();
+        readonly Label headline = Theme.Label("", Theme.Heading(21f), Theme.Text, FontStyle.Bold);
+        readonly Tile verseCard = new Tile();
+        readonly Label verseText = Theme.Label("", 12.5f, Theme.Text);
+        readonly Label verseRef = Theme.Label("", 9.5f, Theme.Muted);
         readonly Label about = Theme.Label("", 10f, Theme.Text);
         readonly Label updateTitle = Theme.Label("", 10.5f, Theme.Text, FontStyle.Bold);
         readonly Label updateNote = Theme.Label("", 9f, Theme.Muted);
@@ -810,50 +934,54 @@ namespace Thurea
             settings.Visible = false;
             Controls.AddRange(new Control[] { home, settings });
 
-            // Header: the logo draws itself as the window opens.
-            var head = new Panel { Width = W, Height = 132, Margin = Padding.Empty, BackColor = Theme.AccentSoft };
-            logo.Bounds = new Rectangle(8, 10, 80, 80);
-            head.Controls.Add(logo);
-            var title = Theme.Label("Thurea", Theme.Heading(26f), Theme.Text, FontStyle.Bold);
-            title.Bounds = new Rectangle(100, 8, W - 148, 40);
-            head.Controls.Add(title);
-            line.Font = new Font("Segoe UI Semibold", 11.5f);
-            line.Bounds = new Rectangle(102, 50, W - 116, 44);
-            head.Controls.Add(line);
-            version.Bounds = new Rectangle(102, 96, W - 116, 22);
-            head.Controls.Add(version);
-            gear = NavigationButton("\u2699", "Settings", W - 44);
+            var bar = new Panel { Width = W, Height = 54, Margin = Padding.Empty };
+            var title = Theme.Label("Thurea", Theme.Heading(22f), Theme.Text, FontStyle.Bold);
+            title.Bounds = new Rectangle(2, 0, W - 130, 54);
+            bar.Controls.Add(title);
+            gear = NavigationButton("Settings", "Settings", W - 104, 104);
             gear.Click += delegate { ShowSettings(true); };
-            head.Controls.Add(gear);
+            bar.Controls.Add(gear);
+            home.Controls.Add(bar);
+
+            // Is this computer protected? One tile; its shield draws itself as the window opens.
+            head.Size = new Size(W, 152);
+            head.Margin = new Padding(0, 4, 0, 0);
+            logo.Bounds = new Rectangle(18, 28, 96, 96);
+            head.Controls.Add(logo);
+            headline.Bounds = new Rectangle(126, 14, W - 142, 50);
+            head.Controls.Add(headline);
+            line.Font = new Font("Segoe UI", 11f);
+            line.Bounds = new Rectangle(128, 62, W - 144, 46);
+            head.Controls.Add(line);
+            version.Font = new Font("Segoe UI", 9.5f);
+            version.Bounds = new Rectangle(128, 110, W - 144, 22);
+            head.Controls.Add(version);
             home.Controls.Add(head);
 
             // Verse of the day.
             verseCard.Width = W;
-            verseCard.BackColor = Theme.AccentSoft;
-            verseCard.Margin = new Padding(0, 10, 0, 6);
-            var eyebrow = Theme.Label("VERSE OF THE DAY", 8.5f, Theme.Accent, FontStyle.Bold);
-            eyebrow.Bounds = new Rectangle(18, 14, W - 36, 18);
-            verseCard.Controls.Add(eyebrow);
-            verseText.Location = new Point(18, 38);
+            verseCard.Margin = new Padding(0, 12, 0, 0);
+            verseText.Location = new Point(22, 18);
             verseCard.Controls.Add(verseText);
-            verseRef.TextAlign = ContentAlignment.TopRight;
             verseCard.Controls.Add(verseRef);
             home.Controls.Add(verseCard);
 
-            var actions = new FlowLayoutPanel { Width = W, Height = 56, BackColor = Color.Transparent, Margin = new Padding(0, 12, 0, 0) };
-            var phoneBtn = Theme.Button("Set up a phone", true); phoneBtn.Width = 168; phoneBtn.Click += delegate { tray.ShowPhone(); };
-            var shareBtn = Theme.Button("Another device", false); shareBtn.Width = 148; shareBtn.Click += delegate { tray.ShowShare(); };
-            // Parents' control center: children's requests, rules, devices (thurea.exe control-center).
-            var familyBtn = Theme.Button("Family", false); familyBtn.Width = 140; familyBtn.Click += delegate { tray.OpenFamily(); };
-            actions.Controls.AddRange(new Control[] { phoneBtn, shareBtn, familyBtn });
+            // Parents' control center first: children's requests, rules, devices (thurea.exe control-center).
+            var familyBtn = Theme.Button("Open Family", true); familyBtn.Size = new Size(W, 50); familyBtn.Margin = new Padding(0, 16, 0, 0);
+            familyBtn.Click += delegate { tray.OpenFamily(); };
+            home.Controls.Add(familyBtn);
+            var actions = new Panel { Width = W, Height = 60, Margin = Padding.Empty };
+            var phoneBtn = Theme.Button("Set up a phone", false); phoneBtn.Bounds = new Rectangle(0, 10, (W - 10) / 2, 48); phoneBtn.Click += delegate { tray.ShowPhone(); };
+            var shareBtn = Theme.Button("Another device", false); shareBtn.Bounds = new Rectangle((W + 10) / 2, 10, (W - 10) / 2, 48); shareBtn.Click += delegate { tray.ShowShare(); };
+            actions.Controls.AddRange(new Control[] { phoneBtn, shareBtn });
             home.Controls.Add(actions);
 
-            var settingsHeader = new Panel { Width = W, Height = 48, Margin = Padding.Empty };
-            back = NavigationButton("\u2190", "Back to Thurea", 0);
+            var settingsHeader = new Panel { Width = W, Height = 54, Margin = Padding.Empty };
+            back = NavigationButton("Back", "Back to Thurea", 0, 78);
             back.Click += delegate { ShowSettings(false); };
             settingsHeader.Controls.Add(back);
-            var settingsTitle = Theme.Label("Settings", Theme.Heading(18f), Theme.Text, FontStyle.Bold);
-            settingsTitle.Bounds = new Rectangle(48, 0, W - 48, 36);
+            var settingsTitle = Theme.Label("Settings", Theme.Heading(20f), Theme.Text, FontStyle.Bold);
+            settingsTitle.Bounds = new Rectangle(90, 0, W - 90, 52);
             settingsHeader.Controls.Add(settingsTitle);
             settings.Controls.Add(settingsHeader);
             AddSetting("verses", "Verse of the day", "A Bible verse here each day (NIV)");
@@ -981,7 +1109,7 @@ namespace Thurea
             updateTitle.Text = have != "" ? "Thurea " + have : "Thurea";
             updateNote.Text = u.Checked == DateTime.MinValue
                 ? "Checks GitHub every 15 minutes, and at once when another of your devices has a newer Thurea"
-                : u.Note + "  \u00b7  " + UpdateState.Ago(u.Checked);
+                : u.Note + " (" + UpdateState.Ago(u.Checked) + ")";
         }
 
         void CheckForUpdate()
@@ -1001,34 +1129,33 @@ namespace Thurea
             };
         }
 
-        Button NavigationButton(string icon, string label, int x)
+        Button NavigationButton(string text, string label, int x, int width)
         {
-            var button = Theme.Button(icon, false);
-            button.Font = new Font("Segoe UI Symbol", 13f);
-            button.Bounds = new Rectangle(x, 0, 36, 36);
+            var button = Theme.Button(text, false);
+            button.Bounds = new Rectangle(x, 2, width, 40);
             button.AccessibleName = label;
-            hints.SetToolTip(button, label);
             return button;
         }
 
         void AddHeading(string text)
         {
-            var heading = Theme.Label(text.ToUpperInvariant(), 8.5f, Theme.Accent, FontStyle.Bold);
-            heading.Size = new Size(W, 18);
-            heading.Margin = new Padding(0, 18, 0, 0);
+            var heading = Theme.Label(text, 13f, Theme.Text, FontStyle.Bold);
+            heading.Size = new Size(W, 28);
+            heading.Margin = new Padding(0, 22, 0, 0);
             settings.Controls.Add(heading);
         }
 
         void AddSetting(string key, string label, string description)
         {
             var toggle = Theme.Check(label, Prefs.Get(key));
-            toggle.Margin = new Padding(0, 8, 0, 2);
+            toggle.Size = new Size(W, 34);
+            toggle.Margin = new Padding(0, 8, 0, 0);
             toggle.AccessibleDescription = description;
             toggle.CheckedChanged += delegate { Prefs.Set(key, toggle.Checked); };
             settings.Controls.Add(toggle);
             var help = Theme.Label(description, 9f, Theme.Muted);
-            help.Size = new Size(W - 22, 22);
-            help.Margin = new Padding(22, 0, 0, 4);
+            help.Size = new Size(W - 60, 22);
+            help.Margin = new Padding(0, 0, 0, 4);
             settings.Controls.Add(help);
         }
 
@@ -1067,23 +1194,30 @@ namespace Thurea
 
         public void Render(Status s)
         {
+            // Green when protected, amber when something needs a look, plain until the first check.
+            bool warn = s.Known && !s.Ok;
+            head.Fill = s.Ok ? Theme.Safe : warn ? Theme.WarnSoft : Theme.Card;
+            var ink = s.Ok ? Theme.OnSafe : Theme.Text;
+            headline.ForeColor = line.ForeColor = version.ForeColor = ink;
+            headline.Text = s.Ok ? "All safe here" : warn ? "Needs a look" : "Checking";
             line.Text = s.Ok ? "This computer is protected. Filtering stays on." : s.Line;
-            line.ForeColor = s.Ok ? Theme.Good : Theme.Warn;
-            logo.Warning = s.Known && !s.Ok;
+            logo.Shield = s.Ok ? Theme.OnSafe : warn ? Theme.Warn : Theme.Accent;
+            logo.Tick = head.Fill;
+            logo.Warning = warn;
             logo.Invalidate();
             version.Text = s.Version != "" ? "Thurea " + s.Version + (s.Known ? ", checked " + s.At.ToString("t") : "") : "";
-            about.Text = (s.Version != "" ? "Thurea " + s.Version : "Thurea") + "  \u00b7  family protection that blocks ads and harmful sites";
+            about.Text = (s.Version != "" ? "Thurea " + s.Version : "Thurea") + ", family protection that blocks ads and harmful sites";
 
             var v = Prefs.Get("verses") ? Verses.Today() : null;
             verseCard.Visible = v != null;
             if (v != null)
             {
                 verseText.Text = "\u201c" + v[1] + "\u201d";
-                var size = TextRenderer.MeasureText(verseText.Text, verseText.Font, new Size(W - 36, 1000), TextFormatFlags.WordBreak);
-                verseText.Size = new Size(W - 36, size.Height + 4);
-                verseRef.Text = v[0] + "  \u00b7  " + v[2];
-                verseRef.Bounds = new Rectangle(18, verseText.Bottom + 8, W - 36, 18);
-                verseCard.Height = verseRef.Bottom + 16;
+                var size = TextRenderer.MeasureText(verseText.Text, verseText.Font, new Size(W - 44, 1000), TextFormatFlags.WordBreak);
+                verseText.Size = new Size(W - 44, size.Height + 4);
+                verseRef.Text = v[0] + ", " + v[2];
+                verseRef.Bounds = new Rectangle(23, verseText.Bottom + 6, W - 44, 20);
+                verseCard.Height = verseRef.Bottom + 18;
             }
 
             RenderUpdate();
@@ -1106,26 +1240,14 @@ namespace Thurea
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             float r = Theme.Expressive ? 12 : 8, w = Width - 1, h = Height - 1;
-            using (var box = Rounded(0, 0, w, h, r))
+            using (var box = Theme.Round(0, 0, w, h, r))
             using (var bg = new SolidBrush(Theme.Bg))
             using (var line = new Pen(Theme.Line)) { g.FillPath(bg, box); g.DrawPath(line, box); }
-            using (var card = Rounded(6, h * 0.45f, w * 0.45f, h * 0.55f - 6, 3))
+            using (var card = Theme.Round(6, h * 0.45f, w * 0.45f, h * 0.55f - 6, 3))
             using (var b = new SolidBrush(Theme.Card)) g.FillPath(b, card);
-            using (var bar = Rounded(6 + w * 0.45f + 3, h * 0.45f, w - 12 - w * 0.45f - 3, h * 0.55f - 6, 3))
+            using (var bar = Theme.Round(6 + w * 0.45f + 3, h * 0.45f, w - 12 - w * 0.45f - 3, h * 0.55f - 6, 3))
             using (var b = new SolidBrush(Theme.AccentSoft)) g.FillPath(b, bar);
             using (var b = new SolidBrush(Theme.Accent)) g.FillEllipse(b, w - 16, 6, 10, 10);
-        }
-
-        static GraphicsPath Rounded(float x, float y, float w, float h, float r)
-        {
-            var p = new GraphicsPath();
-            float d = Math.Min(r * 2, Math.Min(w, h));
-            p.AddArc(x, y, d, d, 180, 90);
-            p.AddArc(x + w - d, y, d, d, 270, 90);
-            p.AddArc(x + w - d, y + h - d, d, d, 0, 90);
-            p.AddArc(x, y + h - d, d, d, 90, 90);
-            p.CloseFigure();
-            return p;
         }
     }
 
@@ -1245,20 +1367,21 @@ namespace Thurea
             var logo = new LogoView { Bounds = new Rectangle(230, 16, 60, 60) };
             Controls.Add(logo);
             var title = Theme.Label("Set up a phone", Theme.Heading(18f), Theme.Text, FontStyle.Bold);
-            title.TextAlign = ContentAlignment.MiddleCenter; title.Bounds = new Rectangle(0, 80, 520, 28);
+            title.TextAlign = ContentAlignment.MiddleCenter; title.Bounds = new Rectangle(0, 76, 520, 40);
             Controls.Add(title);
-            pic.Bounds = new Rectangle(90, 116, 340, 320);
+            pic.Bounds = new Rectangle(116, 116, 288, 288);
             Controls.Add(pic);
             var steps = Theme.Label("This path is only for a new phone, or one you are willing to wipe. A reset erases that phone.\n\n"
                 + "1. On the first Welcome screen, tap the same spot 6 times.\n"
                 + "2. Scan this code. Thurea installs from this PC and becomes the phone's owner before the home screen. Filtering can't be switched off.", 10.5f, Theme.Text);
-            steps.TextAlign = ContentAlignment.TopLeft; steps.Bounds = new Rectangle(36, 448, 448, 100);
+            steps.TextAlign = ContentAlignment.TopLeft; steps.Bounds = new Rectangle(36, 410, 448, 144);
             Controls.Add(steps);
             progress.TextAlign = ContentAlignment.TopCenter; progress.Bounds = new Rectangle(24, 556, 472, 40);
             Controls.Add(progress);
 
             withWifi = Theme.Check("Put this Wi-Fi in the code, so the phone joins it by itself", true);
-            withWifi.Location = new Point(40, 604);
+            withWifi.Font = new Font("Segoe UI", 10f);
+            withWifi.Bounds = new Rectangle(40, 598, 440, 34);
             Controls.Add(withWifi);
             var l1 = Theme.Label("Wi-Fi name", 9.5f, Theme.Muted); l1.Bounds = new Rectangle(40, 638, 120, 24); Controls.Add(l1);
             ssid.Bounds = new Rectangle(170, 636, 300, 26); ssid.Text = Lan.CurrentSsid(); Controls.Add(ssid);
@@ -1308,8 +1431,8 @@ namespace Thurea
         {
             foreach (var c in resetControls) c.Visible = !keep;
             keepPanel.Visible = keep;
-            resetTab.BackColor = keep ? Theme.Card : Theme.Accent; resetTab.ForeColor = keep ? Theme.Text : Theme.Bg;
-            keepTab.BackColor = keep ? Theme.Accent : Theme.Card; keepTab.ForeColor = keep ? Theme.Bg : Theme.Text;
+            resetTab.BackColor = keep ? Theme.AccentSoft : Theme.Accent; resetTab.ForeColor = keep ? Theme.Text : Theme.AccentInk;
+            keepTab.BackColor = keep ? Theme.Accent : Theme.AccentSoft; keepTab.ForeColor = keep ? Theme.AccentInk : Theme.Text;
             if (keep && adopt == null) StartAdopt();
         }
 
@@ -1560,9 +1683,9 @@ namespace Thurea
         static void SendPage(HttpListenerContext c)
         {
             string html = "<!doctype html><html><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>Thurea</title>"
-                + "<style>body{font-family:system-ui,sans-serif;margin:0;padding:24px;background:#111318;color:#eceef2}h1{font-size:24px}"
-                + "a.b{display:block;margin:14px 0;padding:18px;border-radius:12px;background:#8cc8ff;color:#111318;text-decoration:none;font-size:18px;text-align:center;font-weight:600}"
-                + "p{color:#c9ced6;line-height:1.45}.n{font-size:14px;color:#9aa0aa}</style></head><body><h1>&#128737; Thurea</h1>"
+                + "<style>body{font-family:system-ui,sans-serif;margin:0;padding:24px;background:#16121f;color:#f3effc}h1{font-size:28px}"
+                + "a.b{display:block;margin:14px 0;padding:18px;border-radius:999px;background:#b9a6ff;color:#1f1247;text-decoration:none;font-size:18px;text-align:center;font-weight:600}"
+                + "p{color:#d9d0ea;line-height:1.45}.n{font-size:15px;color:#b9aecd}</style></head><body><h1>Thurea</h1>"
                 + "<p>Family protection that blocks ads and harmful sites. Choose this device:</p>"
                 + (File.Exists(Paths.Apk) ? "<a class=b href='Thurea.apk'>Thurea for Android</a><p class=n>Open the downloaded file and allow installing from your browser if Android asks. "
                     + "For full protection on a new or reset phone, use <i>Set up a phone</i> in Thurea on the PC instead.</p>" : "")

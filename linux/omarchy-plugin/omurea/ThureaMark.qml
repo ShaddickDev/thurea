@@ -9,10 +9,13 @@ Canvas {
   id: root
 
   property real progress: 1
-  // Colours: the logo's own blue by default; a single tint (e.g. the bar's text colour) when set.
+  // Colours: the logo's own violet by default; a single tint (e.g. the bar's text colour) when set.
   property color tint: "transparent"
   property bool warning: false
   property color warningColor: Commons.Color.urgent
+
+  // The tick (or "!" when warning): the colour behind the mark.
+  property color markColor: Commons.Color.background
 
   readonly property bool tinted: tint.a > 0
 
@@ -34,6 +37,8 @@ Canvas {
 
   onProgressChanged: requestPaint()
   onTintChanged: requestPaint()
+  onMarkColorChanged: requestPaint()
+  onWarningColorChanged: requestPaint()
   onWarningChanged: requestPaint()
   onWidthChanged: requestPaint()
   onHeightChanged: requestPaint()
@@ -51,21 +56,13 @@ Canvas {
     ctx.translate((width - 56 * s) / 2 - 26 * s, (height - 56 * s) / 2 - 26.5 * s)
     ctx.scale(s, s)
     var ph = Geo.phases(progress)
-    var main = warning ? warningColor : (tinted ? tint : "#8CC8FF")
+    var main = warning ? warningColor : (tinted ? tint : "#6A4BEA")
 
     if (ph.fill > 0) {
       path(ctx, Geo.outline)
       ctx.closePath()
-      if (tinted || warning) {
-        ctx.globalAlpha = ph.fill
-        ctx.fillStyle = main
-      } else {
-        var g = ctx.createLinearGradient(31, 27, 77, 82)
-        g.addColorStop(0, "#A9D8FF")
-        g.addColorStop(1, "#4F86E0")
-        ctx.globalAlpha = ph.fill
-        ctx.fillStyle = g
-      }
+      ctx.globalAlpha = ph.fill
+      ctx.fillStyle = main
       ctx.fill()
       ctx.globalAlpha = 1
     }
@@ -78,12 +75,16 @@ Canvas {
       ctx.stroke()
     }
     if (ph.check > 0) {
-      path(ctx, Geo.trim(Geo.check, ph.check))
-      ctx.strokeStyle = tinted || warning ? Commons.Color.background : "#111318"
-      ctx.lineWidth = 5
+      path(ctx, warning ? [[54, 41], [54, 41 + 15 * ph.check]] : Geo.trim(Geo.check, ph.check))
+      ctx.strokeStyle = tinted || warning ? markColor : "#FFFFFF"
+      ctx.lineWidth = 5.6
       ctx.lineJoin = "round"
       ctx.lineCap = "round"
       ctx.stroke()
+      if (warning) {
+        path(ctx, [[54, 66], [54, 66.1]])
+        ctx.stroke()
+      }
     }
   }
 }

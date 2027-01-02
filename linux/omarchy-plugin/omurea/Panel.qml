@@ -37,9 +37,9 @@ Panel {
   // [surface, text, muted, accent, bad, line]. Expressive's are control.html's tonal() OKLCH
   // tones, worked out to sRGB: [light, dark] for each colour.
   readonly property var looks: ({
-    light: ["#ffffff", "#161a22", "#5d6573", "#2563eb", "#b91c1c", "#e3e6ec"],
-    dark: ["#1b1e26", "#eceef3", "#9ba2ae", "#8ac8ff", "#f87171", "#2c303c"],
-    black: ["#0c0d10", "#f2f3f5", "#9aa0aa", "#8ac8ff", "#f87171", "#1f2228"],
+    light: ["#ffffff", "#241b3a", "#5f5578", "#5b3fd6", "#a6253a", "#dfd8f0"],
+    dark: ["#221c30", "#f3effc", "#b9aecd", "#b9a6ff", "#ff9daa", "#3d3450"],
+    black: ["#110e19", "#f3effc", "#b9aecd", "#b9a6ff", "#ff9daa", "#2b243d"],
     blue: [["#fcfeff", "#10171f", "#424e5e", "#005aba", "#ba2b2e", "#cdd9e8"], ["#0e141c", "#e7ecf2", "#abb9cb", "#89c7ff", "#fb817a", "#26313f"]],
     green: [["#fcfefc", "#101911", "#425244", "#00761e", "#ba2b2e", "#cddccf"], ["#0e1610", "#e7ede8", "#abbdad", "#83dc97", "#fb817a", "#253528"]],
     purple: [["#fefdff", "#17141e", "#4f4a5b", "#6e3ead", "#ba2b2e", "#dad4e6"], ["#15121b", "#eceaf1", "#bab3c8", "#d1b0ff", "#fb817a", "#322d3d"]],
@@ -59,6 +59,25 @@ Panel {
   readonly property color accent: look ? look[3] : Commons.Color.accent
   readonly property color surface: look ? look[0] : Commons.Color.popups.background
   readonly property color line: look ? look[5] : Commons.Color.popups.border
+  // The solid tiles: green while protected, amber when something needs a look, lilac for the children's
+  // questions, and a colour for each child ([tile, text, ring], as in the Thurea window). With
+  // System they're all made from the Omarchy theme's own accent and urgent colours.
+  readonly property bool darkLook: theme === "expressive" ? omarchyDark : theme !== "light"
+  function mix(a, b, t) { return Qt.rgba(a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, 1) }
+  readonly property color safe: look ? (darkLook ? "#125c49" : "#0e6b54") : mix(surface, accent, 0.26)
+  readonly property color safeInk: look ? (darkLook ? "#effcf6" : "#ffffff") : foreground
+  readonly property color warnTile: look ? (darkLook ? "#40300f" : "#ffebc2") : mix(surface, urgent, 0.2)
+  readonly property color warnMark: look ? (darkLook ? "#ffc868" : "#8a5200") : urgent
+  readonly property color askTile: theme === "expressive" || !look ? mix(surface, accent, 0.2) : darkLook ? "#372d61" : "#dcd3fa"
+  readonly property color plainTile: mix(surface, foreground, 0.06)
+  readonly property real tileRadius: look ? Style.space(22) : Style.cornerRadius
+  function kidLook(i) {
+    if (!look) return [mix(surface, accent, 0.14), foreground, accent]
+    var all = darkLook
+      ? [["#4b390f", "#ffe9ae", "#ffcb52"], ["#173c58", "#d3ebff", "#7cc4f5"], ["#1b4328", "#cff5d9", "#78d794"], ["#57291b", "#ffddd0", "#ff9e7b"], ["#12444a", "#c9f3f4", "#66d0d8"], ["#4c2144", "#fbdbf4", "#ee97d8"]]
+      : [["#ffdf85", "#463100", "#a06400"], ["#bce1fb", "#0b3350", "#0f6fae"], ["#c3ecce", "#123d20", "#24793f"], ["#ffd0bd", "#541f0b", "#b24a1e"], ["#bdeaea", "#083c40", "#14727a"], ["#f0d2ec", "#481540", "#973684"]]
+    return all[i % all.length]
+  }
   readonly property string fontFamily: bar ? bar.fontFamily : Style.font.family
 
   // From `thurea desktop-status`, `thurea verse --json` and `thurea prefs --json`.
@@ -75,7 +94,7 @@ Panel {
     if (!u.checked) return strings.t("update.never")
     var mins = Math.max(0, Math.round((Date.now() / 1000 - u.checked) / 60))
     var when = mins < 1 ? strings.t("update.justNow") : mins < 60 ? strings.t("update.minutes").arg(mins) : strings.t("update.hours").arg(Math.round(mins / 60))
-    return (u.note || "") + " · " + when
+    return (u.note || "") + " (" + when + ")"
   }
   // From `thurea family --json` (only shown to a parent of the family).
   property var family: ({})
@@ -313,13 +332,15 @@ Panel {
           spacing: Style.space(12)
 
           // ── Status: whether this computer is protected stays first and visible ──
-          BorderSurface {
+          Rectangle {
             visible: !root.settingsOpen
             width: parent.width
             implicitHeight: statusCol.implicitHeight + Style.space(32)
-            radius: Style.cornerRadius
-            color: root.isProtected ? Style.hoverFillFor(root.foreground, root.accent) : Style.hoverFillFor(root.foreground, root.foreground)
-            borderSpec: Border.controlSpec("normal", root.foreground, root.accent)
+            id: statusTile
+            readonly property bool warn: !root.isProtected && root.status.state !== "unknown"
+            readonly property color ink: root.isProtected ? root.safeInk : root.foreground
+            radius: root.tileRadius
+            color: root.isProtected ? root.safe : warn ? root.warnTile : root.plainTile
           Column {
             id: statusCol
             anchors.left: parent.left; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
@@ -333,7 +354,10 @@ Panel {
               id: heroMark
               Layout.preferredWidth: Style.space(72)
               Layout.preferredHeight: Style.space(72)
-              warning: !root.isProtected && root.status.state !== "unknown"
+              tint: root.isProtected ? (root.look ? root.safeInk : root.accent) : root.accent
+              warning: statusTile.warn
+              warningColor: root.warnMark
+              markColor: statusTile.color
             }
             ColumnLayout {
               Layout.fillWidth: true
@@ -342,16 +366,16 @@ Panel {
               // title; the app's name and version are the small line under it.
               PlainText {
                 Layout.fillWidth: true
-                text: root.isProtected ? strings.t("status.protected") : (root.status.line || strings.t("status.checking"))
-                color: root.foreground
-                font.pixelSize: Style.font.heading
+                text: root.isProtected ? strings.t("status.safe") : (root.status.line || strings.t("status.checking"))
+                color: statusTile.ink
+                font.pixelSize: Math.round(Style.font.heading * (root.isProtected ? 1.25 : 1))
                 font.bold: true
                 wrapMode: Text.WordWrap
               }
               PlainText {
                 Layout.fillWidth: true
-                text: root.isProtected ? "Filtering stays on" : (root.status.version ? "Omurea · " + strings.t("status.version").arg(root.status.version) : "Omurea")
-                color: root.dim
+                text: root.isProtected ? strings.t("status.stays") : (root.status.version ? strings.t("status.version").arg(root.status.version) : "Omurea")
+                color: statusTile.ink
                 font.pixelSize: Style.font.bodySmall
                 wrapMode: Text.WordWrap
               }
@@ -360,7 +384,7 @@ Panel {
               Layout.alignment: Qt.AlignTop
               iconText: "\u{f0493}"
               tooltipText: strings.t("section.settings")
-              foreground: root.foreground
+              foreground: statusTile.ink
               fontFamily: root.fontFamily
               onClicked: root.settingsOpen = true
             }
@@ -384,33 +408,29 @@ Panel {
           }
 
           // ── Verse of the day ──
-          BorderSurface {
+          Rectangle {
             visible: !root.settingsOpen && root.prefs.verses !== false && root.verse.text !== ""
             width: parent.width
-            implicitHeight: verseCol.implicitHeight + Style.space(24)
-            radius: Style.cornerRadius
-            color: Style.hoverFillFor(root.foreground, root.accent)
-            borderSpec: Border.controlSpec("normal", root.foreground, root.accent)
+            implicitHeight: verseCol.implicitHeight + Style.space(28)
+            radius: root.tileRadius
+            color: root.plainTile
             Column {
               id: verseCol
               anchors.left: parent.left; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-              anchors.leftMargin: Style.space(14); anchors.rightMargin: Style.space(14)
-              spacing: Style.space(8)
-              PlainText { text: strings.t("verse.heading"); color: root.accent; font.pixelSize: Style.font.caption; font.bold: true; font.letterSpacing: 1.2 }
+              anchors.leftMargin: Style.space(16); anchors.rightMargin: Style.space(16)
+              spacing: Style.space(6)
               PlainText {
                 width: parent.width
                 text: "“" + root.verse.text + "”"
                 font.pixelSize: Style.font.subtitle
-                font.italic: true
                 wrapMode: Text.WordWrap
-                lineHeight: 1.25
+                lineHeight: 1.2
               }
               PlainText {
                 width: parent.width
-                text: root.verse.ref + " · " + (root.verse.translation || "NIV")
+                text: root.verse.ref + ", " + (root.verse.translation || "NIV")
                 color: root.dim
-                font.pixelSize: Style.font.caption
-                horizontalAlignment: Text.AlignRight
+                font.pixelSize: Style.font.bodySmall
               }
             }
           }
@@ -442,46 +462,96 @@ Panel {
             }
           }
 
-          // ── Family: requests waiting and each child's day (parents only) ──
-          BorderSurface {
+          // ── Family: a tile for each child, and the questions waiting (parents only) ──
+          Flow {
+            id: kidsFlow
+            visible: !root.settingsOpen && root.family.parent === true && root.familyKids.length > 0
+            width: parent.width
+            spacing: Style.space(10)
+            Repeater {
+              model: root.familyKids
+              Rectangle {
+                id: kid
+                required property var modelData
+                required property int index
+                readonly property var tone: root.kidLook(index)
+                readonly property int spare: Math.max(0, modelData.allowed - modelData.used)
+                readonly property int minutes: modelData.allowed > 0 ? spare : modelData.used
+                width: index === root.familyKids.length - 1 && index % 2 === 0 ? kidsFlow.width : (kidsFlow.width - kidsFlow.spacing) / 2 - 0.5
+                height: kidRow.implicitHeight + Style.space(24)
+                radius: root.tileRadius
+                color: tone[0]
+                Row {
+                  id: kidRow
+                  anchors.left: parent.left; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                  anchors.leftMargin: Style.space(12); anchors.rightMargin: Style.space(10)
+                  spacing: Style.space(10)
+                  Canvas {
+                    id: ring
+                    width: Style.space(48); height: width
+                    anchors.verticalCenter: parent.verticalCenter
+                    readonly property real share: kid.modelData.allowed > 0 ? kid.spare / kid.modelData.allowed : 0
+                    readonly property color track: root.mix(Qt.color(kid.tone[0]), root.surface, 0.6)
+                    readonly property color ink: kid.tone[2]
+                    onShareChanged: requestPaint()
+                    onTrackChanged: requestPaint()
+                    onInkChanged: requestPaint()
+                    onPaint: {
+                      var c = getContext("2d"), w = width * 0.15, r = width / 2 - w / 2 - 1
+                      c.reset()
+                      c.lineWidth = w
+                      c.lineCap = "round"
+                      c.strokeStyle = track
+                      c.beginPath(); c.arc(width / 2, height / 2, r, 0, 2 * Math.PI); c.stroke()
+                      if (share <= 0) return
+                      c.strokeStyle = ink
+                      c.beginPath(); c.arc(width / 2, height / 2, r, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * Math.min(0.9999, share)); c.stroke()
+                    }
+                  }
+                  Column {
+                    width: parent.width - ring.width - parent.spacing
+                    anchors.verticalCenter: parent.verticalCenter
+                    PlainText { width: parent.width; text: kid.modelData.name; color: kid.tone[1]; font.bold: true; elide: Text.ElideRight }
+                    PlainText {
+                      width: parent.width
+                      text: (kid.modelData.allowed > 0 ? strings.t("family.left") : strings.t("family.used")).arg(root.duration(kid.minutes))
+                      color: kid.tone[1]
+                      font.pixelSize: Style.font.bodySmall
+                      wrapMode: Text.WordWrap
+                    }
+                  }
+                }
+                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.openFamily("") }
+              }
+            }
+          }
+          Rectangle {
             visible: !root.settingsOpen && root.family.parent === true
             width: parent.width
-            implicitHeight: familyCol.implicitHeight + Style.space(24)
-            radius: Style.cornerRadius
-            color: familyMouse.containsMouse ? Style.hoverFillFor(root.foreground, root.accent) : "transparent"
-            borderSpec: Border.controlSpec("normal", root.foreground, root.accent)
-            MouseArea {
-              id: familyMouse
-              anchors.fill: parent
-              hoverEnabled: true
-              cursorShape: Qt.PointingHandCursor
-              onClicked: root.openFamily("")
-            }
-            Column {
-              id: familyCol
+            implicitHeight: askRow.implicitHeight + Style.space(28)
+            radius: root.tileRadius
+            color: root.familyWaiting > 0 ? root.askTile : root.plainTile
+            RowLayout {
+              id: askRow
               anchors.left: parent.left; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-              anchors.leftMargin: Style.space(14); anchors.rightMargin: Style.space(14)
-              spacing: Style.space(6)
-              PlainText { text: strings.t("family.heading"); color: root.accent; font.pixelSize: Style.font.caption; font.bold: true; font.letterSpacing: 1.2 }
+              anchors.leftMargin: Style.space(16); anchors.rightMargin: Style.space(12)
+              spacing: Style.space(10)
               PlainText {
-                width: parent.width
-                text: root.familyWaiting > 0 ? strings.t("family.waiting").arg(root.familyWaiting) : strings.t("family.nothing")
-                color: root.familyWaiting > 0 ? root.urgent : root.foreground
+                Layout.fillWidth: true
+                text: root.familyWaiting === 0 ? strings.t("family.nothing") : root.familyWaiting === 1 ? strings.t("family.waitingOne") : strings.t("family.waiting").arg(root.familyWaiting)
+                font.pixelSize: root.familyWaiting > 0 ? Style.font.subtitle : Style.font.body
                 font.bold: root.familyWaiting > 0
                 wrapMode: Text.WordWrap
               }
-              Repeater {
-                model: root.familyKids
-                PlainText {
-                  required property var modelData
-                  width: familyCol.width
-                  text: modelData.allowed > 0
-                    ? strings.t("family.todayOf").arg(modelData.name).arg(root.duration(modelData.used)).arg(root.duration(modelData.allowed))
-                    : strings.t("family.today").arg(modelData.name).arg(root.duration(modelData.used))
-                  color: root.dim
-                  font.pixelSize: Style.font.bodySmall
-                  wrapMode: Text.WordWrap
-                }
+              Button {
+                visible: root.familyWaiting > 0
+                text: strings.t("family.answer")
+                bordered: true
+                selected: true
+                foreground: root.foreground
+                accent: root.accent
+                fontFamily: root.fontFamily
+                onClicked: root.openFamily("")
               }
             }
           }
@@ -760,7 +830,7 @@ Panel {
           anchors.centerIn: parent
           width: Style.space(440)
           height: card.implicitHeight + pad * 2
-          radius: Style.cornerRadius
+          radius: root.tileRadius
           color: root.surface
           borderSpec: Border.surfaceSpec("popups", "border", root.line, Math.max(1, Style.space(2)))
           scale: Math.min(1, (phoneKeys.width - Style.space(32)) / Math.max(1, width), (phoneKeys.height - Style.space(32)) / Math.max(1, height))
@@ -815,7 +885,7 @@ Panel {
             }
 
             // ── The code, dressed up: rounded modules on a white card, round-cornered finder eyes
-            //    in Thurea blue. The "Keep my phone" code also has the logo in a clear centre: it
+            //    in Thurea violet. The "Keep my phone" code also has the logo in a clear centre: it
             //    has High error correction (30%) and the centre hides under 9% of it. The "Reset
             //    phone" code is dense, so nothing covers it. Same drawing as the tray page
             //    (qrStyled) and the Windows tray (QrArt). ──
@@ -865,13 +935,13 @@ Panel {
                   radius: keepQr.u * 2.1
                   color: "transparent"
                   border.width: keepQr.u
-                  border.color: "#1d4a94"
+                  border.color: "#4a32b8"
                   antialiasing: true
                   Rectangle {
                     anchors.centerIn: parent
                     width: keepQr.u * 3; height: width
                     radius: keepQr.u * 0.9
-                    color: "#1d4a94"
+                    color: "#4a32b8"
                     antialiasing: true
                   }
                 }

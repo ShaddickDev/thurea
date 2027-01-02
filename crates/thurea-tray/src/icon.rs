@@ -1,5 +1,5 @@
 //! Thurea's logo as tray pixmaps (ARGB32), drawn here so the tray needs no icon files:
-//! the blue gradient thurea with its check mark, or an orange one when protection needs a look.
+//! the violet shield with its white check mark, or an amber one with "!" when protection needs a look.
 
 /// The logo's outline as a polygon (its own coordinates: x 31..77, y 27..82), the same shape
 /// as extension/icons/thurea.svg and the Omarchy plugin's ThureaGeometry.js.
@@ -59,16 +59,19 @@ pub fn pixmap(size: usize, warning: bool) -> Vec<u8> {
                     if !inside(&poly, x, y) {
                         continue;
                     }
-                    let on_check = seg_dist((x, y), check[0], check[1]).min(seg_dist((x, y), check[1], check[2])) < 2.5;
-                    let (cr, cg, cb) = if on_check {
-                        (0x11, 0x13, 0x18)
-                    } else if warning {
-                        (0xF2, 0x9B, 0x38)
+                    let on_mark = if warning {
+                        seg_dist((x, y), (54.0, 41.0), (54.0, 56.0)) < 2.8 || ((x - 54.0).powi(2) + (y - 66.0).powi(2)).sqrt() < 3.2
                     } else {
-                        // #A9D8FF → #4F86E0 along the diagonal
-                        let t = (((x - 31.0) * 46.0 + (y - 27.0) * 55.0) / (46.0 * 46.0 + 55.0 * 55.0)).clamp(0.0, 1.0);
-                        let mix = |s: f32, e: f32| s + (e - s) * t;
-                        (mix(169.0, 79.0) as i32, mix(216.0, 134.0) as i32, mix(255.0, 224.0) as i32)
+                        seg_dist((x, y), check[0], check[1]).min(seg_dist((x, y), check[1], check[2])) < 2.8
+                    };
+                    let (cr, cg, cb) = if on_mark && warning {
+                        (0x24, 0x1B, 0x3A)
+                    } else if on_mark {
+                        (0xFF, 0xFF, 0xFF)
+                    } else if warning {
+                        (0xE0, 0x8A, 0x1E)
+                    } else {
+                        (0x6A, 0x4B, 0xEA)
                     };
                     a += 1.0;
                     r += cr as f32;
