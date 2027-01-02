@@ -394,7 +394,7 @@ namespace Thurea
 
         public void Play() { progress = 0; clock.Restart(); timer.Start(); Invalidate(); }
 
-        protected override void OnPaint(PaintEventArgs e) 
+        protected override void OnPaint(PaintEventArgs e)
         {
             var box = new RectangleF(0, 0, Width, Height);
             if (Shield.IsEmpty) Logo.Draw(e.Graphics, box, progress, Warning); else Logo.Draw(e.Graphics, box, progress, Shield, Tick, Warning);
