@@ -269,13 +269,17 @@ final class Policy {
         return Native.adultApp(ai.packageName, names(c.getPackageManager(), ai), !FamilyMode.prefs(c).getBoolean("child", false));
     }
 
+    private static final Object ADULT = new Object();
+
     private static boolean hideAdult(Context c, DevicePolicyManager dpm, ComponentName a, android.content.pm.ApplicationInfo ai) {
         String name = String.valueOf(c.getPackageManager().getApplicationLabel(ai));
         if (!dpm.setApplicationHidden(a, ai.packageName, true)) return false;
-        android.content.SharedPreferences sp = c.getSharedPreferences("adultapps", Context.MODE_PRIVATE);
-        Set<String> all = new HashSet<>(sp.getStringSet("hidden", new HashSet<>()));
-        all.add(ai.packageName);
-        sp.edit().putStringSet("hidden", all).apply();
+        synchronized (ADULT) {
+            android.content.SharedPreferences sp = c.getSharedPreferences("adultapps", Context.MODE_PRIVATE);
+            Set<String> all = new HashSet<>(sp.getStringSet("hidden", new HashSet<>()));
+            all.add(ai.packageName);
+            sp.edit().putStringSet("hidden", all).apply();
+        }
         android.app.NotificationManager nm = c.getSystemService(android.app.NotificationManager.class);
         nm.createNotificationChannel(new android.app.NotificationChannel("adultapps", "Blocked apps", android.app.NotificationManager.IMPORTANCE_DEFAULT));
         nm.notify(10, new android.app.Notification.Builder(c, "adultapps").setSmallIcon(R.drawable.thurea_small)
@@ -295,8 +299,8 @@ final class Policy {
         return "✓ Adult apps blocked" + (n > 0 ? " (" + n + " so far)" : "") + "\n";
     }
 
-    /** A new or changed app: a browser or an adult app is hidden at once. */
-    static synchronized void checkApp(Context c, String pkg) throws Exception {
+    /** A new or changed app: a browser or an adult app is hidden at once (not synchronized: it doesn't wait for a full pass). */
+    static void checkApp(Context c, String pkg) throws Exception {
         if (!isOwner(c)) return;
         DevicePolicyManager dpm = c.getSystemService(DevicePolicyManager.class);
         Native.policy(c);

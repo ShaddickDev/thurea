@@ -85,9 +85,9 @@ Each release's section below is used as its GitHub release notes (`release/publi
 - **Changes handed to Thurea's service aren't lost** when it looks while one is still being written, and
   nothing put in that folder can make the service hang.
 - **Android**: an app store download that was interrupted can be started again.
+- Windows: "Set up a phone" scrolls on small screens.
 - **Windows: the protection report is right.** It always said the extension was missing from a browser,
   even with every browser in order, and it said "protected" when exactly one check had failed.
-- Android: the steps for adding a buddy and the account buttons show all of their text.
 - **Android: Repair also installs the new MicroG** when that is all that's missing for signing in to YouTube.
 - Windows: the verse of the day changes at your midnight, not at midnight UTC.
 
@@ -111,8 +111,7 @@ Each release's section below is used as its GitHub release notes (`release/publi
 
 ### Porn searches: gone when you open the app again
 - **An app where a porn search was blocked starts afresh on Android.** It used to be sent to the
-  background with the search still open, so opening it again showed the results. Chrome opens
-  Google in that tab instead. Only the app's name is remembered, never the search.
+  background with the search still open, so opening it again showed the results. Only the app's name is remembered, never the search.
 - **Search boxes are read when an app comes to the front**, not only while you type, and in Chrome
   the address of the open page is read too.
 
