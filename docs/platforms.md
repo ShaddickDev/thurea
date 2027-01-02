@@ -30,8 +30,7 @@ for a password first), so all that's left is touching or tapping your YubiKey. *
 site's page for adding the YubiKey as a passkey. Thurea never stores, reads or types a password or
 PIN: the passkeys live on the key. In the browser it acts only in the tab it opened, only on that
 site's sign-in hosts, for 5 minutes, and picks the passkey option once. On the phone, Google
-accounts sign in through Android's own account screen; *Keep my phone* adds each Google account it
-signs back in to the list.
+accounts sign in through Android's own account screen. Phone setup does not sign accounts out.
 
 **Firefox family:** Firefox and Zen install only add-ons signed by Mozilla. A release built without
 `AMO_JWT_ISSUER` / `AMO_JWT_SECRET` ships an unsigned `thurea-extension-firefox.xpi`, which those

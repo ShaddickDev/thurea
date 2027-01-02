@@ -47,7 +47,7 @@ own releases and never bundled into Thurea.
 | ReVanced patches | pinned Twitch on Android, patched on the phone (from <https://api.revanced.app>, signature checked) | ReVanced, <https://gitlab.com/ReVanced/revanced-patches> | GPL-3.0 |
 | ReVanced Patcher and Library (inside ReVanced Manager's release APK; loaded, never installed) | patching Twitch on the phone | ReVanced, <https://github.com/ReVanced/revanced-manager> | GPL-3.0 |
 | Helium browser | default browser on the Thurea Windows 11 ISO | imput, <https://github.com/imputnet/helium> | GPL-3.0 |
-| adb (Android platform tools) | "Keep my phone": setting up a phone without a reset, over Wireless debugging or USB | The Android Open Source Project, <https://android.googlesource.com/platform/packages/modules/adb/> (Linux: the `android-tools` package, built from source) | Apache-2.0 |
+| adb (Android platform tools) | Updating Thurea on a phone, or taking charge of a phone with no accounts, over Wireless debugging or USB | The Android Open Source Project, <https://android.googlesource.com/platform/packages/modules/adb/> (Linux: the `android-tools` package, built from source) | Apache-2.0 |
 | yt-dlp | optional video downloads (desktop) | yt-dlp contributors, <https://github.com/yt-dlp/yt-dlp> | Unlicense |
 
 ## Techniques

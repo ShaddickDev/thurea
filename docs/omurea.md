@@ -18,7 +18,7 @@ reinstalled Omarchy, get it on Thurea's next check (every 5 minutes).
 
 | | Omarchy 4 (omarchy-shell) | Omarchy 3 (Waybar, Walker, mako) |
 |---|---|---|
-| **The app** | **Omurea**, one window for everything: Home (protection, the verse of the day), Family (setting up the household and the family, requests, each child, devices), Phones (new or in-use phones by QR), Downloads and Settings. It is `thurea control-center`, in the theme's colours | The same |
+| **The app** | **Omurea**, one window for everything: Home (protection, the verse of the day), Family (setting up the household and the family, requests, each child, devices), Phones (scan the Welcome code), Downloads and Settings. It is `thurea control-center`, in the theme's colours | The same |
 | **Bar** | The Omurea widget, first on the right: Thurea's shield, with a dot in the theme's accent colour while a family request waits. Click for a quick look (the panel), with buttons into the app | An Omurea module first in Waybar's right side; click opens the app |
 | **Menu** | One **Omurea** entry in the Omarchy menu (SUPER + SPACE) that opens the app. Searchable: try "parental", "screen time" or "phone" | — (the launcher entry below) |
 | **Launcher** | One entry, **Omurea**, in the app launcher (it takes the place of Thurea's own entry, so there is never two) | The same in Walker |
@@ -35,8 +35,8 @@ and an old request isn't announced again after a restart.
 omurea                  # open Omurea, the app (the one window)
 omurea family           # … on Family
 omurea downloads        # … on video downloads
-omurea phone            # … on Phones: a new or factory-reset Android phone
-omurea keep-phone       # … on Phones: a phone that's already in use (nothing erased)
+omurea phone            # … on Phones: scan the Welcome code
+omurea keep-phone       # … on Phones: the same Welcome-screen setup
 omurea settings         # … on Settings
 omurea toggle           # the bar panel, a quick look (Omarchy 4)
 omurea reapply          # re-apply Thurea's protection now

@@ -176,8 +176,8 @@ check "no widget yet: the bar panel falls back to the app" 'om toggle && grep -q
 check "omurea opens the app" ': > "$FAKE/calls"; om && grep -q "^control-center control-center$" "$FAKE/calls"'
 touch "$FAKE/widget-up"
 check "open goes to the widget" 'om toggle && grep -q "thurea.omurea toggle" "$FAKE/shell-calls"'
-check "phone opens the app on Phones (new phone)" 'om phone && grep -q -- "--page newphone" "$FAKE/calls"'
-check "keep-phone opens the app on Phones" 'om keep-phone && grep -q -- "--page phone$" "$FAKE/calls"'
+check "phone opens the app on Phones" 'om phone && grep -q -- "--page phone$" "$FAKE/calls"'
+check "keep-phone opens the same Phones page" 'om keep-phone && grep -q -- "--page phone$" "$FAKE/calls"'
 check "family opens the app on Family" 'om family && grep -q -- "--page family" "$FAKE/calls"'
 check "downloads opens its page" 'om downloads && grep -q "control-center --page downloads" "$FAKE/calls"'
 

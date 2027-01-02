@@ -60,7 +60,7 @@ public class Remote extends Activity {
         }
                 String mode = i.getStringExtra("account_mode");
         if (mode != null) {
-            // Keep my phone signs each Google account back in: remember it in Accounts for one-tap sign-in later.
+            // Remember a Google account opened from Accounts, for one-tap sign-in later.
             if ("add".equals(mode)) Accounts.remember(this, "google", i.getStringExtra("email"));
             AccountHelper.start(this, mode, i.getStringExtra("email"));
         }
