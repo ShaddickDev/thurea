@@ -190,7 +190,7 @@ $("famRefresh").onclick = async e => {
 
 // ── Appearance: System by default; Thurea's own setting when Thurea is on this computer ──
 const T = globalThis.thureaTheme;
-const SWATCH = { auto: ["#f4f5f8", "#111318"], light: ["#f4f5f8", "#ffffff"], dark: ["#111318", "#1a1e26"], black: ["#000000", "#0c0d10"] };
+const SWATCH = { auto: ["#dcd3fa", "#30283f"], light: ["#f4f1fb", "#dcd3fa"], dark: ["#16121f", "#30283f"], black: ["#000000", "#1d182b"] };
 function drawLook() {
   const cur = T.current();
   const box = $("themes");
@@ -243,8 +243,8 @@ drawLook();
     box.onchange = () => askThurea({ type: "prefs", key: k, on: box.checked });
   }
   const st = h.status;
-  if (st.state === "ok") { $("ovTitle").textContent = "This computer is protected"; $("ovLine").textContent = "Thurea on this computer and this browser are both on."; }
-  else if (st.state) { $("ovTitle").textContent = "Protection needs a look"; $("ovLine").textContent = st.line || "Open Thurea to see what to do."; }
+  if (st.state === "ok") { $("ovTitle").textContent = "All safe here"; $("ovLine").textContent = "Thurea on this computer and this browser are both on. Filtering stays on: these settings cannot switch it off."; }
+  else if (st.state) { $("ovSafe").classList.add("bad"); $("ovTitle").textContent = "Protection needs a look"; $("ovLine").textContent = st.line || "Open Thurea to see what to do."; }
 })();
 
 // ── Overview counts ──
@@ -253,7 +253,7 @@ chrome.storage.local.get(["blockStats", "enabled", "allowlist"]).then(({ blockSt
   $("ovToday").textContent = fmt(today);
   $("ovTotal").textContent = fmt(blockStats && blockStats.total);
   $("ovAds").textContent = !enabled ? "Off everywhere." : allowlist.length ? `On, paused on ${allowlist.length} site${allowlist.length === 1 ? "" : "s"}.` : "On everywhere.";
-  if (!enabled) { $("ovTitle").textContent = "Ad blocking is off"; $("ovLine").textContent = "Harmful sites are still blocked. Turn ad blocking on under Protection."; }
+  if (!enabled) { $("ovSafe").classList.add("bad"); $("ovTitle").textContent = "Ad blocking is off"; $("ovLine").textContent = "Harmful sites are still blocked. Turn ad blocking on under Protection."; }
 });
 
 // ── Shortcuts ──

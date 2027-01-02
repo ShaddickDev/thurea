@@ -26,6 +26,8 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 const PAGE: &str = include_str!("control.html");
+/// Nunito (SIL Open Font License, extension/ui/nunito-OFL.txt): the same file as the extension's.
+const FONT: &[u8] = include_bytes!("../../../extension/ui/nunito.woff2");
 /// Closes itself after this long without the page asking for anything (the open page asks
 /// every few seconds, so this is "30 minutes after the window was closed").
 const IDLE: Duration = Duration::from_secs(30 * 60);
@@ -300,6 +302,7 @@ fn handle(c: TcpStream, port: u16, token: &str, changes: &Mutex<()>, phones: &cr
     }
     match (method, path) {
         ("GET", "/") => respond(c, "200 OK", "text/html; charset=utf-8", PAGE.replace("{{TOKEN}}", token).as_bytes()),
+        ("GET", "/font.woff2") => respond(c, "200 OK", "font/woff2", FONT),
         ("GET", "/api/ping") => {
             respond(c, "200 OK", "text/plain", PING.as_bytes());
             return false; // a launcher checking, not the page

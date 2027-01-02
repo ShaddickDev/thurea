@@ -7,56 +7,54 @@
 <script src="ui/theme.js"></script>
 <title>Thurea Settings</title>
 <style>
-  body { font-size: 15px; line-height: 22px; }
-  .app { display: grid; grid-template-columns: 260px minmax(0, 1fr); min-height: 100vh; }
-  nav.side { position: sticky; top: 0; height: 100vh; overflow: auto; padding: 28px 16px; border-right: 1px solid var(--line); background: color-mix(in srgb, var(--card) 88%, transparent); }
-  .brand { display: flex; align-items: center; gap: 12px; padding: 0 10px 22px; font-size: 20px; font-weight: var(--title-weight); }
-  .brand img { width: 36px; height: 36px; }
-  nav.side a { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--control); color: var(--muted); text-decoration: none; font-weight: 550; }
-  nav.side a:hover { background: var(--raised); color: var(--text); }
-  nav.side a[aria-current="page"] { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--text); }
-  nav.side .ico { width: 18px; text-align: center; }
-  main { padding: 36px 48px 88px; max-width: 860px; }
+  body { font-size: 16px; line-height: 24px; }
+  .app { display: grid; grid-template-columns: 268px minmax(0, 1fr); min-height: 100vh; }
+  nav.side { position: sticky; top: 0; height: 100vh; overflow: auto; padding: 28px 18px; }
+  .brand { display: flex; align-items: center; gap: 12px; padding: 0 12px 20px; font-size: 25px; font-weight: 900; letter-spacing: -.02em; }
+  .brand img { width: 40px; height: 40px; }
+  nav.side a { display: flex; align-items: center; gap: 13px; min-height: 46px; padding: 0 18px; border-radius: 999px; color: var(--text); text-decoration: none; font-weight: 750; }
+  nav.side a:hover { background: var(--raised); }
+  nav.side a[aria-current="page"] { background: var(--text); color: var(--bg); }
+  nav.side .ico { display: grid; }
+  nav.side svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; }
+  main { padding: 34px 40px 88px 24px; max-width: 860px; }
   main > section { display: none; }
   main > section.on { display: block; }
-  section > h1 { font-size: var(--headline-size); line-height: var(--headline-line); font-weight: var(--headline-weight); letter-spacing: var(--headline-tracking); margin-bottom: 6px; }
-  section > .lead { color: var(--muted); margin: 0 0 22px; }
-  section h2 { font-size: 12px; text-transform: uppercase; letter-spacing: var(--caption-tracking); font-weight: var(--caption-weight); color: var(--faint); margin: 26px 0 8px; }
-  .card { padding: 4px 18px; }
-  .card + .card { margin-top: 10px; }
-  .row { padding: 14px 0; min-height: 56px; }
-  .row .help { font-size: 13px; line-height: 18px; }
-  .hero { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; padding: 28px 26px; background: linear-gradient(160deg, var(--good-soft), var(--card) 74%); }
-  .hero img { width: 72px; height: 72px; }
-  .hero h2 { margin: 0 0 6px; font-size: 26px; line-height: 32px; text-transform: none; letter-spacing: var(--title-tracking); color: var(--text); font-weight: var(--display-weight); }
-  .hero p { margin: 0; color: var(--muted); font-size: 15px; }
-  .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 14px; }
-  .tile { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; }
-  .tile b { display: block; font-size: 30px; line-height: 36px; font-variant-numeric: tabular-nums; }
-  .tile span { color: var(--muted); font-size: 13px; }
-  .list-item { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
-  .list-item:first-child { border-top: 0; }
+  section > h1 { font-size: var(--display-size); line-height: var(--display-line); font-weight: 900; letter-spacing: var(--display-tracking); margin: 0 6px 6px; }
+  section > .lead { color: var(--muted); margin: 0 6px 22px; }
+  section h2 { font-size: var(--title-size); line-height: var(--title-line); font-weight: 800; margin: 30px 6px 10px; }
+  .card { padding: 8px 24px; }
+  .card + .card { margin-top: 12px; }
+  .row { padding: 13px 0; min-height: 60px; }
+  .hero { display: flex; align-items: center; gap: 26px; padding: 30px 32px; }
+  .hero h2 { margin: 0 0 6px; font-size: 38px; line-height: 1.1; font-weight: 900; letter-spacing: -.025em; }
+  .hero p { margin: 0; font-size: 17px; font-weight: 600; }
+  .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 14px; }
+  .tile { border-radius: var(--radius); padding: 22px 24px; background: #ffdf85; color: #463100; }
+  .tile:nth-child(2) { background: #bce1fb; color: #0b3350; } .tile:nth-child(3) { background: #dcd3fa; color: #2c1d63; }
+  .tile b { display: block; font-size: 36px; line-height: 42px; font-weight: 900; letter-spacing: -.025em; font-variant-numeric: tabular-nums; }
+  .tile span { font-size: 15px; font-weight: 700; }
+  .list-item { display: flex; align-items: center; gap: 10px; padding: 9px 0; }
   .list-item .what { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .list-item code { color: var(--muted); }
   .themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
-  .theme { position: relative; display: block; cursor: pointer; border: 2px solid var(--line); border-radius: var(--tile); padding: 10px; background: var(--card); }
+  .theme { position: relative; display: block; cursor: pointer; border: 3px solid transparent; border-radius: var(--tile); padding: 10px; background: var(--card); }
   .theme:has(input:checked) { border-color: var(--accent); }
   .theme input { position: absolute; opacity: 0; }
   .theme:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .theme .swatch { height: 56px; border-radius: calc(var(--tile) - 4px); margin-bottom: 8px; display: grid; grid-template-columns: 1fr 1fr; overflow: hidden; border: 1px solid var(--line); }
-  .theme .name { font-weight: 600; font-size: 13px; }
+  .theme .swatch { height: 56px; border-radius: calc(var(--tile) - 4px); margin-bottom: 8px; display: grid; grid-template-columns: 1fr 1fr; overflow: hidden; }
+  .theme .name { font-weight: 750; font-size: 14px; }
   .accents { display: flex; gap: 10px; flex-wrap: wrap; padding: 12px 0; }
   .accent { position: relative; width: 36px; height: 36px; border-radius: 50%; cursor: pointer; border: 3px solid transparent; }
   .accent:has(input:checked) { border-color: var(--text); }
   .accent input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
-  .sbcats { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 0 0 14px; font-size: 13px; }
+  .sbcats { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 0 0 14px; font-size: 15px; }
   .sbcats label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
   .sbcats .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
-  .acct { display: flex; align-items: center; gap: 8px; padding: 10px 0; border-top: 1px solid var(--line); }
-  .acct:first-child { border-top: 0; }
+  .acct { display: flex; align-items: center; gap: 8px; padding: 9px 0; }
   .acct .who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .addform { display: grid; gap: 8px; padding: 14px 0; }
-  details.drop summary { cursor: pointer; padding: 12px 0; font-weight: 600; color: var(--accent); list-style: none; }
+  details.drop summary { cursor: pointer; padding: 12px 0; font-weight: 800; color: var(--accent); list-style: none; }
   details.drop summary::-webkit-details-marker { display: none; }
   .err { color: var(--bad); }
   .ok { color: var(--good); }
@@ -64,9 +62,10 @@
   pre.diag { white-space: pre-wrap; word-break: break-word; font: 12px/1.5 var(--mono); color: var(--muted); background: var(--raised); padding: 10px; border-radius: var(--control); margin: 0 0 14px; }
   @media (max-width: 760px) {
     .app { grid-template-columns: 1fr; }
-    nav.side { position: static; height: auto; display: flex; flex-wrap: wrap; gap: 4px; border-right: 0; border-bottom: 1px solid var(--line); padding: 12px; }
+    nav.side { position: static; height: auto; display: flex; flex-wrap: wrap; gap: 4px; padding: 12px; }
     .brand { width: 100%; padding-bottom: 8px; }
-    main { padding: 20px; }
+    nav.side a { min-height: 40px; padding: 0 14px; } .hero { flex-wrap: wrap; }
+    main { padding: 16px; }
     .tiles { grid-template-columns: 1fr; }
   }
 </style>
@@ -75,27 +74,26 @@
 <div class="app">
   <nav class="side" id="nav" aria-label="Settings">
     <div class="brand"><img src="icons/thurea.svg" alt="">Thurea</div>
-    <a href="#overview"><span class="ico">◎</span>Overview</a>
-    <a href="#protection"><span class="ico">⛨</span>Protection</a>
-    <a href="#sites"><span class="ico">◫</span>Sites</a>
-    <a href="#privacy"><span class="ico">⊘</span>Privacy</a>
-    <a href="#video"><span class="ico">▶</span>YouTube &amp; Twitch</a>
-    <a href="#accounts"><span class="ico">⚿</span>Accounts</a>
-    <a href="#userscripts"><span class="ico">{ }</span>Userscripts</a>
-    <a href="#family"><span class="ico">⌂</span>Family</a>
-    <a href="#appearance"><span class="ico">✦</span>Appearance</a>
-    <a href="#shortcuts"><span class="ico">⌘</span>Shortcuts</a>
-    <a href="#about"><span class="ico">ⓘ</span>About</a>
+    <a href="#overview"><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg></span>Overview</a>
+    <a href="#protection"><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12,2.5 L20,5.5 V11.2 C20,16.3 16.7,19.8 12,21.7 C7.3,19.8 4,16.3 4,11.2 V5.5 Z"/><path d="M8.3,12.1 L11,14.7 L15.9,9.5"/></svg></span>Protection</a>
+    <a href="#sites"><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg></span>Sites</a>
+    <a href="#privacy"><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><path d="M4 20L20 4"/></svg></span>Privacy</a>
+    <a href="#video"><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="4"/><path d="M10 9l5 3-5 3z"/></svg></span>YouTube &amp; Twitch</a>
+    <a href="#accounts"><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3"/></svg></span>Accounts</a>
+    <a href="#userscripts"><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/></svg></span>Userscripts</a>
+    <a href="#family"><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.5-5.5 6.5-5.5s5.7 2 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c2 .8 3.2 2.6 3.6 5.2"/></svg></span>Family</a>
+    <a href="#appearance"><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.2 0 2-.8 2-1.8 0-1-1-1.4-1-2.4s.8-1.8 1.8-1.8H17a4 4 0 0 0 4-4c0-4.4-4-8-9-8z"/><path d="M7.5 11h.01M10.5 7.5h.01M15 7.5h.01"/></svg></span>Appearance</a>
+    <a href="#shortcuts"><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="3"/><path d="M6.5 10h.01M10 10h.01M14 10h.01M17.5 10h.01M8 14h8"/></svg></span>Shortcuts</a>
+    <a href="#about"><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/></svg></span>About</a>
   </nav>
 
   <main>
     <!-- Overview -->
     <section id="s-overview">
-      <div class="card hero">
-        <img src="icons/thurea.svg" alt="">
-        <div><h2 id="ovTitle">Thurea is protecting this browser</h2><p id="ovLine">Ads, trackers and harmful sites are blocked. Filtering stays on.</p></div>
+      <div class="safe hero" id="ovSafe">
+        <svg class="shield" width="92" height="104" viewBox="29 25 50 59" aria-hidden="true"><path class="f" d="M54,27 L77,35.5 V52 C77,66.5 67.5,76.5 54,82 C40.5,76.5 31,66.5 31,52 V35.5 Z"/><path class="c ok" d="M43.5,54.5 L51,62 L65,47"/><path class="c no" d="M54,42 V56 M54,66 V66.1"/></svg>
+        <div><h2 id="ovTitle">All safe here</h2><p id="ovLine">Ads, trackers and harmful sites are blocked. Filtering stays on: these settings cannot switch it off.</p></div>
       </div>
-      <p class="status-note" style="margin:12px 0 0;padding:10px 14px;border-radius:999px;background:var(--good-soft);color:var(--good);font-size:13px;font-weight:650;display:inline-block">Filtering stays on. These settings cannot switch it off.</p>
       <div class="tiles">
         <div class="tile"><b id="ovToday">0</b><span>blocked today</span></div>
         <div class="tile"><b id="ovTotal">0</b><span>blocked in total</span></div>

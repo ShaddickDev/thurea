@@ -5,7 +5,6 @@ import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.graphics.Typeface;
 import android.os.Bundle;
 import android.text.InputType;
 import android.text.format.DateFormat;
@@ -23,12 +22,17 @@ import java.util.regex.Pattern;
 /** Thurea's inner screens: Settings, Protection status, Accounts, Pinned apps. */
 public class PageActivity extends Activity {
     static final String SETTINGS = "settings", STATUS = "status", LOGIN = "login", PINS = "pins", SETUP = "setup",
-        FAMILY = "family", KIDS = "kids", BUDDY = "buddy";
+        FAMILY = "family", CHILD = "child", KIDS = "kids", BUDDY = "buddy";
     private static final Pattern EMAIL = Pattern.compile("^[^\\s@]+@[^\\s@]+\\.[a-z]{2,}$", Pattern.CASE_INSENSITIVE);
     private LinearLayout col;
     private String page;
 
     static void open(Context c, String page) { c.startActivity(new Intent(c, PageActivity.class).putExtra("page", page)); }
+
+    /** One child: today, the rules, and what was approved. */
+    static void openChild(Context c, String child) {
+        c.startActivity(new Intent(c, PageActivity.class).putExtra("page", CHILD).putExtra("child", child));
+    }
 
     /** The Buddy page, asking whether to accept this invite (its code, link or whole message). */
     static void openInvite(Context c, String text) {
@@ -43,7 +47,9 @@ public class PageActivity extends Activity {
         String title = SETTINGS.equals(page) ? "Settings" : STATUS.equals(page) ? "Protection status"
             : LOGIN.equals(page) ? "Accounts" : SETUP.equals(page) ? "Finish setup"
             : FAMILY.equals(page) ? "Family" : KIDS.equals(page) ? "Ask a parent" : BUDDY.equals(page) ? "Buddy" : "Pinned apps";
-        col = Ui.page(this, Ui.topBar(this, title, true, null, null));
+        if (CHILD.equals(page)) title = String.valueOf(getIntent().getStringExtra("child"));
+        boolean tab = Tabs.is(this, page);
+        col = Ui.page(this, Ui.topBar(this, title, !tab), tab ? Tabs.bar(this, page) : null);
         String invite = getIntent().getStringExtra("invite");
         if (b == null && invite != null) offerInvite(invite);
     }
@@ -63,6 +69,7 @@ public class PageActivity extends Activity {
             case PINS: pins(); break;
             case SETUP: setup(); break;
             case FAMILY: family(); break;
+            case CHILD: child(getIntent().getStringExtra("child")); break;
             case KIDS: kids(); break;
             case BUDDY: buddy(); break;
             default: settings();
@@ -70,6 +77,14 @@ public class PageActivity extends Activity {
     }
 
     // ── Buddy (opt-in): someone you trust hears that something happened, never what ──
+
+    /** What the last change did, or why it didn't. */
+    private View note(String s) {
+        LinearLayout n = Ui.card(this);
+        n.setBackground(Ui.shape(s.startsWith("!") ? Ui.WARN_TINT : Ui.GOOD_TINT, Ui.radius(this), 0, 0));
+        n.addView(Ui.text(this, s, 16, Ui.TEXT));
+        return n;
+    }
 
     private String buddyNote;
 
@@ -152,7 +167,7 @@ public class PageActivity extends Activity {
             iv.setAdjustViewBounds(true);
             box.addView(iv, new LinearLayout.LayoutParams(Ui.dp(this, 240), Ui.dp(this, 240)));
         }
-        TextView t = Ui.text(this, code, 12, Ui.MUTED);
+        TextView t = Ui.text(this, code, 15, Ui.MUTED);
         t.setTextIsSelectable(true);
         t.setMaxLines(4);
         box.addView(t, Ui.gapTop(this, 10));
@@ -171,11 +186,7 @@ public class PageActivity extends Activity {
         org.json.JSONArray buddies = v.optJSONArray("buddies"), watches = v.optJSONArray("watches");
         int nb = buddies == null ? 0 : buddies.length(), nw = watches == null ? 0 : watches.length();
         boolean joined = Native.family(this).optBoolean("joined");
-        if (buddyNote != null) {
-            LinearLayout n = Ui.card(this);
-            n.addView(Ui.text(this, buddyNote, 14, buddyNote.startsWith("!") ? Ui.WARN : Ui.TEXT));
-            col.addView(n);
-        }
+        if (buddyNote != null) col.addView(note(buddyNote));
         Runnable add = () -> ask("Who will be your buddy?", "Their first name, e.g. Sam", "", name -> {
             if (name.isEmpty()) return;
             ask("What should they call you?", "Your name", getSharedPreferences("prefs", MODE_PRIVATE).getString("buddy_me", ""), me -> {
@@ -187,7 +198,7 @@ public class PageActivity extends Activity {
         boolean only = Buddy.only(this);        // this phone is just someone's buddy: show that part alone
         if (nw > 0 && !notificationsOn()) {
             LinearLayout c = Ui.card(this);
-            c.addView(Ui.title(this, "Notifications are off", 17));
+            c.addView(Ui.title(this, "Notifications are off", 19));
             c.addView(Ui.text(this, "Thurea can't tell you when something happens until you allow them.", 14, Ui.WARN), Ui.gapTop(this, 6));
             c.addView(Ui.button(this, "Allow notifications", true, Ui.ACCENT, () -> startActivity(new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                 .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName()))), Ui.gapTop(this, 14));
@@ -200,7 +211,7 @@ public class PageActivity extends Activity {
             c.setPadding(Ui.dp(this, 22), Ui.dp(this, 22), Ui.dp(this, 22), Ui.dp(this, 22));
             c.addView(Ui.role(this, "It's your choice", Tokens.HEADLINE, Ui.TEXT));
             c.addView(Ui.text(this, "Optional. Someone you trust hears that something happened, never what you looked at.", 15, Ui.MUTED), Ui.gapTop(this, 8));
-            c.addView(Ui.stays(this), Ui.gapTop(this, 12));
+            c.addView(Ui.stays(this), pillGap());
             c.addView(Ui.step(this, "1", "Tap Add a buddy and type their name."), Ui.gapTop(this, 14));
             c.addView(Ui.step(this, "2", "Share the message Thurea makes."));
             c.addView(Ui.step(this, "3", "They install Thurea like any app and paste that message. Their phone is not reset."));
@@ -216,9 +227,9 @@ public class PageActivity extends Activity {
                 long heard = b.optLong("last_heard");
                 String st = heard == 0 ? "Hasn't accepted the invite yet" : now - heard < 4 * 3600 ? "Connected" : "Last heard " + ago(heard, now);
                 org.json.JSONArray told = b.optJSONArray("told");
-                if (told != null && told.length() > 0) st += " · told: " + told.optJSONObject(0).optString("line");
+                if (told != null && told.length() > 0) st += ", told: " + told.optJSONObject(0).optString("line");
                 if (i > 0) l.addView(Ui.divider(this));
-                l.addView(Ui.row(this, "🤝", name, st, () -> {
+                l.addView(Ui.row(this, R.drawable.ic_hand, name, st, () -> {
                     StringBuilder sb = new StringBuilder();
                     for (int k = 0; told != null && k < Math.min(10, told.length()); k++)
                         sb.append("• ").append(told.optJSONObject(k).optString("line")).append(" (").append(ago(told.optJSONObject(k).optLong("at"), now)).append(")\n");
@@ -231,22 +242,22 @@ public class PageActivity extends Activity {
                         .setNeutralButton("Close", null).show();
                 }));
             }
-            if (nb < 8) { l.addView(Ui.divider(this)); l.addView(Ui.row(this, "➕", "Add another buddy", null, add)); }
+            if (nb < 8) { l.addView(Ui.divider(this)); l.addView(Ui.row(this, R.drawable.ic_plus, "Add another buddy", null, add)); }
             col.addView(l);
         }
 
         if (!only) {
         col.addView(Ui.section(this, "What a buddy hears"));
         LinearLayout h = Ui.list(this);
-        h.addView(Ui.row(this, "🔒", "Your browser locks", "After a search Thurea blocks, and for how long", null));
+        h.addView(Ui.row(this, R.drawable.ic_lock, "Your browser locks", "After a search Thurea blocks, and for how long", null));
         h.addView(Ui.divider(this));
-        h.addView(Ui.row(this, "🛡", "Protection stops", "On one of your devices for 5 minutes, and when it's back", null));
+        h.addView(Ui.row(this, R.drawable.ic_shield, "Protection stops", "On one of your devices for 5 minutes, and when it's back", null));
         h.addView(Ui.divider(this));
-        h.addView(Ui.row(this, "🔑", "You loosen a rule", "Removing a buddy, unblocking a site, switching SafeSearch off", null));
+        h.addView(Ui.row(this, R.drawable.ic_key, "You loosen a rule", "Removing a buddy, unblocking a site, switching SafeSearch off", null));
         h.addView(Ui.divider(this));
-        h.addView(Ui.row(this, "⏰", "Your devices go quiet for a day", "They're asked to check in", null));
+        h.addView(Ui.row(this, R.drawable.ic_clock, "Your devices go quiet for a day", "They're asked to check in", null));
         h.addView(Ui.divider(this));
-        h.addView(Ui.row(this, "✓", "Never what you looked at", "No sites, searches, screenshots or app lists leave your phone", null));
+        h.addView(Ui.row(this, R.drawable.ic_check, "Never what you looked at", "No sites, searches, screenshots or app lists leave your phone", null));
         col.addView(h);
         }
 
@@ -257,10 +268,10 @@ public class PageActivity extends Activity {
             String person = x.optString("person"), id = x.optString("id");
             org.json.JSONArray notes = x.optJSONArray("notes");
             String sub = x.optBoolean("ended") ? "They ended it" : notes != null && notes.length() > 0
-                ? notes.optJSONObject(0).optString("line") + " · " + ago(notes.optJSONObject(0).optLong("at"), now)
-                : x.optLong("last_heard") > 0 ? "All quiet · heard " + ago(x.optLong("last_heard"), now) : "Waiting for their devices";
+                ? notes.optJSONObject(0).optString("line") + ", " + ago(notes.optJSONObject(0).optLong("at"), now)
+                : x.optLong("last_heard") > 0 ? "All quiet, heard " + ago(x.optLong("last_heard"), now) : "Waiting for their devices";
             if (i > 0) w.addView(Ui.divider(this));
-            w.addView(Ui.row(this, "🙋", person, sub, () -> {
+            w.addView(Ui.row(this, R.drawable.ic_hand, person, sub, () -> {
                 StringBuilder sb = new StringBuilder();
                 for (int k = 0; notes != null && k < Math.min(15, notes.length()); k++)
                     sb.append("• ").append(notes.optJSONObject(k).optString("line")).append(" (").append(ago(notes.optJSONObject(k).optLong("at"), now)).append(")\n");
@@ -271,13 +282,13 @@ public class PageActivity extends Activity {
             }));
         }
         if (nw > 0) w.addView(Ui.divider(this));
-        w.addView(Ui.row(this, "📩", nw > 0 ? "Add someone else" : "Someone asked you to be their buddy?", "Copy the message they sent you, then tap here", () -> offerInvite(Buddy.clipboard(this))));
+        w.addView(Ui.row(this, R.drawable.ic_mail, nw > 0 ? "Add someone else" : "Someone asked you to be their buddy?", "Copy the message they sent you, then tap here", () -> offerInvite(Buddy.clipboard(this))));
         col.addView(w);
 
         String via = v.optString("via");
         col.addView(Ui.text(this, via.startsWith("http") ? "Alerts travel encrypted through " + via.replaceFirst("^https?://", "")
             + ", a free public message service that only sees scrambled data. Nothing to pay, nothing to host."
-            : "Alerts travel encrypted through your own relay (" + via + ").", 12, Ui.MUTED), Ui.gapTop(this, 14));
+            : "Alerts travel encrypted through your own relay (" + via + ").", 15, Ui.MUTED), Ui.gapTop(this, 14));
     }
 
     // ── Family (parents) ──
@@ -306,22 +317,18 @@ public class PageActivity extends Activity {
 
     private void family() {
         org.json.JSONObject f = Native.family(this);
-        if (famNote != null) {
-            LinearLayout n = Ui.card(this);
-            n.addView(Ui.text(this, famNote, 14, famNote.startsWith("!") ? Ui.WARN : Ui.TEXT));
-            col.addView(n);
-        }
+        if (famNote != null) col.addView(note(famNote));
         if (!f.optBoolean("joined")) {
             LinearLayout c = Ui.card(this);
-            c.addView(Ui.title(this, "Join your household first", 17));
-            c.addView(Ui.text(this, "Pair this phone with a computer that runs Thurea (thurea pair-android). Family settings travel between your devices, encrypted, through that household.", 14, Ui.MUTED), Ui.gapTop(this, 6));
+            c.addView(Ui.title(this, "Join your household first", 19));
+            c.addView(Ui.text(this, "Pair this phone with a computer that runs Thurea (thurea pair-android). Family settings travel between your devices, encrypted, through that household.", 15, Ui.MUTED), Ui.gapTop(this, 6));
             col.addView(c);
             return;
         }
         if (!f.optBoolean("has_family")) {
             LinearLayout c = Ui.card(this);
-            c.addView(Ui.title(this, "Protect your children too", 17));
-            c.addView(Ui.text(this, "Make this phone a parent's. You can then mark your children's phones, approve what they ask for, and choose what they may use. Only a parent's phone can change a child's rules.", 14, Ui.MUTED), Ui.gapTop(this, 6));
+            c.addView(Ui.title(this, "Protect your children too", 19));
+            c.addView(Ui.text(this, "Make this phone a parent's. You can then mark your children's phones, approve what they ask for, and choose what they may use. Only a parent's phone can change a child's rules.", 15, Ui.MUTED), Ui.gapTop(this, 6));
             c.addView(Ui.button(this, "Start a family", true, Ui.ACCENT, () ->
                 ask("Your name", "e.g. Mum", "", name -> famDo(() -> Native.familyCreate(name)))), Ui.gapTop(this, 14));
             col.addView(c);
@@ -329,11 +336,11 @@ public class PageActivity extends Activity {
         }
         if (!f.optBoolean("parent")) {
             LinearLayout c = Ui.card(this);
-            c.addView(Ui.title(this, "Part of a family", 17));
-            c.addView(Ui.text(this, "Parents: " + join(f.optJSONArray("parents")) + ". Only their devices can change the family's rules.", 14, Ui.MUTED), Ui.gapTop(this, 6));
+            c.addView(Ui.title(this, "Part of a family", 19));
+            c.addView(Ui.text(this, "Parents: " + join(f.optJSONArray("parents")) + ". Only their devices can change the family's rules.", 15, Ui.MUTED), Ui.gapTop(this, 6));
             String code = f.optString("join_code", "");
             if (!code.isEmpty() && !"null".equals(code)) {
-                c.addView(Ui.text(this, "Waiting for a parent to approve this phone. They'll see the code " + code + " — check it matches.", 14, Ui.TEXT), Ui.gapTop(this, 12));
+                c.addView(Ui.text(this, "Waiting for a parent to approve this phone. They'll see the code " + code + ". Check it matches.", 15, Ui.TEXT), Ui.gapTop(this, 12));
             } else {
                 c.addView(Ui.button(this, "I'm a parent too", false, Ui.ACCENT, () ->
                     ask("Your name", "e.g. Dad", "", name -> famDo(() -> Native.familyJoin(name)))), Ui.gapTop(this, 14));
@@ -342,75 +349,10 @@ public class PageActivity extends Activity {
             return;
         }
 
-        // Requests from children.
-        org.json.JSONArray inbox = f.optJSONArray("inbox");
-        col.addView(Ui.section(this, "Requests"));
-        LinearLayout rl = Ui.list(this);
-        if (inbox == null || inbox.length() == 0) rl.addView(Ui.row(this, "✓", "Nothing waiting", "When a child asks for an app or a website, it shows here", null));
-        for (int i = 0; inbox != null && i < inbox.length(); i++) {
-            org.json.JSONObject r = inbox.optJSONObject(i);
-            if (i > 0) rl.addView(Ui.divider(this));
-            String id = r.optString("id");
-            if ("parent".equals(r.optString("what"))) {
-                String code = r.optString("code");
-                rl.addView(Ui.row(this, "👪", r.optString("label") + " wants to be a parent",
-                    "Code " + code + " · tap to answer", () ->
-                    new AlertDialog.Builder(this).setTitle(r.optString("label") + " as a parent?")
-                        .setMessage("Only approve if their device shows the code " + code + ". A parent can change every rule for the children.")
-                        .setPositiveButton("Approve", (d, w) -> famDo(() -> Native.familyAnswer(id, true, 0)))
-                        .setNegativeButton("Decline", (d, w) -> famDo(() -> Native.familyAnswer(id, false, 0))).show()));
-                continue;
-            }
-            String what = r.optString("label") + ("site".equals(r.optString("what")) ? " (website)" : "");
-            rl.addView(Ui.row(this, "🙋", r.optString("child") + " asks for " + what,
-                DateUtils.getRelativeTimeSpanString(r.optLong("at") * 1000) + " · tap to answer", () ->
-                new AlertDialog.Builder(this).setTitle(r.optString("child") + ": " + what)
-                    .setItems(new String[]{ "Allow for 30 minutes", "Allow for 2 hours", "Allow always", "Decline" }, (d, w) -> {
-                        int[] minutes = { 30, 120, 0 };
-                        famDo(() -> w == 3 ? Native.familyAnswer(id, false, 0) : Native.familyAnswer(id, true, minutes[w]));
-                    }).show()));
-        }
-        col.addView(rl);
-
-        // Children and their rules.
-        org.json.JSONObject kids = f.optJSONObject("children");
-        if (kids != null && kids.length() > 0) {
-            for (java.util.Iterator<String> it = kids.keys(); it.hasNext(); ) {
-                String name = it.next();
-                org.json.JSONObject k = kids.optJSONObject(name);
-                org.json.JSONObject cats = k.optJSONObject("categories");
-                col.addView(Ui.section(this, name));
-                LinearLayout kl = Ui.list(this);
-                kl.addView(Ui.toggle(this, "💬", "Social media", "TikTok, Instagram, Snapchat, Discord… Off: only what you approve",
-                    cats != null && cats.optBoolean("social"), on -> famDo(() -> Native.familyCategory(name, "social", on))));
-                kl.addView(Ui.divider(this));
-                kl.addView(Ui.toggle(this, "✉", "Messaging", "WhatsApp, Signal, Telegram, Messages",
-                    cats == null || cats.optBoolean("messaging", true), on -> famDo(() -> Native.familyCategory(name, "messaging", on))));
-                kl.addView(Ui.divider(this));
-                kl.addView(Ui.toggle(this, "📦", "Hold new apps", "New apps stay frozen until you approve them",
-                    k.optBoolean("hold_new_apps", true), on -> famDo(() -> Native.familyFlag(name, "hold_new_apps", on))));
-                kl.addView(Ui.divider(this));
-                kl.addView(Ui.toggle(this, "🔌", "Block USB debugging", "Off only while you set the phone up from a computer",
-                    k.optBoolean("block_debugging", true), on -> famDo(() -> Native.familyFlag(name, "block_debugging", on))));
-                List<String> approved = new ArrayList<>();
-                for (String key : new String[]{ "allowed_apps", "allowed_sites" }) {
-                    org.json.JSONArray a = k.optJSONArray(key);
-                    for (int i = 0; a != null && i < a.length(); i++) approved.add(a.optString(i));
-                }
-                org.json.JSONArray g = k.optJSONArray("grants");
-                for (int i = 0; g != null && i < g.length(); i++) approved.add(g.optJSONObject(i).optString("item") + " (until "
-                    + DateFormat.getTimeFormat(this).format(new java.util.Date(g.optJSONObject(i).optLong("until") * 1000)) + ")");
-                for (String item : approved) {
-                    kl.addView(Ui.divider(this));
-                    String bare = item.replaceAll(" \\(until .*\\)$", "");
-                    kl.addView(Ui.row(this, "✓", item, "Approved · tap to take back", () ->
-                        new AlertDialog.Builder(this).setTitle("Take back " + bare + "?")
-                            .setPositiveButton("Take back", (d, w) -> famDo(() -> Native.familyRevoke(name, bare)))
-                            .setNegativeButton("Keep", null).show()));
-                }
-                col.addView(kl);
-                screenTime(name, k, f);
-            }
+        col.addView(FamilyTiles.questions(this, f, this::famDo));
+        if (!FamilyTiles.names(f).isEmpty()) {
+            col.addView(Ui.section(this, "Children"));
+            col.addView(FamilyTiles.kids(this, f));
         }
 
         // Devices in the household: whose are they?
@@ -433,16 +375,16 @@ public class PageActivity extends Activity {
             for (String[] d : all) listed |= d[0].equals(id);
             if (!listed) all.add(new String[]{ id, devices.optJSONObject(id).optString("name"), "offline" });
         }
-        if (all.isEmpty()) dl.addView(Ui.row(this, "…", "No other devices seen yet", "Devices appear here when they're on the same network", null));
+        if (all.isEmpty()) dl.addView(Ui.row(this, R.drawable.ic_clock, "No other devices seen yet", "Devices appear here when they're on the same network", null));
         boolean first = true;
         for (String[] d : all) {
             if (!first) dl.addView(Ui.divider(this));
             first = false;
             org.json.JSONObject entry = devices == null ? null : devices.optJSONObject(d[0]);
             boolean isChild = entry != null && "child".equals(entry.optString("role"));
-            String sub = (isChild ? entry.optString("child") + "'s device" : "Adult's device") + " · " + d[2] + " · tap to change";
-            dl.addView(Ui.row(this, isChild ? "🧒" : "🧑", d[1], sub, () ->
-                new AlertDialog.Builder(this).setTitle(d[1])
+            String sub = (isChild ? entry.optString("child") + "'s device" : "Adult's device") + ", " + platform(d[2]) + "";
+            dl.addView(Ui.row(this, d[2].matches("(?i)android|ios|offline") ? R.drawable.ic_phone : R.drawable.ic_laptop, d[1], sub, () ->
+                new AlertDialog.Builder(this, Ui.dialog()).setTitle(d[1])
                     .setItems(new String[]{ "A child's device…", "An adult's device" }, (dd, w) -> {
                         if (w == 1) famDo(() -> Native.familySetRole(d[0], d[1], "adult", ""));
                         else ask("Whose device?", "Child's name", isChild ? entry.optString("child") : "",
@@ -457,9 +399,9 @@ public class PageActivity extends Activity {
             for (String u : users) {
                 String owner = mapped == null ? "" : mapped.optString(u, "");
                 dl.addView(Ui.divider(this));
-                dl.addView(Ui.row(this, "👤", "   " + u + " (account on " + d[1] + ")",
-                    owner.isEmpty() ? "An adult's account · tap to change" : owner + "'s account · tap to change", () ->
-                    new AlertDialog.Builder(this).setTitle("Account " + u)
+                dl.addView(Ui.row(this, R.drawable.ic_user, u + " (account on " + d[1] + ")",
+                    owner.isEmpty() ? "An adult's account" : owner + "'s account", () ->
+                    new AlertDialog.Builder(this, Ui.dialog()).setTitle("Account " + u)
                         .setItems(new String[]{ "A child's account…", "An adult's account" }, (dd, w) -> {
                             if (w == 1) famDo(() -> Native.familyAccount(d[0], d[1], u, ""));
                             else ask("Whose account?", "Child's name", owner, child -> { if (!child.isEmpty()) famDo(() -> Native.familyAccount(d[0], d[1], u, child)); });
@@ -471,44 +413,73 @@ public class PageActivity extends Activity {
         col.addView(Ui.section(this, "Away from home"));
         LinearLayout rr = Ui.list(this);
         String relay = f.isNull("relay") ? "" : f.optString("relay", "");
-        rr.addView(Ui.row(this, "🛰", "Relay", relay.isEmpty() ? "Not set — requests only reach you on the home network" : relay + " · tap to change", () ->
+        rr.addView(Ui.row(this, R.drawable.ic_globe, "Relay", relay.isEmpty() ? "Not set. Requests only reach you on the home network" : relay + "", () ->
             ask("Relay address", "relay.example.org:47830 (blank = none)", relay, a -> famDo(() -> Native.familyRelay(a)))));
         col.addView(rr);
 
-        TextView hint = Ui.text(this, "A child's device gets YouTube Restricted Mode, family DNS, social media blocked until you approve, new apps held until you approve, and no factory reset.", 13, Ui.MUTED);
+        TextView hint = Ui.text(this, "A child's device gets YouTube Restricted Mode, family DNS, social media blocked until you approve, new apps held until you approve, and no factory reset.", 15, Ui.MUTED);
         hint.setPadding(Ui.dp(this, 6), Ui.dp(this, 10), Ui.dp(this, 6), 0);
         col.addView(hint);
     }
 
-    /** A child's screen time: today, limits, bedtime, and pause / lock / extra time / offline code. */
-    private void screenTime(String name, org.json.JSONObject k, org.json.JSONObject f) {
-        org.json.JSONObject sc = k.optJSONObject("screen");
-        if (sc == null) sc = new org.json.JSONObject();
-        final org.json.JSONObject screen = sc;
-        col.addView(Ui.section(this, name + " · screen time"));
-        LinearLayout l = Ui.list(this);
-        // Today, from the child's devices.
-        long used = 0; StringBuilder top = new StringBuilder();
-        org.json.JSONObject usage = f.optJSONObject("usage");
-        for (java.util.Iterator<String> it = usage == null ? java.util.Collections.<String>emptyIterator() : usage.keys(); it.hasNext(); ) {
-            org.json.JSONObject u = usage.optJSONObject(it.next());
-            if (u == null || !name.equals(u.optString("child")) || !ScreenTime.today().equals(u.optString("day"))) continue;
-            used += u.optLong("used");
-            org.json.JSONArray t = u.optJSONArray("top");
-            for (int i = 0; t != null && i < Math.min(3, t.length()); i++) {
-                org.json.JSONArray x = t.optJSONArray(i);
-                if (top.length() > 0) top.append(", ");
-                top.append(x.optString(1)).append(' ').append(ScreenTime.duration(x.optLong(2)));
-            }
-        }
+    /** One child: how today stands, what a parent can do now, limits, rules, and what was approved. */
+    private void child(String name) {
+        org.json.JSONObject f = Native.family(this), all = f.optJSONObject("children"), k = all == null ? null : all.optJSONObject(name);
+        if (!f.optBoolean("parent") || k == null) { finish(); return; }       // removed meanwhile
+        if (famNote != null) col.addView(note(famNote));
+        org.json.JSONObject cats = k.optJSONObject("categories"), sc = k.optJSONObject("screen");
+        final org.json.JSONObject screen = sc == null ? new org.json.JSONObject() : sc;
         long daily = screen.isNull("daily_minutes") ? 0 : screen.optLong("daily_minutes");
-        l.addView(Ui.row(this, "📊", "Today: " + ScreenTime.duration(used) + (daily > 0 ? " of " + ScreenTime.duration(daily) : ""),
-            top.length() == 0 ? "Nothing reported yet today" : top.toString(), null));
-        l.addView(Ui.divider(this));
-        l.addView(Ui.row(this, "⏳", "Daily limit", daily > 0 ? ScreenTime.duration(daily) + " a day · tap to change" : "Off · tap to set", () -> {
+
+        // Today, from the child's devices.
+        FamilyTiles.Day day = FamilyTiles.day(f, name);
+        LinearLayout hero = Ui.card(this);
+        hero.setGravity(Gravity.CENTER_HORIZONTAL);
+        hero.setBackground(Ui.shape(day.colours[0], Ui.radius(this), 0, 0));
+        hero.addView(FamilyTiles.ring(this, day, 176));
+        TextView today = Ui.text(this, day.allowed > 0 && day.used > 0 ? ScreenTime.duration(day.used) + " used of " + ScreenTime.duration(day.allowed) + " today"
+            : day.used > 0 ? ScreenTime.duration(day.used) + " used today" : "Nothing reported yet today", 17, day.colours[1]);
+        today.setTypeface(Ui.weight(800));
+        today.setGravity(Gravity.CENTER);
+        hero.addView(today, Ui.gapTop(this, 12));
+        if (!day.top.isEmpty()) {
+            TextView top = Ui.text(this, day.top, 15, day.colours[1]);
+            top.setGravity(Gravity.CENTER);
+            hero.addView(top, Ui.gapTop(this, 2));
+        }
+        col.addView(hero);
+
+        // Right now.
+        LinearLayout now = Ui.card(this), row1 = new LinearLayout(this), row2 = new LinearLayout(this);
+        TextView more = Ui.title(this, "More time today", 18);
+        now.addView(more);
+        act(row1, "+15 min", true, () -> famDo(() -> Native.familyScreen(name, "extra", "15", ScreenTime.today())));
+        act(row1, "+30 min", true, () -> famDo(() -> Native.familyScreen(name, "extra", "30", ScreenTime.today())));
+        act(row1, "Code", false, () -> {
+            String[] labels = { "15 min", "30 min", "1 h", "2 h" };
+            int[] mins = { 15, 30, 60, 120 };
+            new AlertDialog.Builder(this, Ui.dialog()).setTitle("Extra time code for " + name).setItems(labels, (d, w) -> {
+                String code = Native.familyCode(name, mins[w], ScreenTime.today());
+                new AlertDialog.Builder(this, Ui.dialog()).setTitle(code)
+                    .setMessage(name + " types this in Thurea → Ask a parent → \"I have a code\". It works today only, once, even without internet.")
+                    .setPositiveButton("OK", null).show();
+            }).show();
+        });
+        boolean paused = day.paused();
+        act(row2, paused ? "Resume" : "Pause 1 hour", false, () -> famDo(() -> Native.familyScreen(name, "pause", paused ? "0" : "60", "")));
+        act(row2, "Lock now", false, () -> new AlertDialog.Builder(this, Ui.dialog()).setTitle("Lock " + name + "'s devices now?")
+            .setMessage("Their phone and their accounts on shared computers lock once. Always-allowed apps still work.")
+            .setPositiveButton("Lock now", (d, w) -> famDo(() -> Native.familyScreen(name, "lock", "", ""))).setNegativeButton("Cancel", null).show());
+        now.addView(row1, Ui.gapTop(this, 12));
+        now.addView(row2, Ui.gapTop(this, 8));
+        col.addView(now);
+
+        col.addView(Ui.section(this, "Screen time"));
+        LinearLayout l = Ui.list(this);
+        l.addView(Ui.row(this, R.drawable.ic_hourglass, "Daily limit", daily > 0 ? ScreenTime.duration(daily) + " a day" : "Off", () -> {
             String[] labels = { "Off", "30 min", "1 h", "1 h 30", "2 h", "2 h 30", "3 h", "4 h", "Other…" };
             int[] mins = { 0, 30, 60, 90, 120, 150, 180, 240 };
-            new AlertDialog.Builder(this).setTitle("Daily limit for " + name).setItems(labels, (d, w) -> {
+            new AlertDialog.Builder(this, Ui.dialog()).setTitle("Daily limit for " + name).setItems(labels, (d, w) -> {
                 if (w < mins.length) famDo(() -> Native.familyScreen(name, "daily", String.valueOf(mins[w]), ""));
                 else ask("Minutes a day", "e.g. 75", daily > 0 ? String.valueOf(daily) : "", v -> {
                     int m; try { m = Integer.parseInt(v.trim()); } catch (NumberFormatException e) { m = -1; }
@@ -521,19 +492,19 @@ public class PageActivity extends Activity {
         org.json.JSONObject limits = screen.optJSONObject("limits");
         long social = limits == null ? 0 : limits.optLong("social");
         l.addView(Ui.divider(this));
-        l.addView(Ui.row(this, "💬", "Social media limit", social > 0 ? ScreenTime.duration(social) + " a day (when allowed)" : "Off · tap to set", () -> {
+        l.addView(Ui.row(this, R.drawable.ic_chat, "Social media limit", social > 0 ? ScreenTime.duration(social) + " a day (when allowed)" : "Off", () -> {
             String[] labels = { "Off", "15 min", "30 min", "45 min", "1 h", "1 h 30" };
             int[] mins = { 0, 15, 30, 45, 60, 90 };
-            new AlertDialog.Builder(this).setTitle("Social media a day").setItems(labels,
+            new AlertDialog.Builder(this, Ui.dialog()).setTitle("Social media a day").setItems(labels,
                 (d, w) -> famDo(() -> Native.familyScreen(name, "limit", "social", String.valueOf(mins[w])))).show();
         }));
         org.json.JSONObject bed = screen.optJSONObject("bedtime");
         l.addView(Ui.divider(this));
-        l.addView(Ui.row(this, "🌙", "Bedtime", bed == null ? "Off · tap to set"
-                : ScreenTime.hhmm(bed.optInt("start")) + "–" + ScreenTime.hhmm(bed.optInt("end")) + " · only always-allowed apps", () -> {
+        l.addView(Ui.row(this, R.drawable.ic_moon, "Bedtime", bed == null ? "Off"
+                : ScreenTime.hhmm(bed.optInt("start")) + "–" + ScreenTime.hhmm(bed.optInt("end")) + ", only always-allowed apps", () -> {
             String[] labels = { "Off", "20:00–07:00", "21:00–07:00", "22:00–07:00", "Other…" };
             String[] vals = { "off", "20:00-07:00", "21:00-07:00", "22:00-07:00" };
-            new AlertDialog.Builder(this).setTitle("Bedtime for " + name).setItems(labels, (d, w) -> {
+            new AlertDialog.Builder(this, Ui.dialog()).setTitle("Bedtime for " + name).setItems(labels, (d, w) -> {
                 if (w < 4) famDo(() -> Native.familyScreen(name, "bedtime", vals[w], ""));
                 else ask("Bedtime", "21:30-06:45", "", v -> famDo(() -> Native.familyScreen(name, "bedtime", v, "")));
             }).show();
@@ -543,41 +514,67 @@ public class PageActivity extends Activity {
         List<String> always = new ArrayList<>();
         for (int i = 0; alwaysJson != null && i < alwaysJson.length(); i++) always.add(alwaysJson.optString(i));
         l.addView(Ui.divider(this));
-        l.addView(Ui.row(this, "⭐", "Always allowed", always.isEmpty() ? "None · tap to add a school app or the phone" : String.join(", ", always), () -> {
+        l.addView(Ui.row(this, R.drawable.ic_star, "Always allowed", always.isEmpty() ? "None. Add a school app, or the phone." : String.join(", ", always), () -> {
             String[] items = new String[always.size() + 1];
             for (int i = 0; i < always.size(); i++) items[i] = "Remove " + always.get(i);
             items[always.size()] = "Add an app…";
-            new AlertDialog.Builder(this).setTitle("Always allowed for " + name).setItems(items, (d, w) -> {
+            new AlertDialog.Builder(this, Ui.dialog()).setTitle("Always allowed for " + name).setItems(items, (d, w) -> {
                 if (w < always.size()) { String a = always.get(w); famDo(() -> Native.familyScreen(name, "always", a, "off")); }
                 else ask("App's package name", "org.school.app", "", v -> { if (!v.isEmpty()) famDo(() -> Native.familyScreen(name, "always", v, "on")); });
             }).show();
         }));
         col.addView(l);
-        // Right now.
-        boolean paused = !screen.isNull("paused_until") && screen.optLong("paused_until") > System.currentTimeMillis() / 1000;
-        LinearLayout row1 = new LinearLayout(this), row2 = new LinearLayout(this);
-        row1.setOrientation(LinearLayout.HORIZONTAL); row2.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Ui.WRAP, 1);
-        lp.rightMargin = Ui.dp(this, 8);
-        row1.addView(Ui.button(this, paused ? "Resume" : "Pause 1 h", false, Ui.ACCENT,
-            () -> famDo(() -> Native.familyScreen(name, "pause", paused ? "0" : "60", ""))), lp);
-        row1.addView(Ui.button(this, "Lock now", false, Ui.ACCENT, () -> new AlertDialog.Builder(this).setTitle("Lock " + name + "'s devices now?")
-            .setMessage("Their phone and their accounts on shared computers lock once. Always-allowed apps still work.")
-            .setPositiveButton("Lock now", (d, w) -> famDo(() -> Native.familyScreen(name, "lock", "", ""))).setNegativeButton("Cancel", null).show()), lp);
-        row2.addView(Ui.button(this, "+15", false, Ui.ACCENT, () -> famDo(() -> Native.familyScreen(name, "extra", "15", ScreenTime.today()))), lp);
-        row2.addView(Ui.button(this, "+30", false, Ui.ACCENT, () -> famDo(() -> Native.familyScreen(name, "extra", "30", ScreenTime.today()))), lp);
-        row2.addView(Ui.button(this, "Code", false, Ui.ACCENT, () -> {
-            String[] labels = { "15 min", "30 min", "1 h", "2 h" };
-            int[] mins = { 15, 30, 60, 120 };
-            new AlertDialog.Builder(this).setTitle("Extra time code for " + name).setItems(labels, (d, w) -> {
-                String code = Native.familyCode(name, mins[w], ScreenTime.today());
-                new AlertDialog.Builder(this).setTitle(code)
-                    .setMessage(name + " types this in Thurea → Ask a parent → \"I have a code\". It works today only, once, even without internet.")
-                    .setPositiveButton("OK", null).show();
-            }).show();
-        }), lp);
-        col.addView(row1, Ui.gapTop(this, 10));
-        col.addView(row2, Ui.gapTop(this, 8));
+
+        col.addView(Ui.section(this, "Apps and messages"));
+        LinearLayout kl = Ui.list(this);
+        kl.addView(Ui.toggle(this, R.drawable.ic_chat, "Social media", "TikTok, Instagram, Snapchat, Discord… Off: only what you approve",
+            cats != null && cats.optBoolean("social"), on -> famDo(() -> Native.familyCategory(name, "social", on))));
+        kl.addView(Ui.divider(this));
+        kl.addView(Ui.toggle(this, R.drawable.ic_mail, "Messaging", "WhatsApp, Signal, Telegram, Messages",
+            cats == null || cats.optBoolean("messaging", true), on -> famDo(() -> Native.familyCategory(name, "messaging", on))));
+        kl.addView(Ui.divider(this));
+        kl.addView(Ui.toggle(this, R.drawable.ic_box, "Hold new apps", "New apps stay frozen until you approve them",
+            k.optBoolean("hold_new_apps", true), on -> famDo(() -> Native.familyFlag(name, "hold_new_apps", on))));
+        kl.addView(Ui.divider(this));
+        kl.addView(Ui.toggle(this, R.drawable.ic_usb, "Block USB debugging", "Off only while you set the phone up from a computer",
+            k.optBoolean("block_debugging", true), on -> famDo(() -> Native.familyFlag(name, "block_debugging", on))));
+        col.addView(kl);
+
+        LinearLayout al = Ui.list(this);
+        List<String> approved = new ArrayList<>();
+        for (String key : new String[]{ "allowed_apps", "allowed_sites" }) {
+            org.json.JSONArray a = k.optJSONArray(key);
+            for (int i = 0; a != null && i < a.length(); i++) approved.add(a.optString(i));
+        }
+        org.json.JSONArray g = k.optJSONArray("grants");
+        for (int i = 0; g != null && i < g.length(); i++) approved.add(g.optJSONObject(i).optString("item") + " (until "
+            + DateFormat.getTimeFormat(this).format(new java.util.Date(g.optJSONObject(i).optLong("until") * 1000)) + ")");
+        for (String item : approved) {
+            if (al.getChildCount() > 0) al.addView(Ui.divider(this));
+            String bare = item.replaceAll(" \\(until .*\\)$", "");
+            al.addView(Ui.row(this, R.drawable.ic_check, item, "Tap to take it back", () ->
+                new AlertDialog.Builder(this, Ui.dialog()).setTitle("Take back " + bare + "?")
+                    .setPositiveButton("Take back", (d, w) -> famDo(() -> Native.familyRevoke(name, bare)))
+                    .setNegativeButton("Keep", null).show()));
+        }
+        if (!approved.isEmpty()) {
+            col.addView(Ui.section(this, "You said yes to"));
+            col.addView(al);
+        }
+    }
+
+    private void act(LinearLayout row, String label, boolean strong, Runnable r) {
+        android.widget.Button b = Ui.button(this, label, strong, Ui.ACCENT, r);
+        b.setPadding(Ui.dp(this, 8), 0, Ui.dp(this, 8), 0);
+        b.setMaxLines(1);
+        b.setAutoSizeTextTypeUniformWithConfiguration(10, 16, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Ui.dp(this, 50), 1);
+        if (row.getChildCount() > 0) lp.leftMargin = Ui.dp(this, 8);
+        row.addView(b, lp);
+    }
+
+    private static String platform(String p) {
+        return p.isEmpty() || "offline".equals(p) ? "offline" : Character.toUpperCase(p.charAt(0)) + p.substring(1);
     }
 
     private static String join(org.json.JSONArray a) {
@@ -590,11 +587,7 @@ public class PageActivity extends Activity {
 
     private void kids() {
         org.json.JSONObject f = Native.family(this);
-        if (famNote != null) {
-            LinearLayout n = Ui.card(this);
-            n.addView(Ui.text(this, famNote, 14, famNote.startsWith("!") ? Ui.WARN : Ui.TEXT));
-            col.addView(n);
-        }
+        if (famNote != null) col.addView(note(famNote));
         List<String> asked = new ArrayList<>();
         org.json.JSONArray asks = f.optJSONArray("asks");
         for (int i = 0; asks != null && i < asks.length(); i++) asked.add(asks.optJSONObject(i).optString("item"));
@@ -602,12 +595,12 @@ public class PageActivity extends Activity {
         // Screen time today, and a parent's code for extra time.
         String line = FamilyMode.screenLine(FamilyMode.plan(this));
         LinearLayout st = Ui.card(this);
-        st.addView(Ui.title(this, line.isEmpty() ? "No time limits" : line, 17));
+        st.addView(Ui.title(this, line.isEmpty() ? "No time limits" : line, 19));
         st.addView(Ui.button(this, "I have a code from a parent", false, Ui.ACCENT, () -> {
             EditText e = new EditText(this);
             e.setHint("6 digits");
             e.setInputType(InputType.TYPE_CLASS_NUMBER);
-            new AlertDialog.Builder(this).setTitle("Parent's code").setView(e)
+            new AlertDialog.Builder(this, Ui.dialog()).setTitle("Parent's code").setView(e)
                 .setPositiveButton("OK", (d, w) -> famDo(() -> {
                     String m = Native.useCode(e.getText().toString(), ScreenTime.today());
                     FamilyMode.screenTick(getApplicationContext());
@@ -619,33 +612,33 @@ public class PageActivity extends Activity {
         col.addView(Ui.section(this, "Apps that need a parent's OK"));
         LinearLayout l = Ui.list(this);
         List<String[]> frozen = FamilyMode.frozenApps(this);
-        if (frozen.isEmpty()) l.addView(Ui.row(this, "✓", "Nothing frozen", "All your apps are open to you", null));
+        if (frozen.isEmpty()) l.addView(Ui.row(this, R.drawable.ic_check, "Nothing frozen", "All your apps are open to you", null));
         boolean first = true;
         for (String[] a : frozen) {
             if (!first) l.addView(Ui.divider(this));
             first = false;
             boolean waiting = asked.contains(a[0]);
             if ("screen".equals(a[3])) {           // time, not permission: a parent's code or tomorrow
-                l.addView(Ui.row(this, "⏰", a[1], a[2], null));
+                l.addView(Ui.row(this, R.drawable.ic_clock, a[1], a[2], null));
                 continue;
             }
-            l.addView(Ui.row(this, waiting ? "⏳" : "🙋", a[1], a[2] + (waiting ? " · asked, waiting for a parent" : " · tap to ask"),
+            l.addView(Ui.row(this, waiting ? R.drawable.ic_hourglass : R.drawable.ic_hand, a[1], a[2] + (waiting ? ". Asked, waiting for a parent." : ". Tap to ask."),
                 waiting ? null : () -> famDo(() -> { String m = Native.ask("app", a[0], a[1]); Native.meshStart(); return m; })));
         }
         col.addView(l);
 
         col.addView(Ui.section(this, "A website"));
         LinearLayout w = Ui.list(this);
-        w.addView(Ui.row(this, "🌐", "Ask for a website", "e.g. a site for school that's blocked", () ->
+        w.addView(Ui.row(this, R.drawable.ic_globe, "Ask for a website", "e.g. a site for school that's blocked", () ->
             ask("Which website?", "example.com", "", site -> { if (!site.isEmpty()) famDo(() -> { String m = Native.ask("site", site, site); Native.meshStart(); return m; }); })));
         for (int i = 0; asks != null && i < asks.length(); i++) {
             org.json.JSONObject r = asks.optJSONObject(i);
             if (!"site".equals(r.optString("what"))) continue;
             w.addView(Ui.divider(this));
-            w.addView(Ui.row(this, "⏳", r.optString("label"), "Asked, waiting for a parent", null));
+            w.addView(Ui.row(this, R.drawable.ic_hourglass, r.optString("label"), "Asked, waiting for a parent", null));
         }
         col.addView(w);
-        TextView hint = Ui.text(this, "Your parent sees your request on their phone and can say yes for a while or for good.", 13, Ui.MUTED);
+        TextView hint = Ui.text(this, "Your parent sees your request on their phone and can say yes for a while or for good.", 15, Ui.MUTED);
         hint.setPadding(Ui.dp(this, 6), Ui.dp(this, 10), Ui.dp(this, 6), 0);
         col.addView(hint);
     }
@@ -656,7 +649,7 @@ public class PageActivity extends Activity {
         MainActivity.Status s = MainActivity.status(this);
         col.addView(Ui.section(this, "Protection"));
         LinearLayout l = Ui.list(this);
-        l.addView(Ui.row(this, getDrawable(R.drawable.logo), "Protection status",
+        l.addView(Ui.row(this, R.drawable.ic_shield, "Protection status",
             s.lines.isEmpty() ? "Not checked yet" : s.problems == 0 ? "All " + s.lines.size() + " on" : s.problems + " need a look",
             () -> open(this, STATUS)));
         col.addView(l);
@@ -664,7 +657,7 @@ public class PageActivity extends Activity {
         // Thurea updates itself from its signed GitHub releases (Updater); this checks at once.
         col.addView(Ui.section(this, "Updates"));
         LinearLayout u = Ui.list(this);
-        u.addView(Ui.row(this, "⟳", "Check for updates", Updater.summary(this), () -> {
+        u.addView(Ui.row(this, R.drawable.ic_refresh, "Check for updates", Updater.summary(this), () -> {
             Updater.note(Updater.prefs(this), "Checking GitHub for a newer Thurea...");
             render();
             new Thread(() -> { Updater.check(getApplicationContext(), true); runOnUiThread(this::render); }).start();
@@ -675,10 +668,10 @@ public class PageActivity extends Activity {
         col.addView(Ui.section(this, "Display"));
         android.content.SharedPreferences prefs = getSharedPreferences("prefs", MODE_PRIVATE);
         LinearLayout d = Ui.list(this);
-        d.addView(Ui.toggle(this, "✝", "Verse of the day", "A Bible verse on the home screen each day (NIV)",
+        d.addView(Ui.toggle(this, R.drawable.ic_book, "Verse of the day", "A Bible verse on the home screen each day (NIV)",
             prefs.getBoolean("verses", true), on -> prefs.edit().putBoolean("verses", on).apply()));
         d.addView(Ui.divider(this));
-        d.addView(Ui.toggle(this, "✦", "Opening animation", "The Thurea logo draws itself when Thurea opens",
+        d.addView(Ui.toggle(this, R.drawable.ic_play, "Opening animation", "The Thurea logo draws itself when Thurea opens",
             prefs.getBoolean("animation", true), on -> prefs.edit().putBoolean("animation", on).apply()));
         col.addView(d);
 
@@ -688,7 +681,7 @@ public class PageActivity extends Activity {
         LinearLayout th = Ui.list(this);
         String cur = Ui.theme(this);
         int ci = Math.max(0, java.util.Arrays.asList(Ui.THEMES).indexOf(cur));
-        th.addView(Ui.dropdown(this, "◐", "Theme", "expressive".equals(Ui.THEMES[ci]) ? "Expressive" : Ui.THEME_NAMES[ci],
+        th.addView(Ui.dropdown(this, R.drawable.ic_palette, "Theme", "expressive".equals(Ui.THEMES[ci]) ? "Expressive" : Ui.THEME_NAMES[ci],
             Ui.THEME_SUBS[ci] + ("expressive".equals(cur) && android.os.Build.VERSION.SDK_INT < 31 ? " (Android 12+ for wallpaper colours)" : ""),
             Ui.THEME_NAMES, ci, i -> {
                 if (Ui.THEMES[i].equals(cur)) return;
@@ -702,10 +695,10 @@ public class PageActivity extends Activity {
         LinearLayout a = Ui.card(this);
         String ver = "?";
         try { ver = getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception ignored) {}
-        a.addView(Ui.title(this, "Thurea " + ver, 17));
-        a.addView(Ui.text(this, "Keeps this phone safe. Managed by device policy.", 14, Ui.MUTED), Ui.gapTop(this, 4));
+        a.addView(Ui.title(this, "Thurea " + ver, 19));
+        a.addView(Ui.text(this, "Keeps this phone safe. Managed by device policy.", 15, Ui.MUTED), Ui.gapTop(this, 4));
         a.addView(fine("Bible verses: " + Verses.notice()), Ui.gapTop(this, 16));
-        a.addView(fine("Pinned YouTube apps are patched with Morphe's open-source patches and sign in through MicroG-RE; pinned Twitch with ReVanced's. Thurea runs only on this phone — nothing about you is sent anywhere."), Ui.gapTop(this, 10));
+        a.addView(fine("Pinned YouTube apps are patched with Morphe's open-source patches and sign in through MicroG-RE; pinned Twitch with ReVanced's. Thurea runs only on this phone. Nothing about you is sent anywhere."), Ui.gapTop(this, 10));
         a.addView(fine(CREDITS), Ui.gapTop(this, 10));
         col.addView(a);
     }
@@ -715,20 +708,14 @@ public class PageActivity extends Activity {
         + "all downloaded from their authors' GitHub releases. Family DNS by Cloudflare for Families (children's phones: CleanBrowsing Family filter). Adult-site list by StevenBlack/hosts (MIT) "
         + "and The Block List Project (Unlicense). Rust crates serde, sha2, hmac, getrandom, jni, ed25519-dalek and chacha20poly1305 (MIT / Apache-2.0).";
 
-    private TextView fine(String s) { return Ui.text(this, s, 12, Ui.FAINT); }
+    private TextView fine(String s) { return Ui.text(this, s, 13, Ui.FAINT); }
 
     // ── Protection status ──
 
     private void status() {
         MainActivity.Status s = MainActivity.status(this);
-        boolean ok = s.problems == 0 && !s.lines.isEmpty();
-        LinearLayout hero = Ui.card(this);
-        hero.setBackground(Ui.shape(ok ? Ui.GOOD_TINT : Ui.CARD, Ui.radius(this), 0, 0));
-        hero.setPadding(Ui.dp(this, 22), Ui.dp(this, 22), Ui.dp(this, 22), Ui.dp(this, 22));
-        hero.addView(Ui.role(this, s.lines.isEmpty() ? "Checking protection…"
-            : ok ? getString(R.string.protection_summary) : "A few things need a look", Tokens.DISPLAY, Ui.TEXT));
-        hero.addView(Ui.stays(this), Ui.gapTop(this, 12));
-        if (s.when > 0) hero.addView(Ui.text(this, "Checked " + DateUtils.getRelativeTimeSpanString(s.when), 14, Ui.MUTED), Ui.gapTop(this, 10));
+        LinearLayout hero = MainActivity.safeCard(this, s);
+        hero.setClickable(false);
         col.addView(hero);
         LinearLayout l = Ui.list(this);
         boolean first = true;
@@ -737,7 +724,7 @@ public class PageActivity extends Activity {
             first = false;
             l.addView(statusRow(line));
         }
-        if (s.lines.isEmpty()) l.addView(Ui.row(this, "…", "Not checked yet", "Tap Re-apply", null));
+        if (s.lines.isEmpty()) l.addView(Ui.row(this, R.drawable.ic_clock, "Not checked yet", "Tap Re-apply", null));
         col.addView(l);
         android.widget.Button[] again = new android.widget.Button[1];
         again[0] = Ui.button(this, "Re-apply now", true, Ui.ACCENT, () -> {
@@ -762,15 +749,15 @@ public class PageActivity extends Activity {
         LinearLayout r = new LinearLayout(this);
         r.setPadding(Ui.dp(this, 18), Ui.dp(this, 16), Ui.dp(this, 18), Ui.dp(this, 16));
         TextView dot = Ui.text(this, bad ? "!" : "✓", 16, bad ? Ui.WARN : Ui.GOOD);
-        dot.setTypeface(null, Typeface.BOLD);
+        dot.setTypeface(Ui.weight(900));
         dot.setGravity(Gravity.CENTER);
-        dot.setBackground(Ui.shape(((bad ? Ui.WARN : Ui.GOOD) & 0x00FFFFFF) | 0x26000000, 999, 0, 0));
+        dot.setBackground(Ui.shape(bad ? Ui.WARN_TINT : Ui.GOOD_TINT, 999, 0, 0));
         LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(Ui.dp(this, 28), Ui.dp(this, 28));
         dlp.rightMargin = Ui.dp(this, 14);
         r.addView(dot, dlp);
         LinearLayout tx = Ui.column(this);
-        tx.addView(Ui.title(this, head, 16));
-        if (detail != null) tx.addView(Ui.text(this, detail, 14, Ui.MUTED), Ui.gapTop(this, 4));
+        tx.addView(Ui.title(this, head, 19));
+        if (detail != null) tx.addView(Ui.text(this, detail, 15, Ui.MUTED));
         r.addView(tx, new LinearLayout.LayoutParams(0, Ui.WRAP, 1));
         return r;
     }
@@ -778,7 +765,7 @@ public class PageActivity extends Activity {
     // ── Accounts (emails only: passwords are never stored or typed; the YubiKey signs you in) ──
 
     private void login() {
-        TextView intro = Ui.text(this, "Thurea fills in your email and picks your security key. You just tap your YubiKey. Only emails are saved, never passwords.", 14, Ui.MUTED);
+        TextView intro = Ui.text(this, "Thurea fills in your email and picks your security key. You just tap your YubiKey. Only emails are saved, never passwords.", 15, Ui.MUTED);
         intro.setPadding(Ui.dp(this, 6), 0, Ui.dp(this, 6), Ui.dp(this, 6));
         col.addView(intro);
 
@@ -813,10 +800,10 @@ public class PageActivity extends Activity {
             b.setAutoSizeTextTypeUniformWithConfiguration(10, 15, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
             b.setOnClickListener(v -> {
                 chosen[0] = ch[0];
-                for (android.widget.Button o : chips) o.setAlpha(o == v ? 1f : 0.5f);
+                for (android.widget.Button o : chips) chip(o, o == v);
                 site.setVisibility(Accounts.OTHER.equals(ch[0]) ? View.VISIBLE : View.GONE);
             });
-            b.setAlpha(chips.isEmpty() ? 1f : 0.5f);
+            chip(b, chips.isEmpty());
             chips.add(b);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Ui.WRAP, 1);
             lp.rightMargin = Ui.dp(this, 4);
@@ -844,10 +831,16 @@ public class PageActivity extends Activity {
         }), Ui.gapTop(this, 10));
         col.addView(add);
 
-        TextView tip = Ui.text(this, "New to the key? \"Add key\" opens the site's page for adding your YubiKey as a passkey. The YubiKey guide walks through Google step by step.", 13, Ui.MUTED);
+        TextView tip = Ui.text(this, "New to the key? \"Add key\" opens the site's page for adding your YubiKey as a passkey. The YubiKey guide walks through Google step by step.", 15, Ui.MUTED);
         tip.setPadding(Ui.dp(this, 6), Ui.dp(this, 10), Ui.dp(this, 6), 0);
         col.addView(tip);
         col.addView(Ui.button(this, "Open the YubiKey guide", false, Ui.ACCENT, () -> startActivity(new Intent(this, YubiKeyGuide.class))), Ui.gapTop(this, 8));
+    }
+
+    private void chip(android.widget.Button b, boolean on) {
+        b.setBackground(Ui.ripple(on ? Ui.ACCENT : Ui.TINT, 999));
+        b.setTextColor(on ? Ui.ON_ACCENT : Ui.TEXT);
+        b.setSelected(on);
     }
 
     private EditText field(String hint, int type) {
@@ -856,8 +849,9 @@ public class PageActivity extends Activity {
         in.setInputType(type);
         in.setTextColor(Ui.TEXT); in.setHintTextColor(Ui.FAINT); in.setTextSize(16);
         in.setSingleLine(true);
-        in.setBackground(Ui.shape(Ui.FIELD, Ui.dp(this, Ui.shape(Tokens.CONTROL) + 2), Ui.dp(this, 1), Ui.LINE));
-        in.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 14), Ui.dp(this, 12));
+        in.setBackground(Ui.shape(Ui.FIELD, Ui.dp(this, Ui.shape(Tokens.CONTROL) + 2), 0, 0));
+        in.setTypeface(Ui.weight(600));
+        in.setPadding(Ui.dp(this, 16), Ui.dp(this, 14), Ui.dp(this, 16), Ui.dp(this, 14));
         return in;
     }
 
@@ -887,22 +881,21 @@ public class PageActivity extends Activity {
         TextView e = Ui.text(this, a.email, 15, Ui.TEXT);
         e.setSingleLine(true); e.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
         tx.addView(e);
-        tx.addView(Ui.text(this, a.label(), 12, Ui.MUTED));
+        tx.addView(Ui.text(this, a.label(), 15, Ui.MUTED));
         r.addView(tx, new LinearLayout.LayoutParams(0, Ui.WRAP, 1));
         r.addView(Ui.button(this, "Sign in", true, Ui.ACCENT, () -> signIn(a)));
         Accounts.Service sv = a.svc();
         if (sv != null) {
-            TextView k = Ui.iconButton(this, "🔑", () -> openInChrome(sv.addKey));
+            View k = Ui.iconButton(this, R.drawable.ic_key, () -> openInChrome(sv.addKey));
             k.setContentDescription("Add your YubiKey to this account");
-            k.setTextSize(16);
             r.addView(k);
         }
-        TextView x = Ui.iconButton(this, "✕", () -> new AlertDialog.Builder(this, Ui.dialog())
+        View x = Ui.iconButton(this, R.drawable.ic_x, () -> new AlertDialog.Builder(this, Ui.dialog())
             .setTitle("Forget " + a.email + "?")
             .setMessage("Only removes it from Thurea's list. The account stays signed in.")
             .setPositiveButton("Forget", (d, w) -> { List<Accounts.Account> l = Accounts.list(this); l.remove(a); Accounts.save(this, l); render(); })
             .setNegativeButton("Cancel", null).show());
-        x.setTextSize(16); x.setTextColor(Ui.MUTED);
+        x.setContentDescription("Forget " + a.email);
         r.addView(x);
         return r;
     }
@@ -971,10 +964,10 @@ public class PageActivity extends Activity {
                 intro = true;
                 LinearLayout n = Ui.card(this);
                 n.setBackground(Ui.shape(Ui.TINT, Ui.radius(this), 0, 0));
-                n.addView(Ui.title(this, "Ad-free apps (optional)", 16));
+                n.addView(Ui.title(this, "Ad-free apps (optional)", 19));
                 n.addView(Ui.text(this, "Thurea can make ad-free versions on this phone from open-source patches (Morphe for YouTube, ReVanced for Twitch), "
                     + "and keeps them up to date by itself. You choose to use them and are responsible for it. "
-                    + "A pinned app can't be uninstalled, the official one is hidden, and a backup is kept.", 14, Ui.MUTED), Ui.gapTop(this, 6));
+                    + "A pinned app can't be uninstalled, the official one is hidden, and a backup is kept.", 15, Ui.MUTED), Ui.gapTop(this, 6));
                 col.addView(n);
             }
             col.addView(otherCard(app, busy));
@@ -993,8 +986,8 @@ public class PageActivity extends Activity {
             String tone = Builds.card(this, app).optString("tone");
             if ("busy".equals(tone)) working++; else if ("wait".equals(tone)) waiting++; else if ("warn".equals(tone)) trouble++;
         }
-        tx.addView(Ui.title(this, working > 0 ? "Updating now" : trouble > 0 ? "Trying again soon" : waiting > 0 ? "An update is waiting" : "Everything is up to date", 17));
-        tx.addView(Ui.text(this, working > 0 ? "You can keep using your phone and the app." : "Updates install by themselves while you're not using the app.", 13, Ui.MUTED), Ui.gapTop(this, 3));
+        tx.addView(Ui.title(this, working > 0 ? "Updating now" : trouble > 0 ? "Trying again soon" : waiting > 0 ? "An update is waiting" : "Everything is up to date", 19));
+        tx.addView(Ui.text(this, working > 0 ? "You can keep using your phone and the app." : "Updates install by themselves while you're not using the app.", 15, Ui.MUTED), Ui.gapTop(this, 3));
         c.addView(tx, new LinearLayout.LayoutParams(0, Ui.WRAP, 1));
         if (working == 0) {
             android.widget.Button b = Ui.button(this, checking ? "Checking…" : "Check now", false, Ui.ACCENT, () -> {
@@ -1030,7 +1023,7 @@ public class PageActivity extends Activity {
         if (tone.isEmpty() || "idle".equals(tone)) return;
         int color = "good".equals(tone) ? Ui.GOOD : "warn".equals(tone) ? Ui.WARN : Ui.ACCENT;
         LinearLayout box = Ui.column(this);
-        box.setBackground(Ui.shape(Ui.BG, Ui.dp(this, 14), 0, 0));
+        box.setBackground(Ui.shape("good".equals(tone) ? Ui.GOOD_TINT : "warn".equals(tone) ? Ui.WARN_TINT : Ui.RAISED, Ui.dp(this, Ui.shape(Tokens.CONTROL)), 0, 0));
         box.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 14), Ui.dp(this, 12));
         LinearLayout head = new LinearLayout(this);
         head.setGravity(Gravity.CENTER_VERTICAL);
@@ -1050,7 +1043,7 @@ public class PageActivity extends Activity {
             bp.bottomMargin = Ui.dp(this, 4);
             box.addView(l.bar, bp);
         }
-        l.detail = Ui.text(this, "", 14, Ui.MUTED);
+        l.detail = Ui.text(this, "", 15, Ui.MUTED);
         box.addView(l.detail, Ui.gapTop(this, 4));
         l.show(k);
         if (!action.isEmpty()) {
@@ -1077,7 +1070,7 @@ public class PageActivity extends Activity {
         c.addView(heading(app, sp.getString(app + ".version", "?"), Ui.ACCENT));
         if (problem != null) {
             TextView w = Ui.text(this, "! " + Character.toUpperCase(problem.charAt(0)) + problem.substring(1) + ". Tap Repair to fix it.", 14, Ui.WARN);
-            w.setBackground(Ui.shape((Ui.WARN & 0x00FFFFFF) | 0x26000000, Ui.dp(this, 12), 0, 0));
+            w.setBackground(Ui.shape(Ui.WARN_TINT, Ui.dp(this, Ui.shape(Tokens.CONTROL)), 0, 0));
             w.setPadding(Ui.dp(this, 12), Ui.dp(this, 10), Ui.dp(this, 12), Ui.dp(this, 10));
             c.addView(w, Ui.gapTop(this, 12));
         } else {
@@ -1086,9 +1079,9 @@ public class PageActivity extends Activity {
         }
         updateState(c, app);
         c.addView(Ui.text(this, (Pins.selfPatched(this, app) ? "Updates when you patch a newer one in " + sp.getString(app + ".patches", "its manager")
-                : ours ? "Updated " + DateFormat.getDateFormat(this).format(sp.getLong(app + ".since", 0)) + " · " + sp.getString(app + ".patches", "")
-                : "Pinned " + DateFormat.getDateFormat(this).format(sp.getLong(app + ".since", 0)) + " · never updates by itself")
-            + (Pins.hasBackup(this, app) ? " · backup on phone ✓" : ""), 13, Ui.MUTED), Ui.gapTop(this, 12));
+                : ours ? "Updated " + DateFormat.getDateFormat(this).format(sp.getLong(app + ".since", 0)) + ", " + sp.getString(app + ".patches", "")
+                : "Pinned " + DateFormat.getDateFormat(this).format(sp.getLong(app + ".since", 0)) + ", never updates by itself")
+            + (Pins.hasBackup(this, app) ? ", backup on phone" : ""), 15, Ui.MUTED), Ui.gapTop(this, 12));
         if (busy) return c;
         LinearLayout btns = new LinearLayout(this);
         btns.addView(Ui.button(this, "Repair", problem != null, Ui.ACCENT, () -> confirmRepair(app)));
@@ -1114,7 +1107,7 @@ public class PageActivity extends Activity {
         String tone = Builds.card(this, app).optString("tone");
         boolean idle = tone.isEmpty() || "idle".equals(tone);
         if (Pins.hasBackup(this, app)) {
-            c.addView(Ui.text(this, "Ad-free " + Pins.label(app) + " " + Pins.backupVersion(this, app) + " is saved on the phone.", 14, Ui.MUTED), Ui.gapTop(this, 8));
+            c.addView(Ui.text(this, "Ad-free " + Pins.label(app) + " " + Pins.backupVersion(this, app) + " is saved on the phone.", 15, Ui.MUTED), Ui.gapTop(this, 8));
             if (!busy && !"busy".equals(tone)) {
                 LinearLayout.LayoutParams blp = Ui.gapTop(this, 14);
                 blp.width = Ui.WRAP;
@@ -1125,7 +1118,7 @@ public class PageActivity extends Activity {
                 ? "Thurea makes ad-free Twitch here with ReVanced's patches. Every file is checked: the patches and patcher are signed by ReVanced, and Twitch by Twitch. "
                     + "It replaces the official Twitch if you have it, so you sign in once more."
                 : "Thurea makes ad-free " + Pins.label(app) + " here with Morphe's patches. Every file is checked: the patches and patcher are signed by Morphe, "
-                    + Pins.label(app) + " by Google, and MicroG-RE (for Google sign-in) by its own key. The official app stays installed but hidden.", 14, Ui.MUTED), Ui.gapTop(this, 8));
+                    + Pins.label(app) + " by Google, and MicroG-RE (for Google sign-in) by its own key. The official app stays installed but hidden.", 15, Ui.MUTED), Ui.gapTop(this, 8));
             if (!busy) {
                 LinearLayout.LayoutParams blp = Ui.gapTop(this, 14);
                 blp.width = Ui.WRAP;
@@ -1173,12 +1166,12 @@ public class PageActivity extends Activity {
     private void setup() {
         LinearLayout hero = Ui.card(this);
         hero.setPadding(Ui.dp(this, 22), Ui.dp(this, 22), Ui.dp(this, 22), Ui.dp(this, 22));
-        hero.addView(Ui.role(this, Setup.done(this) ? "All set" : "Finish setup", Tokens.DISPLAY, Ui.TEXT));
-        hero.addView(Ui.stays(this), Ui.gapTop(this, 12));
-        hero.addView(Ui.text(this, "Two short steps, once. Protection is already on. Your accounts stay signed in.", 15, Ui.MUTED), Ui.gapTop(this, 10));
+        hero.addView(Ui.role(this, Setup.done(this) ? "All set" : "Two short steps", Tokens.HEADLINE, Ui.TEXT));
+        hero.addView(Ui.stays(this), pillGap());
+        hero.addView(Ui.text(this, "Once, then you're done. Protection is already on. Your accounts stay signed in.", 15, Ui.MUTED), Ui.gapTop(this, 10));
         col.addView(hero);
 
-        col.addView(Ui.section(this, "1 · Thurea helper"));
+        col.addView(Ui.section(this, "1. Thurea helper"));
         LinearLayout h = Ui.card(this);
         boolean on = Setup.helperOn(this);
         h.addView(Ui.title(this, on ? "Thurea helper is on" : "Switch on the Thurea helper", 18));
@@ -1186,7 +1179,7 @@ public class PageActivity extends Activity {
             h.addView(Ui.text(this, "This lets Thurea hide ads and block searches in apps. Android asks you to switch it on.", 15, Ui.MUTED), Ui.gapTop(this, 8));
             h.addView(Ui.step(this, "1", "Tap the button below."), Ui.gapTop(this, 12));
             h.addView(Ui.step(this, "2", "Open Installed apps (or Downloaded apps) → Thurea helper → On → Allow."));
-            h.addView(Ui.text(this, "If the switch is greyed out: Settings → Apps → Thurea → ⋮ → Allow restricted settings, then try again.", 14, Ui.MUTED), Ui.gapTop(this, 12));
+            h.addView(Ui.text(this, "If the switch is greyed out: Settings → Apps → Thurea → ⋮ → Allow restricted settings, then try again.", 15, Ui.MUTED), Ui.gapTop(this, 12));
             LinearLayout.LayoutParams blp = Ui.gapTop(this, 12);
             blp.width = Ui.MATCH;
             h.addView(Ui.button(this, "Open accessibility settings", true, Ui.ACCENT, () -> Setup.openHelperSettings(this)), blp);
@@ -1195,7 +1188,7 @@ public class PageActivity extends Activity {
         }
         col.addView(h);
 
-        col.addView(Ui.section(this, "2 · App stores"));
+        col.addView(Ui.section(this, "2. App stores"));
         LinearLayout st = Ui.card(this);
         st.addView(Ui.title(this, "App stores", 18));
         st.addView(Ui.text(this, "The only apps (with the Play Store) allowed to install apps. Thurea downloads them from their developers and checks their signatures.", 15, Ui.MUTED), Ui.gapTop(this, 8));
@@ -1205,13 +1198,13 @@ public class PageActivity extends Activity {
 
         col.addView(Ui.section(this, "Optional"));
         LinearLayout l = Ui.list(this);
-        l.addView(Ui.row(this, "📌", "Ad-free YouTube, YT Music & Twitch", "Made on the phone; Thurea pins them and keeps them up to date", () -> open(this, PINS)));
+        l.addView(Ui.row(this, R.drawable.ic_pin, "Ad-free YouTube, YT Music and Twitch", "Made on the phone; Thurea pins them and keeps them up to date", () -> open(this, PINS)));
         col.addView(l);
 
         col.addView(Ui.section(this, "Privacy"));
         LinearLayout pv = Ui.card(this);
-        pv.addView(Ui.text(this, "Thurea runs only on this phone: no account, no server, no remote access. Nothing about you or your phone is sent anywhere — "
-            + "Thurea only downloads the apps above from GitHub.", 14, Ui.MUTED));
+        pv.addView(Ui.text(this, "Thurea runs only on this phone: no account, no server, no remote access. Nothing about you or your phone is sent anywhere. "
+            + "Thurea only downloads the apps above from GitHub.", 15, Ui.MUTED));
         col.addView(pv);
 
         if (anyBusy()) col.postDelayed(() -> { if (!isFinishing()) render(); }, 2000);
@@ -1228,6 +1221,12 @@ public class PageActivity extends Activity {
                 + (keepsData ? " Your downloads and settings stay." : " The installed copy is a different version, so it's removed first (downloads in it are lost)."))
             .setPositiveButton("Repair", (d, w) -> { toast(Pins.repair(this, app)); render(); })
             .setNegativeButton("Cancel", null).show();
+    }
+
+    private LinearLayout.LayoutParams pillGap() {
+        LinearLayout.LayoutParams p = Ui.gapTop(this, 12);
+        p.width = Ui.WRAP;
+        return p;
     }
 
     private LinearLayout.LayoutParams gapLeft() {
@@ -1260,7 +1259,7 @@ public class PageActivity extends Activity {
     private View chips(List<String> labels) {
         LinearLayout row = new LinearLayout(this);
         for (String s : labels) {
-            TextView t = Ui.text(this, s, 12, Ui.TEXT);
+            TextView t = Ui.text(this, s, 13, Ui.TEXT);
             t.setBackground(Ui.shape(Ui.RAISED, 999, 0, 0));
             t.setPadding(Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 10), Ui.dp(this, 4));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.WRAP, Ui.WRAP);

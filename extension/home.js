@@ -25,17 +25,16 @@
     const ok = st.state === "ok";
     // The hierarchy of Thurea's window: whether this computer is protected is the title, and
     // the line under it says when it was checked or what's wrong.
-    const title = ok ? "This computer is protected" : st.state === "degraded" ? "Protection needs a look"
+    const title = ok ? "All safe here" : st.state === "degraded" ? "Protection needs a look"
       : st.state === "stale" ? "Protection hasn't been checked lately" : st.state === "unknown" ? "Thurea isn't running" : "Checking protection…";
     const mins = Math.round((st.age || 0) / 60);
     $("title").textContent = title;
-    $("title").classList.toggle("bad", !ok && !!st.state);
+    $("safe").classList.toggle("bad", !ok && !!st.state);
     const line = $("line");
-    line.textContent = ok ? `Checked ${mins < 1 ? "just now" : mins + " min ago"}` : st.line || "";
-    line.classList.toggle("bad", !ok && !!st.state);
+    line.textContent = ok ? `This computer is protected. Checked ${mins < 1 ? "just now" : mins + " min ago"}.` : st.line || "";
     $("verse").hidden = p.verses === false || !v.text;
     $("verse-text").textContent = v.text ? `“${v.text}”` : "";
-    $("verse-ref").textContent = v.ref ? `${v.ref} · ${v.translation || "NIV"}` : "";
+    $("verse-ref").textContent = v.ref ? `${v.ref}, ${v.translation || "NIV"}` : "";
     $("home").hidden = false;
     mark(p.animation !== false);
   }
@@ -44,8 +43,8 @@
   async function standalone() {
     chrome.storage.local.remove("appLook");
     const { enabled = true } = await chrome.storage.local.get("enabled");
-    $("title").textContent = enabled ? "Thurea is protecting this browser" : "Ad blocking is off";
-    $("title").classList.toggle("bad", !enabled);
+    $("title").textContent = enabled ? "All safe here" : "Ad blocking is off";
+    $("safe").classList.toggle("bad", !enabled);
     $("line").textContent = enabled ? "Ads, trackers and harmful sites are blocked." : "Turn it on in Settings → Protection.";
   }
 

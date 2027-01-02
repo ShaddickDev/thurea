@@ -2,6 +2,21 @@
 
 Each release's section below is used as its GitHub release notes (`release/publish.sh`).
 
+## Next
+
+### A new, friendlier look in every app
+- **One green tile says "All safe here"**, and turns amber with a "!" when something needs a look. It's
+  the first thing in the Thurea window, on Android, in the Windows tray and in Omurea.
+- **Each child has a colour and a ring** that shows how much of today is left. Tap it for that child.
+- **Children's questions are answered where you see them**: 30 minutes, 2 hours, always or no.
+- **Android has a bar at the bottom** (Home, Family, Buddy, Apps, Settings), and a page for each child
+  with more time, limits, bedtime and rules in one place.
+- **Five places in the Thurea window** instead of a tab for everything. Devices and phone setup are
+  inside Family.
+- A rounder, larger typeface (Nunito), drawn icons instead of emoji, and a violet shield.
+- The System, Light, Dark, Black and Expressive themes all stay, and Omurea still wears your Omarchy theme.
+- Nothing about filtering changes.
+
 ## 1.1.10
 
 ### Phone setup without signing out

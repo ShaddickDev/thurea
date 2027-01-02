@@ -3,8 +3,8 @@ package com.thurea.guard;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
-import android.graphics.Typeface;
 import android.os.Bundle;
+import android.text.format.DateUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.LinearLayout;
@@ -12,7 +12,7 @@ import android.widget.TextView;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Home: verse of the day, protection summary, shortcuts. Details live on PageActivity screens. */
+/** Home: protection, the children and their questions, the verse of the day. Details live on PageActivity screens. */
 public class MainActivity extends Activity {
     private LinearLayout col;
     private String note;
@@ -20,7 +20,7 @@ public class MainActivity extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         Ui.use(this);
-        col = Ui.page(this, Ui.topBar(this, "Thurea", false, "⚙", () -> PageActivity.open(this, PageActivity.SETTINGS)));
+        col = Ui.page(this, Ui.topBar(this, "Thurea", false), Tabs.bar(this, Tabs.HOME));
         // The splash goes up first, so it's in the very first frame; home builds underneath it.
         if (b == null && animationOn()) splash();
         ReapplyJob.schedule(this);
@@ -119,19 +119,18 @@ public class MainActivity extends Activity {
         if (Buddy.only(this)) { buddyHome(); return; }
         // The hierarchy of Thurea's window: whether this phone is protected comes first and biggest.
         col.addView(statusCard());
-        if (Verses.on(this)) col.addView(verseCard());
         if (note != null) {
             LinearLayout n = Ui.card(this);
-            n.setBackground(Ui.shape(Ui.TINT, Ui.radius(this), 0, 0));
-            n.addView(Ui.text(this, note, 14, Ui.TEXT));
+            n.setBackground(Ui.shape(note.startsWith("!") ? Ui.WARN_TINT : Ui.TINT, Ui.radius(this), 0, 0));
+            n.addView(Ui.text(this, note, 16, Ui.TEXT));
             n.setOnClickListener(v -> { note = null; render(); });
             col.addView(n);
         }
         if (!Setup.done(this) && (getSharedPreferences("setup", MODE_PRIVATE).getBoolean("qr", false) || !Setup.helperOn(this))) {
             LinearLayout f = Ui.card(this);
             f.setBackground(Ui.ripple(Ui.TINT, Ui.radius(this)));
-            f.addView(Ui.title(this, "Finish setup", 17));
-            f.addView(Ui.text(this, Setup.helperOn(this) ? "Get the app stores — tap here" : "Switch on the Thurea helper — tap here", 14, Ui.MUTED), Ui.gapTop(this, 4));
+            f.addView(Ui.title(this, "Finish setup", 19));
+            f.addView(Ui.text(this, Setup.helperOn(this) ? "Get the app stores. Tap here." : "Switch on the Thurea helper. Tap here.", 15, Ui.MUTED), Ui.gapTop(this, 4));
             f.setOnClickListener(v -> PageActivity.open(this, PageActivity.SETUP));
             col.addView(f);
         }
@@ -139,35 +138,31 @@ public class MainActivity extends Activity {
         boolean child = "child".equals(fam.optString("role"));
         if (child) col.addView(askCard(fam));
 
-        col.addView(Ui.section(this, "Shortcuts"));
+        if (fam.optBoolean("parent")) {
+            if (!FamilyTiles.names(fam).isEmpty()) col.addView(FamilyTiles.kids(this, fam));
+            col.addView(FamilyTiles.questions(this, fam, this::change));
+        }
+        if (Verses.on(this)) col.addView(verseCard());
+
+        // What isn't one of the places at the bottom.
         LinearLayout l = Ui.list(this);
-        if (!child) {
-            int waiting = fam.optJSONArray("inbox") == null ? 0 : fam.optJSONArray("inbox").length();
-            l.addView(Ui.row(this, "👪", "Family",
-                waiting > 0 ? waiting + " request" + (waiting == 1 ? "" : "s") + " waiting for you"
-                    : fam.optBoolean("parent") ? "Children's devices, requests, rules"
-                    : fam.optBoolean("has_family") ? "Part of a family" : "Protect your children's devices too",
-                () -> PageActivity.open(this, PageActivity.FAMILY)));
-            l.addView(Ui.divider(this));
-        }
-        if (!child) {
-            String bsub = "Optional: someone you trust hears when something happens. Never what.";
-            try {
-                org.json.JSONObject bv = new org.json.JSONObject(Native.buddyView());
-                org.json.JSONArray bb = bv.optJSONArray("buddies"), bw = bv.optJSONArray("watches");
-                if (bb != null && bb.length() > 0) bsub = "Your buddy: " + bb.optJSONObject(0).optString("name") + (bb.length() > 1 ? " +" + (bb.length() - 1) : "");
-                else if (bw != null && bw.length() > 0) bsub = "You look out for " + bw.optJSONObject(0).optString("person");
-            } catch (Exception ignored) {}
-            l.addView(Ui.row(this, "🤝", "Buddy", bsub, () -> PageActivity.open(this, PageActivity.BUDDY)));
-            l.addView(Ui.divider(this));
-        }
-                List<Accounts.Account> accts = Accounts.list(this);
-        l.addView(Ui.row(this, "🔑", "Accounts",
+        if (!child && !fam.optBoolean("has_family")) l.addView(Ui.row(this, R.drawable.ic_users, "Protect your children too", "Start a family, or join one", () -> PageActivity.open(this, PageActivity.FAMILY)));
+        List<Accounts.Account> accts = Accounts.list(this);
+        l.addView(Ui.row(this, R.drawable.ic_key, "Accounts",
             accts.isEmpty() ? "Sign in with your YubiKey, no passwords" : accts.get(0).email + (accts.size() > 1 ? " +" + (accts.size() - 1) : ""),
             () -> PageActivity.open(this, PageActivity.LOGIN)));
-        l.addView(Ui.divider(this));
-        l.addView(Ui.row(this, "📌", "Pinned apps", pinSummary(), () -> PageActivity.open(this, PageActivity.PINS)));
+        l.addView(Ui.row(this, R.drawable.ic_pin, "Pinned apps", pinSummary(), () -> PageActivity.open(this, PageActivity.PINS)));
         col.addView(l);
+    }
+
+    /** Runs a family change (an answer to a question) off the main thread, then says what happened. */
+    private void change(java.util.function.Supplier<String> what) {
+        new Thread(() -> {
+            String m = what.get();
+            note = m;
+            if (m.startsWith("✓")) saveStatus(this, Policy.apply(getApplicationContext()));
+            runOnUiThread(this::render);
+        }).start();
     }
 
     /** An ordinary phone, here to be someone's buddy: paste the invite, and that's all. */
@@ -199,11 +194,13 @@ public class MainActivity extends Activity {
         int frozen = FamilyMode.frozenApps(this).size();
         int asked = fam.optJSONArray("asks") == null ? 0 : fam.optJSONArray("asks").length();
         LinearLayout c = Ui.card(this);
-        c.setBackground(Ui.ripple(Ui.TINT, Ui.radius(this)));
-        c.addView(Ui.title(this, "Ask a parent", 17));
+        c.setBackground(Ui.ripple(Ui.ASK, Ui.radius(this)));
+        TextView h = Ui.title(this, "Ask a parent", 21);
+        h.setTypeface(Ui.weight(900)); h.setTextColor(Ui.ON_ASK);
+        c.addView(h);
         String sub = frozen == 0 ? "Ask for a website or an app" : frozen + " app" + (frozen == 1 ? " needs" : "s need") + " a parent's OK";
-        if (asked > 0) sub += " · " + asked + " asked, waiting";
-        c.addView(Ui.text(this, sub, 14, Ui.MUTED), Ui.gapTop(this, 4));
+        if (asked > 0) sub += ", " + asked + " asked and waiting";
+        c.addView(Ui.text(this, sub, 16, Ui.ON_ASK), Ui.gapTop(this, 4));
         c.setOnClickListener(v -> PageActivity.open(this, PageActivity.KIDS));
         return c;
     }
@@ -211,62 +208,79 @@ public class MainActivity extends Activity {
     private View verseCard() {
         String[] v = Verses.today();
         LinearLayout c = Ui.card(this);
-        c.setBackground(Ui.shape(Ui.VERSE, Ui.radius(this), Ui.dp(this, 1), Ui.VERSE_LINE));
-        c.setPadding(Ui.dp(this, 22), Ui.dp(this, 20), Ui.dp(this, 22), Ui.dp(this, 20));
-        TextView h = Ui.role(this, "VERSE OF THE DAY", Tokens.CAPTION, Ui.ACCENT);
-        c.addView(h);
-        TextView t = Ui.text(this, "“" + v[1] + "”", 17, Ui.TEXT);
-        t.setTypeface(Typeface.SERIF, Typeface.ITALIC);
-        t.setLineSpacing(0, 1.3f);
-        c.addView(t, Ui.gapTop(this, 10));
-        TextView r = Ui.text(this, v[0] + " · " + v[2], 13, Ui.MUTED);
-        r.setGravity(Gravity.END);
-        c.addView(r, Ui.gapTop(this, 10));
+        TextView t = Ui.text(this, "“" + v[1] + "”", 18, Ui.TEXT);
+        t.setTypeface(Ui.weight(Ui.EXPRESSIVE ? 500 : 650));
+        t.setLineSpacing(0, 1.18f);
+        c.addView(t);
+        c.addView(Ui.text(this, v[0] + ", " + v[2], 15, Ui.MUTED), Ui.gapTop(this, 8));
         return c;
     }
 
     private View statusCard() {
         Status s = status(this);
-        boolean ok = s.problems == 0 && !s.lines.isEmpty();
-        LinearLayout c = Ui.card(this);
-        c.setBackground(Ui.ripple(ok ? Ui.GOOD_TINT : Ui.CARD, Ui.radius(this)));
-        c.setPadding(Ui.dp(this, 22), Ui.dp(this, 24), Ui.dp(this, 22), Ui.dp(this, 22));
-        c.setGravity(Gravity.START);
-        int color = s.lines.isEmpty() ? Ui.MUTED : ok ? Ui.GOOD : Ui.WARN;
-        View icon;
-        if (ok) {          // protected: Thurea's own logo, large
-            android.widget.ImageView iv = new android.widget.ImageView(this);
-            iv.setImageDrawable(getDrawable(R.drawable.logo));
-            iv.setPadding(Ui.dp(this, 14), Ui.dp(this, 14), Ui.dp(this, 14), Ui.dp(this, 14));
-            icon = iv;
-        } else {
-            TextView t = Ui.text(this, s.lines.isEmpty() ? "…" : "!", 30, color);
-            t.setGravity(Gravity.CENTER);
-            t.setTypeface(null, Typeface.BOLD);
-            icon = t;
-        }
-        icon.setBackground(Ui.shape((color & 0x00FFFFFF) | 0x26000000, 999, 0, 0));
-        c.addView(icon, new LinearLayout.LayoutParams(Ui.dp(this, 80), Ui.dp(this, 80)));
-        String summary = s.lines.isEmpty() ? "Checking protection…"
-            : ok ? getString(R.string.protection_summary) : "A few things need a look";
-        TextView head = Ui.role(this, summary, Tokens.DISPLAY, Ui.TEXT);
-        c.addView(head, Ui.gapTop(this, 14));
-        c.addView(Ui.stays(this), Ui.gapTop(this, 12));
-        if (s.when > 0) c.addView(Ui.text(this, "Checked " + android.text.format.DateUtils.getRelativeTimeSpanString(s.when)
-            + (ok ? ". Tap for details." : ". Tap to see what to do."), 14, Ui.MUTED), Ui.gapTop(this, 10));
+        View c = safeCard(this, s);
         c.setOnClickListener(v -> PageActivity.open(this, PageActivity.STATUS));
         return c;
+    }
+
+    /** Is this phone protected? One green tile, amber when something needs a look. */
+    static LinearLayout safeCard(Activity a, Status s) {
+        boolean wait = s.lines.isEmpty(), ok = s.problems == 0 && !wait;
+        int fill = wait ? Ui.CARD : ok ? Ui.SAFE : Ui.WARN_TINT, ink = ok ? Ui.ON_SAFE : Ui.TEXT;
+        LinearLayout c = Ui.card(a);
+        c.setOrientation(LinearLayout.HORIZONTAL);
+        c.setGravity(Gravity.CENTER_VERTICAL);
+        c.setBackground(Ui.ripple(fill, Ui.radius(a)));
+        c.setPadding(Ui.dp(a, 20), Ui.dp(a, 22), Ui.dp(a, 20), Ui.dp(a, 22));
+        LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(Ui.dp(a, 68), Ui.dp(a, 80));
+        ip.rightMargin = Ui.dp(a, 18);
+        c.addView(new Shield(a, wait ? Ui.ACCENT : ok ? Ui.ON_SAFE : Ui.WARN, fill, ok || wait), ip);
+        LinearLayout tx = Ui.column(a);
+        TextView head = Ui.role(a, wait ? "Checking protection…" : ok ? a.getString(R.string.protection_summary) : "A few things need a look", Tokens.HEADLINE, ink);
+        head.setTypeface(Ui.weight(900));
+        head.setLineSpacing(0, 1f);
+        tx.addView(head);
+        tx.addView(Ui.text(a, ok ? "This phone is protected. Filtering stays on." : a.getString(R.string.filtering_stays_on) + ".", 15, ink), Ui.gapTop(a, 4));
+        if (s.when > 0) tx.addView(Ui.text(a, "Checked " + DateUtils.getRelativeTimeSpanString(s.when), 15, ink));
+        c.addView(tx, new LinearLayout.LayoutParams(0, Ui.WRAP, 1));
+        return c;
+    }
+
+    /** Thurea's shield in the tile's own two colours: a tick, or "!" when something needs a look. */
+    static final class Shield extends View {
+        private final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final int fill, mark;
+        private final boolean ok;
+
+        Shield(Context c, int fill, int mark, boolean ok) { super(c); this.fill = fill; this.mark = mark; this.ok = ok; }
+
+        @Override protected void onDraw(android.graphics.Canvas c) {
+            float k = Math.min(getWidth() / 46f, getHeight() / 55f);
+            c.translate((getWidth() - 46 * k) / 2 - 31 * k, (getHeight() - 55 * k) / 2 - 27 * k);
+            c.scale(k, k);
+            android.graphics.Path s = new android.graphics.Path();        // the logo's outline, in its own coordinates
+            s.moveTo(54, 27); s.lineTo(77, 35.5f); s.lineTo(77, 52); s.cubicTo(77, 66.5f, 67.5f, 76.5f, 54, 82);
+            s.cubicTo(40.5f, 76.5f, 31, 66.5f, 31, 52); s.lineTo(31, 35.5f); s.close();
+            p.setStyle(android.graphics.Paint.Style.FILL); p.setColor(fill);
+            c.drawPath(s, p);
+            android.graphics.Path m = new android.graphics.Path();
+            if (ok) { m.moveTo(43.5f, 54.5f); m.lineTo(51, 62); m.lineTo(65, 47); }
+            else { m.moveTo(54, 42); m.lineTo(54, 56); m.moveTo(54, 66); m.lineTo(54, 66.1f); }
+            p.setStyle(android.graphics.Paint.Style.STROKE); p.setColor(mark); p.setStrokeWidth(5.6f);
+            p.setStrokeCap(android.graphics.Paint.Cap.ROUND); p.setStrokeJoin(android.graphics.Paint.Join.ROUND);
+            c.drawPath(m, p);
+        }
     }
 
     private String pinSummary() {
         List<String> p = new ArrayList<>();
         for (String app : Pins.APPS)
             if (Pins.isPinned(this, app)) p.add(Pins.label(app) + " " + Pins.prefs(this).getString(app + ".version", ""));
-        for (String app : Pins.APPS) if (!Pins.busy(this) && Pins.problem(this, app) != null) return "! Needs repair — tap to fix";
+        for (String app : Pins.APPS) if (!Pins.busy(this) && Pins.problem(this, app) != null) return "Needs repair. Tap to fix.";
         Progress.Now now = Progress.now();
-        if (now.app != null) return (Builds.ours(this, now.app) ? "Updating " : "Making ad-free ") + Pins.label(now.app) + " · " + now.percent + "%";
+        if (now.app != null) return (Builds.ours(this, now.app) ? "Updating " : "Making ad-free ") + Pins.label(now.app) + ", " + now.percent + "%";
         for (String app : Pins.APPS) if (!Builds.readyVersion(this, app).isEmpty()) return Pins.label(app) + " " + Builds.readyVersion(this, app) + " is ready to install";
-        return p.isEmpty() ? "Ad-free YouTube, YT Music & Twitch" : String.join(" · ", p);
+        return p.isEmpty() ? "Ad-free YouTube, YT Music and Twitch" : String.join(", ", p);
     }
 
     // ── Last protection check, shared with the Status page ──

@@ -1,9 +1,10 @@
 # Thurea's visual hierarchy (Bend): one type scale, spacing and shape set for every app.
 #
 # Two shape families share the same roles:
-#   0 standard   — the calm default: a 1.15 type ratio on a 15 px body, 16 px cards.
-#   1 expressive — Material You Expressive: a 1.2 ratio on a 16 px body, heavier headings,
-#                  rounder shapes (×7/4) and taller touch targets.
+#   0 standard   — the friendly default: a 1.2 type ratio on a 16 px body, heavy rounded
+#                  headings and 28 px tiles.
+#   1 expressive — Material You Expressive: the same ratio on a 17 px body, heavier headings,
+#                  rounder shapes (×5/4) and taller touch targets.
 #
 # Every number is computed here, from the ratio, the body size and each role's step on the
 # scale; design/generate.py turns the list into CSS (the Thurea window, the extension) and
@@ -13,22 +14,13 @@
 
 # ── The scale ──
 def ratio_num(f):
-  if f == 0:
-    return 23
-  else:
-    return 6
+  return 6
 
 def ratio_den(f):
-  if f == 0:
-    return 20
-  else:
-    return 5
+  return 5
 
 def body(f):
-  if f == 0:
-    return 15
-  else:
-    return 16
+  return 16 + f
 
 # Steps on the scale: display, headline, title, body, label, caption.
 def step(r):
@@ -97,12 +89,12 @@ def weight(f, r):
   if r == 3:
     return 400
   elif r > 3:
-    return 600 + f * 50
+    return 700 + f * 50
   else:
-    return 550 + step(r) * 50 + f * 50
+    return 650 + step(r) * 50 + f * 50
 
 # Tracking in thousandths of an em, offset by 1000 (Bend numbers are unsigned):
-# big type pulls in, the small uppercase caption opens up.
+# big type pulls in, small type is set as it is (sentence case, never spaced capitals).
 def tracking(r):
   switch r:
     case 0:
@@ -111,12 +103,8 @@ def tracking(r):
       return 1000 - 16
     case 2:
       return 1000 - 8
-    case 3:
-      return 1000
-    case 4:
-      return 1000 + 4
     case _:
-      return 1000 + 70
+      return 1000
 
 # ── Shapes and space, on a 2 px grid ──
 # card radius, control radius, icon tile radius, button height, touch row height,
@@ -124,17 +112,17 @@ def tracking(r):
 def shape_std(i):
   switch i:
     case 0:
-      return 16
+      return 28
     case 1:
-      return 10
+      return 18
     case 2:
-      return 12
+      return 22
     case 3:
-      return 36
+      return 40
     case 4:
-      return 64
+      return 72
     case 5:
-      return 20
+      return 22
     case _:
       return 34
 
@@ -146,7 +134,7 @@ def shape(f, i):
   if f == 0:
     return s
   elif i < 3:
-    return even((s * 7 + 2) / 4)
+    return even((s * 5 + 2) / 4)
   else:
     return even((s * 6 + 2) / 5)
 
