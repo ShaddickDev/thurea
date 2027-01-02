@@ -204,7 +204,7 @@ public class PageActivity extends Activity {
             c.addView(Ui.step(this, "1", "Tap Add a buddy and type their name."), Ui.gapTop(this, 14));
             c.addView(Ui.step(this, "2", "Share the message Thurea makes."));
             c.addView(Ui.step(this, "3", "They install Thurea like any app and paste that message. Their phone is not reset."));
-            if (joined) c.addView(Ui.button(this, "Add a buddy", true, Ui.ACCENT, add), Ui.gapTop(this, 8));
+            if (joined) c.addView(Ui.button(this, "Add a buddy", true, Ui.ACCENT, add), Ui.gapTop(this, 16));
             else c.addView(Ui.text(this, "To have a buddy, set this phone up with Thurea on a computer first (Phones). You can still be someone else's buddy below.", 15, Ui.TEXT), Ui.gapTop(this, 12));
             col.addView(c);
         } else {
@@ -799,6 +799,7 @@ public class PageActivity extends Activity {
         final String[] chosen = { Accounts.SERVICES[0].id };
         LinearLayout pick = new LinearLayout(this);
         pick.setOrientation(LinearLayout.HORIZONTAL);
+        pick.setBaselineAligned(false);
         List<android.widget.Button> chips = new ArrayList<>();
         EditText site = field("https://site.example/login", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         site.setVisibility(View.GONE);
@@ -808,6 +809,8 @@ public class PageActivity extends Activity {
         for (String[] ch : choices) {
             android.widget.Button b = Ui.button(this, ch[1], false, Ui.ACCENT, () -> {});
             b.setPadding(Ui.dp(this, 4), 0, Ui.dp(this, 4), 0);
+            b.setMaxLines(1);
+            b.setAutoSizeTextTypeUniformWithConfiguration(10, 15, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
             b.setOnClickListener(v -> {
                 chosen[0] = ch[0];
                 for (android.widget.Button o : chips) o.setAlpha(o == v ? 1f : 0.5f);
@@ -1183,7 +1186,7 @@ public class PageActivity extends Activity {
             h.addView(Ui.text(this, "This lets Thurea hide ads and block searches in apps. Android asks you to switch it on.", 15, Ui.MUTED), Ui.gapTop(this, 8));
             h.addView(Ui.step(this, "1", "Tap the button below."), Ui.gapTop(this, 12));
             h.addView(Ui.step(this, "2", "Open Installed apps (or Downloaded apps) → Thurea helper → On → Allow."));
-            h.addView(Ui.text(this, "If the switch is greyed out: Settings → Apps → Thurea → ⋮ → Allow restricted settings, then try again.", 14, Ui.MUTED), Ui.gapTop(this, 4));
+            h.addView(Ui.text(this, "If the switch is greyed out: Settings → Apps → Thurea → ⋮ → Allow restricted settings, then try again.", 14, Ui.MUTED), Ui.gapTop(this, 12));
             LinearLayout.LayoutParams blp = Ui.gapTop(this, 12);
             blp.width = Ui.MATCH;
             h.addView(Ui.button(this, "Open accessibility settings", true, Ui.ACCENT, () -> Setup.openHelperSettings(this)), blp);
