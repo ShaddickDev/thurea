@@ -484,7 +484,7 @@ public class HelperService extends AccessibilityService {
         h.postDelayed(() -> {
             try {
                 android.app.ActivityManager am = (android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE);
-                if (am != null) am.killBackgroundProcesses(pkg);
+                if (am != null && !CHROME.equals(pkg)) am.killBackgroundProcesses(pkg);   // Chrome: see startAfresh
             } catch (Exception ignored) {}
             if (startAfresh(pkg) && toRestart().remove(pkg))
                 blockedPrefs().edit().putStringSet("apps", new java.util.HashSet<>(toRestart())).apply();
@@ -521,11 +521,16 @@ public class HelperService extends AccessibilityService {
     /** Opens the app at its first screen, everything it had open closed. */
     private boolean startAfresh(String pkg) {
         try {
-            android.content.Intent i = getPackageManager().getLaunchIntentForPackage(pkg);
-            if (i == null && CHROME.equals(pkg)) {
-                i = new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://www.google.com/")).setPackage(pkg);
-                i.putExtra(android.provider.Browser.EXTRA_APPLICATION_ID, pkg);
+            if (CHROME.equals(pkg)) {
+                // Chrome brings its tabs back by itself, the blocked search too: load Google in the
+                // open tab instead (its own name as the sender means "this tab").
+                android.content.Intent g = new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://www.google.com/")).setPackage(pkg);
+                g.putExtra(android.provider.Browser.EXTRA_APPLICATION_ID, pkg);
+                g.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(g);
+                return true;
             }
+            android.content.Intent i = getPackageManager().getLaunchIntentForPackage(pkg);
             if (i == null) return false;
             i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK
                 | android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP);
