@@ -7,31 +7,26 @@
 <style>
   /* The popup is for the page you're on. Everything that applies everywhere is in Settings. */
   html { overflow-x: hidden; }
-  body { width: 400px; padding: 14px 14px 16px; font-size: 14px; line-height: 20px; }
-  header { padding: 18px 16px 16px; margin: 0 0 12px; border-radius: calc(var(--radius) + 4px); background: linear-gradient(160deg, var(--good-soft), var(--card) 70%); border: 1px solid var(--line); box-shadow: 0 12px 32px #00000018; }
-  .status-note { margin: 0 0 14px; padding: 10px 14px; border-radius: 999px; background: var(--good-soft); color: var(--good); font-size: 13px; font-weight: 650; text-align: center; }
-  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: var(--caption-tracking); font-weight: var(--caption-weight); color: var(--faint); margin: 18px 0 8px; }
+  body { width: 400px; padding: 12px 12px 14px; font-size: 15px; line-height: 21px; }
+  h2 { font-size: 17px; line-height: 22px; font-weight: 800; margin: 20px 4px 8px; }
   .panel > h2:first-child { margin-top: 0; }
-  .card { padding: 8px 16px; }
+  .card { padding: 6px 18px; }
   .card + .card { margin-top: 10px; }
-  .row { padding: 12px 0; }
-  .row .help { font-size: 12px; line-height: 17px; }
+  .row { padding: 10px 0; }
+  .row .help { font-size: 13px; line-height: 17px; }
   .full { width: 100%; }
 
   /* Header: protection first, large, then the rest of the popup. */
-  header { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
-  .hero-top { display: flex; align-items: center; width: 100%; gap: 12px; }
-  .hero-top .grow { flex: 1; }
-  header h1 { font-size: 22px; line-height: 28px; font-weight: var(--display-weight); letter-spacing: var(--title-tracking); }
-  header h1.bad { color: var(--warn); }
-  #line { color: var(--muted); font-size: 13px; line-height: 18px; margin-top: 2px; }
-  #line.bad { color: var(--warn); }
-  header .gear { width: 40px; height: 40px; padding: 0; font-size: 18px; margin-left: auto; }
+  header { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 4px 16px; padding: 20px 14px 20px 20px; margin: 0 0 12px; }
+  header h1 { font-size: 23px; line-height: 27px; font-weight: 900; letter-spacing: -.02em; }
+  #line { font-size: 14px; line-height: 19px; margin-top: 3px; font-weight: 600; }
+  header .gear { width: 40px; height: 40px; padding: 0; background: none; color: inherit; align-self: start; }
+  header .gear:hover { background: color-mix(in srgb, currentColor 16%, transparent); }
+  #protectNote { margin: 0 4px 12px; color: var(--muted); font-size: 13px; }
   /* The logo draws itself: outline 0–0.9s, fill 0.75–1.15s, check 1.05–1.4s. */
-  .mark { flex: none; }
-  .mark .o { fill: none; stroke: #8cc8ff; stroke-width: 2.6; stroke-linejoin: round; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; }
+  .mark .o { fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linejoin: round; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; }
   .mark .f { opacity: 0; }
-  .mark .c { fill: none; stroke: #111318; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; }
+  .mark .c { stroke-dasharray: 1; stroke-dashoffset: 1; }
   .mark.play .o { animation: draw .9s cubic-bezier(.23,1,.32,1) forwards; }
   .mark.play .f { animation: fade .4s .75s linear forwards; }
   .mark.play .c { animation: draw .35s 1.05s cubic-bezier(.23,1,.32,1) forwards; }
@@ -39,45 +34,43 @@
   @keyframes draw { to { stroke-dashoffset: 0; } }
   @keyframes fade { to { opacity: 1; } }
 
-  .banner { display: flex; gap: 10px; align-items: center; padding: 9px 12px; border-radius: var(--tile); margin-bottom: 10px; font-size: 12px; line-height: 17px; }
-  .banner.family { background: color-mix(in srgb, var(--accent) 14%, var(--card)); }
-  .banner.warn { background: var(--card); color: var(--text); border: 1px solid var(--line); }
-  .banner.warn b { color: var(--warn); }
-  .banner b { display: block; font-size: 13px; }
+  .banner { display: flex; gap: 12px; align-items: center; padding: 14px 18px; border-radius: var(--tile); margin-bottom: 12px; font-size: 14px; line-height: 19px; }
+  .banner.family { background: #bce1fb; color: #0b3350; }
+  .banner.warn { background: var(--warn-soft); }
+  .banner b { display: block; font-size: 15px; }
 
-  .tabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; margin: 0 0 12px; background: var(--card); border: 1px solid var(--line); border-radius: var(--control); padding: 3px; }
-  .tabs button { min-height: 30px; padding: 4px 2px; font-size: 12px; background: none; border-radius: calc(var(--control) - 3px); color: var(--muted); }
-  .tabs button:hover { background: var(--raised); color: var(--text); }
-  .tabs button[aria-selected="true"] { background: var(--accent); color: var(--on-accent); }
+  .tabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; margin: 0 0 12px; background: var(--card); border-radius: 999px; padding: 5px; }
+  .tabs button { padding: 4px 2px; background: none; }
+  .tabs button:hover { background: var(--raised); }
+  .tabs button[aria-selected="true"] { background: var(--text); color: var(--bg); }
 
   /* This site */
   .site-head { display: flex; align-items: center; gap: 10px; padding: 12px 0 10px; }
-  .site-head img { width: 20px; height: 20px; border-radius: 4px; }
-  .site-head .name { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px 0 12px; border-top: 1px solid var(--line); }
-  .stat b { display: block; font-size: 20px; line-height: 24px; font-variant-numeric: tabular-nums; }
-  .stat span { color: var(--muted); font-size: 11px; }
+  .site-head img { width: 20px; height: 20px; border-radius: 8px; }
+  .site-head .name { flex: 1; min-width: 0; font-size: 18px; line-height: 24px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 6px 0 14px; }
+  .stat b { display: block; font-size: 30px; line-height: 34px; font-weight: 900; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .stat span { color: var(--muted); font-size: 13px; }
   .tools { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-  .kbd { opacity: .6; font-size: 11px; font-weight: 400; }
-  .hide-item { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); margin: 4px 0; }
+  .kbd { opacity: .6; font-size: 13px; font-weight: 400; }
+  .hide-item { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); margin: 4px 0; }
   .hide-item code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .blk { display: flex; justify-content: space-between; gap: 6px; font-size: 11px; color: var(--muted); margin: 4px 0; }
+  .blk { display: flex; justify-content: space-between; gap: 6px; font-size: 13px; color: var(--muted); margin: 4px 0; }
   .blk b { color: var(--text); font-weight: 500; }
   .blk span:last-child { color: var(--faint); white-space: nowrap; }
   .us { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; }
   .us span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  details.more summary { cursor: pointer; list-style: none; padding: 9px 0; color: var(--muted); font-size: 12px; display: flex; justify-content: space-between; }
+  details.more summary { cursor: pointer; list-style: none; padding: 11px 0; font-weight: 750; display: flex; justify-content: space-between; }
   details.more summary::-webkit-details-marker { display: none; }
   details.more summary::after { content: "▾"; transition: transform .2s var(--ease); }
   details.more[open] summary::after { transform: rotate(180deg); }
   details.more[open] { padding-bottom: 8px; }
 
   /* Thurea on this computer */
-  .eyebrow { color: var(--accent); margin-top: 10px; }
-  #verse-text { font-family: Georgia, serif; font-style: italic; font-size: 14px; margin: 6px 0 4px; line-height: 1.4; }
-  #verse-ref { text-align: right; color: var(--muted); font-size: 11px; padding-bottom: 10px; }
-  .actions { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 6px; padding: 10px 0; }
-  .actions button { padding: 6px 4px; font-size: 12px; }
+  #verse-text { font-size: 16px; line-height: 1.45; font-weight: 650; margin: 10px 0 4px; }
+  #verse-ref { color: var(--muted); font-size: 13px; padding-bottom: 8px; }
+  .actions { display: grid; grid-template-columns: 1.5fr 1fr 1.1fr; gap: 6px; padding: 10px 0; }
+  .actions button { padding: 6px 4px; font-size: 14px; }
   #actionNote:empty { display: none; }
   #actionNote { padding-bottom: 8px; }
   .acct { display: flex; align-items: center; gap: 6px; padding: 6px 0; }
@@ -85,17 +78,17 @@
 
   /* Video */
   .qgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 8px 0; }
-  .qgrid button { padding: 6px 4px; font-size: 12px; }
+  .qgrid button { padding: 6px 4px; font-size: 14px; }
   .qgrid .empty { grid-column: 1 / -1; }
   .media { display: flex; align-items: center; gap: 8px; padding: 8px; background: var(--raised); border-radius: var(--control); margin-bottom: 6px; }
   .media .info { flex: 1; min-width: 0; }
-  .media .tag { display: inline-block; font-size: 10px; font-weight: 700; padding: 1px 5px; border-radius: 4px; background: var(--raised-hi); margin-right: 4px; }
+  .media .tag { display: inline-block; font-size: 12px; font-weight: 700; padding: 1px 5px; border-radius: 8px; background: var(--raised-hi); margin-right: 4px; }
   .media .tag.hls { background: var(--accent); color: var(--on-accent); }
   .media .tag.q { background: var(--good-soft); color: var(--good); }
-  .media .url { font-size: 11px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .job { background: var(--raised); border-radius: var(--control); padding: 7px 8px; margin-top: 6px; font-size: 12px; }
+  .media .url { font-size: 13px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .job { background: var(--raised); border-radius: var(--control); padding: 7px 8px; margin-top: 6px; font-size: 13px; }
   .job .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .job .s { color: var(--muted); font-size: 11px; margin-top: 3px; }
+  .job .s { color: var(--muted); font-size: 13px; margin-top: 3px; }
   .job .s.err { color: var(--bad); }
   .job .s.done { color: var(--good); }
   .pbar { height: 4px; background: var(--raised-hi); border-radius: 2px; margin-top: 5px; overflow: hidden; }
@@ -104,42 +97,38 @@
   .card > .sub:first-child { margin-top: 10px; }
 
   /* Sound */
-  .mix { padding: 8px 0 6px; border-top: 1px solid var(--line); }
-  .mix:first-child { border-top: 0; }
-  .mix-head { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+  .mix { padding: 10px 0 8px; }
+  .mix-head { display: flex; align-items: center; gap: 6px; font-size: 13px; }
   .mix-head img { width: 14px; height: 14px; flex: none; }
   .mix-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .mix-head .here { font-size: 10px; color: var(--accent); font-weight: 600; text-transform: uppercase; }
+  .mix-head .here { font-size: 12px; color: var(--accent); font-weight: 800; }
   .mix-head button { min-height: 24px; padding: 2px 6px; font-size: 13px; background: none; }
   .mix-head button:hover { background: var(--raised); }
   .mix-ctl { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
   .mix-ctl input { flex: 1; accent-color: var(--accent); }
   .mix-ctl input.boost { accent-color: var(--warn); }
-  .mix-val { width: 38px; text-align: right; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
-  .mix-warn { font-size: 11px; color: var(--warn); margin-top: 2px; }
+  .mix-val { width: 38px; text-align: right; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .mix-warn { font-size: 13px; color: var(--warn); margin-top: 2px; }
   .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
 
-  footer { display: flex; gap: 8px; margin-top: 16px; }
-  footer button { flex: 1; min-height: 42px; }
+  footer { display: grid; grid-template-columns: 1.35fr 1fr; gap: 8px; margin-top: 14px; }
+  footer button { min-height: 46px; padding: 0 10px; font-size: 14px; flex-wrap: wrap; gap: 0 6px; }
   footer #settingsBtn { background: var(--accent); color: var(--on-accent); }
 </style>
 </head>
 <body data-page="popup">
-  <header>
-    <div class="hero-top">
-      <svg class="mark" id="mark" width="56" height="56" viewBox="26 26.5 56 56" aria-hidden="true">
-        <defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="31" y1="27" x2="77" y2="82"><stop offset="0" stop-color="#A9D8FF"/><stop offset="1" stop-color="#4F86E0"/></linearGradient></defs>
-        <path class="f" d="M54,27 L77,35.5 V52 C77,66.5 67.5,76.5 54,82 C40.5,76.5 31,66.5 31,52 V35.5 Z" fill="url(#g)"/>
-        <path class="o" pathLength="1" d="M54,27 L77,35.5 V52 C77,66.5 67.5,76.5 54,82 C40.5,76.5 31,66.5 31,52 V35.5 Z"/>
-        <path class="c" pathLength="1" d="M43.5,54.5 L51,62 L65,47"/>
-      </svg>
-      <div class="grow"></div>
-      <button class="gear quiet" id="openSettings" title="Settings" aria-label="Settings">⚙</button>
-    </div>
-    <h1 id="title">Thurea is protecting this browser</h1>
-    <div id="line" role="status">Ads, trackers and harmful sites are blocked.</div>
+  <header class="safe" id="safe">
+    <svg class="mark shield" id="mark" width="62" height="70" viewBox="29 25 50 59" aria-hidden="true">
+      <path class="f" d="M54,27 L77,35.5 V52 C77,66.5 67.5,76.5 54,82 C40.5,76.5 31,66.5 31,52 V35.5 Z"/>
+      <path class="o" pathLength="1" d="M54,27 L77,35.5 V52 C77,66.5 67.5,76.5 54,82 C40.5,76.5 31,66.5 31,52 V35.5 Z"/>
+      <path class="c ok" pathLength="1" d="M43.5,54.5 L51,62 L65,47"/>
+      <path class="c no" pathLength="1" d="M54,42 V56"/><path class="c no" pathLength="1" d="M54,66 V66.1"/>
+    </svg>
+    <div><h1 id="title">All safe here</h1>
+      <div id="line" role="status">Ads, trackers and harmful sites are blocked.</div></div>
+    <button class="gear" id="openSettings" title="Settings" aria-label="Settings"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg></button>
   </header>
-  <div class="status-note" id="protectNote">Filtering stays on. This popup cannot switch it off.</div>
+  <div id="protectNote">Filtering stays on. This popup cannot switch it off.</div>
 
   <div class="banner family" id="familyBanner" hidden>
     <img src="icons/thurea.svg" alt="" width="22" height="22">
@@ -209,7 +198,6 @@
       <h2>Thurea on this computer</h2>
       <div class="card">
         <div id="verse" hidden>
-          <div class="eyebrow">Verse of the day</div>
           <div id="verse-text"></div>
           <div id="verse-ref"></div>
         </div>
@@ -246,7 +234,7 @@
         <div id="list"><div class="empty">Looking…</div></div>
       </section>
 
-      <div class="sub">Downloads <a href="#" id="dlOpenThurea" style="float:right;text-transform:none;letter-spacing:0">Open in Thurea ↗</a></div>
+      <div class="sub">Downloads <a href="#" id="dlOpenThurea" style="float:right">Open in Thurea ↗</a></div>
       <div id="dlJobs" style="padding-bottom:10px"><div class="empty">No downloads yet.</div></div>
     </div>
     <div class="empty" id="dlNone" hidden>Open a page with a video to download it.</div>
