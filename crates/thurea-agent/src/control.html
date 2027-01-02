@@ -74,14 +74,14 @@
   html { -webkit-text-size-adjust: 100%; }
   body { margin: 0; background: var(--bg); color: var(--text); font: var(--body-weight) var(--body-size)/var(--body-line) var(--font); transition: background-color .3s var(--ease), color .3s var(--ease); }
   svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
-  .wrap { max-width: 880px; margin: 0 auto; padding: 0 20px; }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 0 28px; }
 
   /* Top bar and navigation */
   .top { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
-  .brand { display: flex; align-items: center; gap: 12px; padding: 16px 0 10px; }
-  .mark { width: 36px; height: 36px; display: grid; place-items: center; flex: none; }
-  .mark svg { width: 36px; height: 36px; stroke: none; }
-  .brand h1 { margin: 0; font-size: var(--title-size); font-weight: var(--title-weight); letter-spacing: var(--title-tracking); line-height: 1.25; }
+  .brand { display: flex; align-items: center; gap: 14px; padding: 20px 0 12px; }
+  .mark { width: 44px; height: 44px; display: grid; place-items: center; flex: none; }
+  .mark svg { width: 44px; height: 44px; stroke: none; }
+  .brand h1 { margin: 0; font-size: 22px; font-weight: var(--title-weight); letter-spacing: var(--title-tracking); line-height: 1.25; }
   .brand .sub { color: var(--muted); font-size: 13px; line-height: 1.3; }
   .brand .grow { flex: 1; min-width: 0; }
   .conn[hidden] { display: none; }
@@ -96,18 +96,34 @@
   [data-shape="expressive"] nav a[aria-current="page"] { background: var(--accent); color: var(--accent-ink); }
   .badge { background: var(--bad); color: #fff; font-size: 11px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; display: inline-grid; place-items: center; }
 
-  main.wrap { padding-top: 26px; padding-bottom: 70px; }
+  main.wrap { padding-top: 28px; padding-bottom: 80px; }
+  body { background:
+    radial-gradient(980px 460px at 10% -10%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 64%),
+    radial-gradient(720px 380px at 100% 0%, color-mix(in srgb, var(--good) 10%, transparent), transparent 60%),
+    var(--bg); }
+  .protect { display: flex; flex-direction: column; gap: 6px; margin: 0 0 18px; padding: 18px 20px; border-radius: calc(var(--radius) + 4px); background: var(--good-soft); color: var(--good); font-size: 15px; font-weight: 650; }
+  .protect strong { font-size: 22px; line-height: 1.2; letter-spacing: -0.02em; }
+  .protect span { font-weight: 500; }
+  .protect.warn { background: var(--surface); color: var(--text); border: 1px solid var(--line); box-shadow: inset 4px 0 0 var(--warn); }
+  .protect.warn strong { color: var(--warn); }
+  .step { display: grid; grid-template-columns: 40px 1fr; gap: 14px; align-items: start; padding: 16px; margin-top: 10px; border: 1px solid var(--line); border-radius: var(--tile); background: var(--surface); text-align: left; }
+  .step:first-child { margin-top: 0; }
+  .step b { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-size: 16px; }
+  .step p { margin: 0; color: var(--text); font-size: 15.5px; line-height: 1.5; }
+  .erase { margin-top: 16px; padding: 16px 18px; border-radius: var(--radius); background: var(--surface-2); text-align: left; }
+  .erase h3 { margin: 0 0 8px; font-size: 16px; }
+  .erase p { margin: 6px 0; color: var(--muted); font-size: 14.5px; line-height: 1.5; }
   .kid .split button { padding: 6px 11px; }
   .page-head { margin: 6px 4px 22px; }
   .page-head h1 { margin: 0; font-size: var(--display-size); line-height: var(--display-line); font-weight: var(--display-weight); letter-spacing: var(--display-tracking); }
   .page-head p { margin: 6px 0 0; color: var(--muted); font-size: var(--body-size); }
   h2 { font-size: var(--caption-size); letter-spacing: var(--caption-tracking); text-transform: uppercase; color: var(--muted); margin: var(--gap) 4px 10px; font-weight: var(--caption-weight); display: flex; align-items: center; gap: 8px; }
   h2:first-child, .page-head + h2 { margin-top: 4px; }
-  .card { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); border: 1px solid var(--line); transition: background-color .3s var(--ease), border-color .3s var(--ease); }
+  .card { background: var(--surface); border-radius: calc(var(--radius) + 2px); box-shadow: var(--shadow); border: 1px solid var(--line); transition: background-color .3s var(--ease), border-color .3s var(--ease); }
   [data-shape="expressive"] .card { border-color: transparent; }
   .pad { padding: calc(var(--pad) - 2px) var(--pad); }
   .list > .row + .row { border-top: 1px solid var(--line); }
-  .row { display: flex; align-items: center; gap: 14px; padding: 14px var(--pad); min-height: var(--row); }
+  .row { display: flex; align-items: center; gap: 16px; padding: 16px calc(var(--pad) + 2px); min-height: calc(var(--row) + 6px); }
   .row.indent { padding-left: 56px; }
   .row .main { flex: 1; min-width: 0; }
   .row .title { font-weight: 600; overflow-wrap: anywhere; }
@@ -119,7 +135,7 @@
   .actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; align-items: center; }
   @media (max-width: 620px) { .row { flex-wrap: wrap; } .row .actions { width: 100%; justify-content: flex-start; padding-left: 52px; } .row.indent .actions { padding-left: 0; } }
 
-  button, .btn { font: inherit; font-weight: var(--label-weight); font-size: 13.5px; border: 1px solid var(--line); border-radius: 999px; padding: 0 16px; min-height: var(--button); cursor: pointer; background: var(--surface); color: var(--text); display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap;
+  button, .btn { font: inherit; font-weight: var(--label-weight); font-size: 14.5px; border: 1px solid var(--line); border-radius: 999px; padding: 0 18px; min-height: calc(var(--button) + 6px); cursor: pointer; background: var(--surface); color: var(--text); display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap;
     transition: transform .35s var(--spring), background-color .2s var(--ease), border-radius .35s var(--spring), filter .2s; }
   button:active:not(:disabled) { transform: scale(.96); }
   [data-shape="expressive"] button { font-size: 14.5px; padding: 0 20px; }
@@ -187,8 +203,9 @@
   .setup h3 { font-size: var(--headline-size); line-height: var(--headline-line); font-weight: var(--headline-weight); margin: 4px 0 8px; letter-spacing: var(--headline-tracking); }
   .steps { margin: 14px 0 0; padding-left: 20px; color: var(--muted); }
   .steps li { margin: 6px 0; }
-  .banner { display: flex; gap: 12px; align-items: center; padding: 12px 16px; border-radius: 12px; background: var(--warn-soft); color: var(--warn); font-weight: 600; font-size: 14px; margin-bottom: 16px; }
-  .split { display: flex; gap: 8px; flex-wrap: wrap; }
+  .banner { display: flex; gap: 12px; align-items: center; padding: 14px 16px; border-radius: var(--tile); background: var(--surface); color: var(--text); border: 1px solid var(--line); box-shadow: inset 4px 0 0 var(--warn); font-weight: 600; font-size: 14px; margin-bottom: 16px; }
+  .split { display: flex; gap: 10px; flex-wrap: wrap; }
+  .split button { min-height: 46px; }
 
   #toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px) scale(.96); opacity: 0; pointer-events: none; transition: opacity .2s var(--ease), transform .4s var(--spring);
     background: var(--toast); color: var(--toast-ink); padding: 12px 18px 12px 14px; border-radius: var(--control); max-width: min(560px, 92vw); box-shadow: 0 10px 30px #0004; z-index: 20; font-size: 14px; font-weight: 500; display: flex; gap: 10px; align-items: center; }
@@ -203,13 +220,13 @@
   dialog .foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
   /* Home: the logo draws itself (outline 0–0.9s, fill 0.75–1.15s, check 1.05–1.4s), the same
      timeline as on Android and Windows. */
-  .hello { display: flex; align-items: center; gap: 22px; padding: 26px 28px; margin: 4px 0 0; flex-wrap: wrap; }
+  .hello { display: flex; align-items: center; gap: 24px; padding: 32px 32px; margin: 0; flex-wrap: wrap; border-radius: calc(var(--radius) + 8px); }
   .hello .grow { flex: 1; min-width: 220px; }
-  .hello .big { margin: 0; font-size: var(--display-size); font-weight: var(--display-weight); letter-spacing: var(--display-tracking); line-height: var(--display-line); }
-  .hello .line { color: var(--muted); margin-top: 6px; font-size: 14.5px; }
-  .hello .line.bad { color: var(--bad); font-weight: 600; }
-  .hello.ok { background: linear-gradient(135deg, var(--good-soft), var(--surface) 70%); }
-  .hello.warn { background: linear-gradient(135deg, var(--warn-soft), var(--surface) 70%); }
+  .hello .big { margin: 0; font-size: 32px; font-weight: var(--display-weight); letter-spacing: var(--display-tracking); line-height: 1.15; }
+  .hello .line { color: var(--muted); margin-top: 8px; font-size: 15.5px; line-height: 1.45; }
+  .hello .line.bad { color: var(--warn); font-weight: 600; }
+  .hello.ok { background: linear-gradient(145deg, var(--good-soft), var(--surface) 68%); }
+  .hello.warn { background: var(--surface); box-shadow: inset 5px 0 0 var(--warn), var(--shadow); }
   .verse { margin-top: 14px; }
   .logo .o { fill: none; stroke: #8cc8ff; stroke-width: 2.6; stroke-linejoin: round; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; }
   .logo .f { opacity: 0; }
@@ -225,7 +242,7 @@
   a.row { color: inherit; text-decoration: none; }
   .qr { background: #fff; border-radius: 22px; display: inline-block; margin: 10px 0; box-shadow: 0 0 0 1px var(--line), 0 10px 30px rgba(0,0,0,.18); }
   .qr:empty, .qr[hidden] { display: none; }
-  .phone-steps { text-align: left; max-width: 620px; margin: 14px auto 0; }
+  .phone-steps { text-align: left; max-width: 640px; margin: 18px auto 0; }
   .qr svg { display: block; width: min(300px, 76vw); height: auto; stroke: none; }
   .choice { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 14px; margin-top: 16px; }
   .choice .card { padding: 18px; display: flex; flex-direction: column; gap: 10px; }
@@ -467,11 +484,11 @@ function render() {
   if (!["phone", "newphone"].includes(r)) phoneStop();
 
   const head = (title, sub) => h("div.page-head", h("h1", title), sub ? h("p", sub) : null);
-  if (r === "home") { app.replaceChildren(...homePage(s, hm)); return; }
+  if (r === "home") { app.replaceChildren(protectStrip(hm), ...homePage(s, hm)); return; }
   if (r === "downloads") { app.replaceChildren(head("Downloads", "Save a video or its sound, from YouTube and most sites."), ...downloadsPage()); return; }
-  if (r === "phone" || r === "newphone") { app.replaceChildren(head("Set up a phone", "Put Thurea on an Android phone with one QR scan."), ...phonePage(r === "newphone" ? "reset" : "keep")); return; }
+  if (r === "phone" || r === "newphone") { app.replaceChildren(protectStrip(hm), head("Set up a phone", "Start with a phone you already use. Nothing is erased on that path. Filtering stays on, and the phone can't switch it off."), ...phonePage(r === "newphone" ? "reset" : "keep")); return; }
   if (r === "settings") { app.replaceChildren(head("Settings"), ...settingsPage(s, hm, setup)); return; }
-  if (r === "buddy") { app.replaceChildren(head("Buddy", "Someone you trust hears when something happens. Never what you looked at."), ...buddyPage(s)); return; }
+  if (r === "buddy") { app.replaceChildren(protectStrip(hm), head("Buddy", "One short path. Someone you trust hears when something happens. Never what you looked at. Nothing is reset."), ...buddyPage(s)); return; }
   if (r.startsWith("preview/")) { app.replaceChildren(head("Preview", "What the Family page shows a computer that isn't set up yet. Nothing here is saved."), ...previewPage(r.slice(8))); return; }
   if (setup) { app.replaceChildren(setupPage(s, hm)); return; }
   const famSub = () => { const k = Object.keys(s.children || {}).length; return `${k} ${k === 1 ? "child" : "children"} · parents: ${(s.parents || []).join(", ")}`; };
@@ -489,22 +506,32 @@ function logo(animate) {
   const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   s.setAttribute("viewBox", "26 26.5 56 56"); s.setAttribute("aria-hidden", "true");
   s.setAttribute("class", "logo " + (animate ? "play" : "done"));
-  s.style.cssText = "width:72px;height:72px;flex:none";
+  s.style.cssText = "width:96px;height:96px;flex:none";
   s.innerHTML = LOGO; // constant markup only
   return s;
+}
+function protectStrip(hm) {
+  const st = (hm && hm.status) || {};
+  const ok = st.state === "ok";
+  const title = ok ? "Protected" : st.state === "unknown" ? "Not running" : "Needs a look";
+  const text = ok ? "This computer is protected. Filtering stays on."
+    : st.state === "degraded" ? "Protection needs a look. Filtering stays on wherever it can."
+    : st.state === "unknown" ? "Thurea isn't running yet."
+    : "Checking whether this computer is protected…";
+  return h("div.protect" + (ok ? "" : ".warn"), { role: "status" }, h("strong", title), h("span", text));
 }
 function homePage(s, hm) {
   const st = hm.status || {}, v = hm.verse || {}, p = hm.prefs || {};
   const ok = st.state === "ok";
   const animate = !played && p.animation !== false; played = true;
   // The one thing that matters most comes first and biggest: is this computer protected?
-  const title = ok ? "This computer is protected" : st.state === "degraded" ? "Not fully protected"
+  const title = ok ? "This computer is protected" : st.state === "degraded" ? "Protection needs a look"
     : st.state === "stale" ? "Protection hasn't been checked lately" : st.state === "unknown" ? "Thurea isn't running" : "Checking protection…";
   const mins = Math.round((st.age || 0) / 60);
-  const line = ok ? `Checked ${mins < 1 ? "just now" : mins + " min ago"}. Thurea checks and re-applies by itself every 5 minutes.` : (st.line || "");
+  const line = ok ? `Checked ${mins < 1 ? "just now" : mins + " min ago"}. Thurea checks and puts protection back by itself every 5 minutes.` : (st.line || "");
   const out = [h("div.card.hello" + (ok ? ".ok" : st.state ? ".warn" : ""), logo(animate),
     h("div.grow", h("h1.big", title), h("div.line" + (ok || !line ? "" : ".bad"), { role: "status" }, line)),
-    btn(ok ? "Re-apply now" : "Fix it now", { cls: ok ? "" : "primary", icon: "shield" }, b => apiPost("reapply", {}, b)))];
+    btn(ok ? "Re-apply now" : "Fix it now", { cls: "primary", icon: "shield" }, b => apiPost("reapply", {}, b)))];
   if (p.verses !== false && v.text) out.push(h("div.card.pad.verse", h("div.eyebrow", "Verse of the day"),
     h("div.verse-text", `“${v.text}”`), h("div.muted", { style: "text-align:right;font-size:13px" }, `${v.ref} · ${v.translation || "NIV"}`)));
 
@@ -547,7 +574,15 @@ function buddyPage(s) {
     row("check", "Never what you looked at", "No sites, searches, page titles, screenshots or app lists ever leave your device. You see everything they're told.", null, { tone: "good" }));
   if (!buddies.length) {
     out.push(h("div.card.pad", h("div", { style: "font-weight:600;font-size:17px" }, "It's your choice"),
-      h("p.muted", { style: "margin:6px 0 14px" }, "Thurea never adds a buddy by itself. Pick someone you trust (a friend, your spouse, a pastor) and they'll hear only that something happened, so you can talk."),
+      h("p.muted", { style: "margin:6px 0 14px" }, "Optional. Pick someone you trust. They hear that something happened, never what you looked at."),
+      h("div.phone-steps",
+        h("div.step", h("b", "1"), h("p", "Add their name.")),
+        h("div.step", h("b", "2"), h("p", "Send them the message Thurea makes.")),
+        h("div.step", h("b", "3"), h("p", "They install Thurea like any app and paste that message."))),
+      h("div.erase", h("h3", "What this does"),
+        h("p", "Erased: nothing. Their phone is not reset, and this phone's filtering is unchanged."),
+        h("p", "They hear that something happened, never what you looked at."),
+        h("p", "A buddy phone is not protected by this invite. To protect a phone, use Set up a phone.")),
       btn("Add a buddy", { cls: "primary", icon: "plus" }, () => addBuddy(b))));
     out.push(h("h2", "What a buddy hears"), hearList);
   } else {
@@ -662,13 +697,25 @@ function phonePage(mode) {
   const qr = h("div.qr"), progress = h("p.muted"), note = h("p.muted", { style: "font-size:13px" });
   const wifi = h("input", { type: "checkbox", role: "switch", "aria-label": "Include this computer's Wi-Fi" }); wifi.checked = phoneWifi;
   wifi.addEventListener("change", () => { phoneWifi = wifi.checked; start(); });
+  const step = (n, text) => h("div.step", h("b", n), h("p", text));
   const steps = mode === "keep"
-    ? h("ol.steps.phone-steps", h("li", "On the phone: Settings → About phone → tap Build number 7 times. (Or plug it in by USB with USB debugging on, and skip to step 3.)"),
-        h("li", "Settings → System → Developer options → Wireless debugging: on → Pair device with QR code."),
-        h("li", "Scan this code. Thurea installs over Wi-Fi, signs your accounts out for a moment (Android needs that once), takes charge, then signs you back in. Nothing is erased; you enter passwords on the phone."))
-    : h("ol.steps.phone-steps", h("li", "Start with a new phone, or factory-reset it (this erases it)."),
-        h("li", "On the first Welcome screen, tap the same spot 6 times. A scanner opens."),
-        h("li", "Scan this code. The phone installs Thurea from this computer, and Thurea is in charge before the home screen appears."));
+    ? h("div.phone-steps",
+        step("1", "On the phone, open Settings → About phone, then tap Build number 7 times. Android needs this before it will show the developer tools. Or plug the phone in by USB and skip to step 3."),
+        step("2", "Open Settings → System → Developer options → Wireless debugging → Pair device with QR code. Leave that screen open."),
+        step("3", "Scan this code with the phone. Thurea becomes the phone's owner. Android asks once to sign accounts out; you sign back in on the phone. Filtering then stays on, and the phone cannot switch it off."))
+    : h("div.phone-steps",
+        step("1", "Use a new phone, or reset this one first. A reset is the only path that erases the phone."),
+        step("2", "On the first Welcome screen, tap the same spot 6 times. A scanner opens. That is Android's own setup step."),
+        step("3", "Scan this code. Thurea installs from this computer and becomes the phone's owner before the home screen. Filtering stays on, and it can't be switched off."));
+  const erase = mode === "keep"
+    ? h("div.erase", h("h3", "What this path does"),
+        h("p", "Erased: nothing. Apps, photos, messages and settings stay."),
+        h("p", "Not skipped: Thurea still becomes the phone's owner, and Android's developer steps are still needed."),
+        h("p", "After setup, filtering cannot be switched off from the phone."))
+    : h("div.erase", h("h3", "What this path does"),
+        h("p", "Erased: everything on a phone you reset. Use this only for a new phone, or one you are willing to wipe."),
+        h("p", "Kept: nothing from the old phone, unless you restore it yourself later."),
+        h("p", "Not skipped: Thurea becomes the phone's owner during Android's first setup. Filtering cannot be switched off."));
   let drawn = false, gen = 0;
   async function poll() {
     if (!phoneOn || gen !== phoneGen) return;
@@ -694,9 +741,9 @@ function phonePage(mode) {
   setTimeout(start, 0);
   return [
     h("div.split", { style: "margin-bottom:14px" },
-      btn("Keep my phone", { cls: mode === "keep" ? "primary" : "" }, () => go("phone")),
-      btn("New or reset phone", { cls: mode === "reset" ? "primary" : "" }, () => go("newphone"))),
-    h("div.card.pad", { style: "text-align:center" }, qr, progress, steps,
+      btn("Keep my phone — nothing erased", { cls: mode === "keep" ? "primary" : "" }, () => go("phone")),
+      btn("New or reset phone — this erases it", { cls: mode === "reset" ? "primary" : "" }, () => go("newphone"))),
+    h("div.card.pad", { style: "text-align:center;padding:28px 24px" }, qr, progress, steps, erase,
       mode === "reset" ? h("div", { style: "display:flex;gap:10px;align-items:center;justify-content:center;margin-top:12px" }, h("label.switch", wifi, h("span")), "Include this computer's Wi-Fi in the code") : null, note),
     h("p.muted", { style: "margin:12px 6px 0" }, "Then mark a child's phone in Family → Devices, so their rules and screen time apply.")];
 }

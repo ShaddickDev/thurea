@@ -62,6 +62,7 @@ mod tests {
             ("com.mikandi.vending", "App store"), ("com.nutaku.game", "Game"), ("org.a.b", "Nutaku Store"),
             ("eu.kanade.tachiyomi.extension.all.nhentai", "Tachiyomi: NHentai"), ("com.a.b", "Hentai Reader"),
             ("com.a.b", "P0rn Tube"), ("com.a.b", "Ｐｏｒｎ"), ("com.a.b", "Sexy Girls Live"), ("com.a.b", "XXX Videos"),
+            ("com.sexeducation", "Sex Education"), ("com.dickssportinggoods.android", "DICK'S Sporting Goods"),
             ("com.a.b", "Порно видео"), ("com.freepornplayer", "Player"), ("com.onlyfans.app", "OF"), ("com.a.b", "Escort Porn"),
         ] {
             assert!(adult(p, l), "{p} {l}");
@@ -83,8 +84,8 @@ mod tests {
             ("com.github.libretube", "LibreTube"), ("app.revanced.android.youtube", "YouTube ReVanced"),
             ("com.epicgames.fortnite", "Fortnite"), ("com.spotify.music", "Spotify"), ("org.fdroid.fdroid", "F-Droid"),
             ("com.aurora.store", "Aurora Store"), ("com.x8bit.bitwarden", "Bitwarden"), ("com.popcornflix", "Popcornflix"),
-            ("com.arsenal.fans", "Gooner News"), ("com.joi.app", "JOI"), ("com.xxx.demo", "Demo"), ("com.sexeducation", "Sex Education"),
-            ("com.dickssportinggoods.android", "DICK'S Sporting Goods"), ("com.dicksmith", "Dick Smith"), ("com.unixporn.wall", "UnixPorn Wallpapers"),
+            ("com.arsenal.fans", "Gooner News"), ("com.joi.app", "JOI"), ("com.xxx.demo", "Demo"),
+            ("com.dicksmith", "Dick Smith"), ("com.unixporn.wall", "UnixPorn Wallpapers"),
             ("com.massage.booking", "Massage Near Me"), ("com.analytics.app", "Analytics"), ("com.escort.live", "Escort Live Radar"),
             ("com.cumulus.weather", "Cumulus"), ("eu.kanade.tachiyomi", "Tachiyomi"), ("com.essex.bus", "Essex Bus"),
             ("com.flo.health", "Flo Period Tracker"), ("com.tinder", "Tinder"), ("com.grindrapp.android", "Grindr"),

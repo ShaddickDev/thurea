@@ -4,10 +4,13 @@
 // ("d1ck", "fuuuck", "p0rn"); Thurea's lists below add porn sites and words it doesn't have.
 //
 // Words count only as whole words: "shaddick", "analysis" or "sussex" never match "dick",
-// "anal" or "sex". Some words are also names or ordinary words (Dick Van Dyke, Moby Dick,
-// cum laude, blue tits, pussy cat, Ford Escort, the naked eye...), so they count only in
-// context: next to another adult word or a hint word anywhere in the same search
-// ("fuck dick", "big tits", "sex video"). Alone they search normally, with SafeSearch on.
+// "anal" or "sex". Sexual search words (sex, sexy, vagina, penis, bj, joi, cei, cum,
+// ejaculation, dildo, and the rest of the always-block list) count on their own, also
+// spaced out ("s e x") or disguised ("s3x"). "sex" and "cum" as their own words always
+// block, including in phrases that used to be taken out (sex education, cum laude).
+// Names that contain other words (Moby Dick, naked eye) are still taken out first.
+// Sexual words that used to need context (dick, tits, naked, fuck) now count on their own.
+// Names that contain them (Moby Dick, blue tits, naked eye) are taken out first and still pass.
 globalThis.thureaAdult ||= (() => {
   const list = s => s.split("|");
   // Only ever mean porn: one is enough.
@@ -15,7 +18,10 @@ globalThis.thureaAdult ||= (() => {
     "milf|nsfw|hentai|rule34|boobs|titties|blowjob|handjob|cumshot|creampie|camgirl|camgirls|" +
     "bdsm|femdom|fetish|stripchat|chaturbate|bukkake|gangbang|threesome|deepthroat|" +
     "erotic|erotica|upskirt|downblouse|sexting|camsex|webcamsex|playboy|brazzers|bangbros|" +
-    "joi|jois|cei|gooning|gooner|gooners");
+    "joi|jois|cei|gooning|gooner|gooners|" +
+    // Sexual searches: one is enough, on every site and in every app's search.
+    "sex|sexy|sexo|sexe|vagina|vaginal|vaginas|penis|penises|bj|bjs|cum|cums|ejaculation|ejaculations|ejaculate|ejaculates|" +
+    "dildo|dildos|nude|nudes|naked|tits|pussy|fuck|fucking|cock|cocks|dick|dicks|anal|orgasm|masturbation|masturbate|horny");
   // Porn only in context (see above).
   const pair = list("sex|sexy|nude|nudes|naked|tits|pussy|fuck|fucking|fucked|cock|cocks|dick|dicks|anal|cum|" +
     "escort|escorts|squirt|squirting|jav|nipples|topless|lingerie|thong|hookup|" +
@@ -47,7 +53,8 @@ globalThis.thureaAdult ||= (() => {
   // Porn sites and words that are porn wherever they are inside a word ("xvideosfree",
   // "hentaihaven", "freeonlyfans"), and words that start one ("xxxvideos", "sexvideo").
   const STRONG_IN = list("pornhub|xvideo|xnxx|xhamster|redtube|youporn|spankbang|onlyfans|fansly|hentai|chaturbate|" +
-    "stripchat|brazzers|bangbros|rule34|camgirl|camsex|blowjob|handjob|cumshot|creampie|bukkake|gangbang|deepthroat");
+    "stripchat|brazzers|bangbros|rule34|camgirl|camsex|blowjob|handjob|cumshot|creampie|bukkake|gangbang|deepthroat|" +
+    "vagina|penis|dildo|ejaculat");
   const STRONG_START = list("xxx|sexvid|sexcam|sextape|sexchat|freesex|livesex|nudepic|nudevid|nsfw");
   const PORN = new Set(porn), PAIR = new Set(pair.filter(w => !COMBO_ONLY.has(w))), HINT = new Set(hints), TOPIC = new Set(topic);
   const words = text => String(text || "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
@@ -93,6 +100,15 @@ globalThis.thureaAdult ||= (() => {
   const FEED_HINTS = list("women|woman|leak|leaks|leaked|celeb|celebs|celebrity|celebrities|asian|ebony|latina|18");
   const FILLER = list("r|u|the|a|best|new|top|hd");
   const LEET = { 0: "o", 1: "i", 3: "e", 4: "a", 5: "s", 7: "t" };
+  const spacedPorn = toks => {
+    let run = "";
+    const hit = () => run.length >= 2 && PORN.has(run);
+    for (const t of toks) {
+      if (t.length === 1 && /\p{L}/u.test(t)) run += t;
+      else { if (hit()) return true; run = ""; }
+    }
+    return hit();
+  };
   const feedPorn = (text, typing) => {
     // "nud3s" → "nudes", "nùdes" → "nudes"; a plain number ("34", "18") stays one.
     const plain = t => /\p{L}/u.test(t) ? t.replace(/[013457]/g, d => LEET[d]) : t;
@@ -122,9 +138,9 @@ globalThis.thureaAdult ||= (() => {
   // Names and ordinary phrases that contain a context word: taken out of the search before it is
   // read, so "Moby Dick video" stays a book search.
   const SAFE_PHRASES = list("moby dick|dick van dyke|philip k dick|philip k. dick|dick tracy|dick whittington|dick turpin|" +
-    "dick cheney|dick smith|dick francis|spotted dick|cum laude|summa cum|magna cum|blue tit|blue tits|great tit|great tits|" +
-    "coal tit|coal tits|long-tailed tit|tit for tat|pussy willow|pussy cat|pussycat dolls|puss in boots|sex education|" +
-    "sex ed|sex of|same sex|same-sex|opposite sex|sex discrimination|sex offender|cock-a-doodle-doo|cocker spaniel|" +
+    "dick cheney|dick smith|dick francis|spotted dick|blue tit|blue tits|great tit|great tits|" +
+    "coal tit|coal tits|long-tailed tit|tit for tat|pussy willow|pussy cat|pussycat dolls|puss in boots|" +
+    "cock-a-doodle-doo|cocker spaniel|" +
     "weather cock|ford escort|escort mission|naked eye|naked juice|the naked chef|anal gland|anal glands");
   const safeRe = new RegExp(`(^|[^\\p{L}])(?:${SAFE_PHRASES.map(p => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/[\s-]+/g, "[\\s+-]+")).join("|")})(?=[^\\p{L}]|$)`, "giu");
 
@@ -180,7 +196,10 @@ globalThis.thureaAdult ||= (() => {
     if (words(text).some(t => STRONG_IN.some(s => t.includes(s)) || STRONG_START.some(s => t.startsWith(s)))) return "porn";
     const w = words(text.replace(/\bcount[\s+-]+down(s?)\b/g, "countdown$1"));
     const found = obscene(text);
-    if (w.some(t => PORN.has(t)) || found.some(f => OB_PORN.has(f.word))) return "porn";
+    const plainTok = t => PORN.has(t) || PORN.has(t.replace(/[013457]/g, d => LEET[d]));
+    if (w.some(plainTok) || found.some(f => OB_PORN.has(f.word) || PORN.has(f.word))) return "porn";
+    // Spaced or dotted out: "s e x", "c.u.m", "b j".
+    if (spacedPorn(w)) return "porn";
     if (COMBOS.some(([a, b]) => w.some(t => a.includes(t)) && w.some(t => b.includes(t)))) return "porn";
     // Words in context: Thurea's own, plus obscenity's (one per place in the search).
     const places = new Set();
@@ -193,10 +212,47 @@ globalThis.thureaAdult ||= (() => {
   // A word with numbers or * among its letters, as a regex for the search rules ("d1ck", "p0rn",
   // "f*ck"; also innocent ones like "w3schools", which search-check.html lets through).
   const disguised = "[a-z0-9*]*[a-z][0-9*]+[a-z][a-z0-9*]*";
+  // Image-result pages. An adult or anatomy image search is blocked; it is not an ordinary search.
+  const imageSearch = url => {
+    try {
+      const u = new URL(url), p = u.searchParams, path = u.pathname;
+      return p.get("tbm") === "isch" || p.get("udm") === "2" || p.get("ia") === "images" || p.get("iax") === "images"
+        || /\/images(?:\/|$)/i.test(path);
+    } catch { return false; }
+  };
+  // Anatomy searches are not an allowance: the words stay classified as they are. Images on
+  // those result pages are covered, and the image tab is blocked.
+  const anatomy = text => /\b(?:anatomy|anatomical|reproductive|genitalia)\b/i.test(String(text || ""));
+  const cover = (text, opts) => !!classify(text, opts) || anatomy(text);
+  // A medical or educational search. The words still classify as porn. This only chooses the
+  // educational page: AI Mode, SafeSearch, images covered. It is not a safe phrase, and a bare
+  // sexual word is not educational. Picture words keep the search blocked.
+  const EDU_PIC = /\b(?:pic|pics|photo|photos|picture|pictures|image|images|nude|nudes|naked|porn|video|videos|gif|gifs)\b/i;
+  const EDU_MARK = /\b(?:anatomy|anatomical|education|educational|medical|medicine)\b/i;
+  const EDU_SEX_ED = /\bsex\s+ed\b/i;
+  const EDU_ASK = /\b(?:what is|what are|how does|define|definition)\b/i;
+  const EDU_SUBJECT = /\b(?:sex|vagina|vaginal|vaginas|penis|penises|ejaculation|ejaculate|genital|genitals|sexual)\b/i;
+  const EDU_ASK_SUBJECT = /\b(?:vagina|vaginal|vaginas|penis|penises|ejaculation|genital|genitals)\b/i;
+  const education = text => {
+    const t = String(text || "");
+    if (!t.trim() || EDU_PIC.test(t) || !EDU_SUBJECT.test(t)) return false;
+    if (EDU_MARK.test(t) || EDU_SEX_ED.test(t)) return true;
+    return EDU_ASK.test(t) && EDU_ASK_SUBJECT.test(t);
+  };
+  // Still being typed toward one of those searches ("sex ", "vagina anat"). A bare word sent
+  // as the whole search is not educational.
+  const EDU_STEMS = ["sex education", "sex educational", "sex ed", "vagina anatomy", "penis anatomy",
+    "vaginal anatomy", "what is a vagina", "what is a penis", "what is vagina", "what is penis",
+    "what are vaginas", "medical vagina", "medical penis", "penis medical", "vagina medical"];
+  const educationPending = text => {
+    const t = String(text || "").trim().toLowerCase().replace(/\s+/g, " ");
+    if (!t || EDU_PIC.test(t)) return false;
+    return education(t) || EDU_STEMS.some(s => s.startsWith(t));
+  };
   return { porn, pair, hints, topic, services, safePorn: SAFE_PORN, safeWords: SAFE_WORDS, strongIn: STRONG_IN, strongStart: STRONG_START,
     compound: ["porn", ...STRONG_IN, ...STRONG_START],
     feedLists: { FEED_PORN, FEED_IN, SOLO, FEED_HINTS, FILLER, FOREIGN },
-    words, classify, isFeed, feedPath, disguised };
+    words, classify, isFeed, feedPath, disguised, imageSearch, anatomy, cover, education, educationPending };
 })();
 
 // The same address with its search parameters made invisible to the search rules, which look

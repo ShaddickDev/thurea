@@ -33,9 +33,11 @@ test("SFW porn compounds and look-alike words pass", () => {
 });
 
 test("the name fixes still hold", () => {
-  for (const q of ["Luke Shaddick", "Moby Dick", "Dick Van Dyke", "magna cum laude", "blue tits", "Ford Escort",
+  for (const q of ["Luke Shaddick", "Moby Dick", "Dick Van Dyke", "blue tits", "Ford Escort",
     "Sussex", "Middlesex", "Scunthorpe", "analysis", "cocktail"])
     assert.strictEqual(classify(q), "", q);
+  assert.strictEqual(classify("magna cum laude"), "porn");
+  assert.strictEqual(classify("sex education"), "porn");
 });
 
 test("a SFW compound passed back to the site can't be caught again, and keeps its meaning", () => {
@@ -90,6 +92,10 @@ test("porn words get the block page on search engines, social sites and Grok, no
   assert.ok(hit(list, "https://x.com/i/api/1.1/search/typeahead.json?q=porn", "xmlhttprequest"));
   // An adult topic still opens in AI Mode.
   assert.match(hit(list, "https://www.google.com/search?q=what+is+an+erection").action.redirect.regexSubstitution, /udm=50/);
+  // A sexual search word is checked as a whole. "sex" itself always blocks, including "sex education".
+  assert.match(hit(list, "https://www.google.com/search?q=sex").action.redirect.regexSubstitution, /search-check\.html/);
+  assert.match(hit(list, "https://www.google.com/search?q=vagina").action.redirect.regexSubstitution, /search-check\.html/);
+  assert.ok(hit(list, "https://www.google.com/search?q=dildo"));
 });
 
 test("porn inside a longer word goes to the search check, which the passed SFW search gets past", async () => {

@@ -158,7 +158,7 @@ final class Ui {
         ScrollView sv = new ScrollView(a);
         sv.setFillViewport(true);
         LinearLayout col = column(a);
-        col.setPadding(dp(a, 16), dp(a, 4), dp(a, 16), dp(a, 28));
+        col.setPadding(dp(a, 20), dp(a, 12), dp(a, 20), dp(a, 36));
         sv.addView(col);
         root.addView(sv, new LinearLayout.LayoutParams(MATCH, 0, 1));
         readableWidth(sv, col, topBar);
@@ -218,7 +218,7 @@ final class Ui {
     static View topBar(Activity a, String title, boolean back, String action, Runnable onAction) {
         LinearLayout bar = new LinearLayout(a);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setPadding(dp(a, back ? 4 : 20), dp(a, 10), dp(a, 8), dp(a, 10));
+        bar.setPadding(dp(a, back ? 4 : 20), dp(a, 14), dp(a, 8), dp(a, 14));
         if (back) bar.addView(iconButton(a, "←", a::finish));
         TextView t = role(a, title, back ? Tokens.TITLE : Tokens.DISPLAY, TEXT);
         if (back) t.setTextSize(size(Tokens.TITLE) + 3);
@@ -259,7 +259,7 @@ final class Ui {
     /** Small uppercase label above a group of cards. */
     static TextView section(Context c, String s) {
         TextView t = role(c, s.toUpperCase(), Tokens.CAPTION, MUTED);
-        t.setPadding(dp(c, 6), dp(c, shape(Tokens.GAP) / 2f + 1), 0, dp(c, 8));
+        t.setPadding(dp(c, 6), dp(c, shape(Tokens.GAP) / 2f + 4), 0, dp(c, 10));
         return t;
     }
 
@@ -273,7 +273,7 @@ final class Ui {
     }
 
     /** Card radius in px: a little rounder than the window's, as phones are held close. */
-    static float radius(Context c) { return dp(c, shape(Tokens.RADIUS) + 4); }
+    static float radius(Context c) { return dp(c, shape(Tokens.RADIUS) + 8); }
 
     static GradientDrawable shape(int color, float radius, int stroke, int strokeColor) {
         GradientDrawable g = new GradientDrawable();
@@ -291,9 +291,9 @@ final class Ui {
         LinearLayout l = column(c);
         l.setBackground(shape(CARD, radius(c), LIGHT && !EXPRESSIVE ? 1 : 0, LINE));
         int pad = shape(Tokens.PAD);
-        l.setPadding(dp(c, pad), dp(c, pad - 2), dp(c, pad), dp(c, pad - 2));
+        l.setPadding(dp(c, pad + 6), dp(c, pad + 4), dp(c, pad + 6), dp(c, pad + 4));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(MATCH, WRAP);
-        lp.bottomMargin = dp(c, 12);
+        lp.bottomMargin = dp(c, 16);
         l.setLayoutParams(lp);
         return l;
     }
@@ -325,8 +325,8 @@ final class Ui {
     private static View row(Context c, View ic, String title, String sub, Runnable onClick) {
         LinearLayout r = new LinearLayout(c);
         r.setGravity(Gravity.CENTER_VERTICAL);
-        r.setPadding(dp(c, 16), dp(c, 14), dp(c, 14), dp(c, 14));
-        r.setMinimumHeight(dp(c, shape(Tokens.ROW)));
+        r.setPadding(dp(c, 18), dp(c, 16), dp(c, 16), dp(c, 16));
+        r.setMinimumHeight(dp(c, shape(Tokens.ROW) + 8));
         ic.setBackground(EXPRESSIVE ? shape(TINT, dp(c, shape(Tokens.TILE)), 0, 0) : shape(RAISED, 999, 0, 0));
         LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(dp(c, 44), dp(c, 44));
         ilp.rightMargin = dp(c, 14);
@@ -404,14 +404,14 @@ final class Ui {
     /** Pill button: filled (accent) or outlined. */
     static Button button(Context c, String label, boolean filled, int color, Runnable r) {
         Button b = new Button(c);
-        b.setText(label); b.setAllCaps(false); b.setTextSize(EXPRESSIVE ? 16 : 15);
+        b.setText(label); b.setAllCaps(false); b.setTextSize(EXPRESSIVE ? 16 : 16);
         b.setTypeface(face(Tokens.LABEL));
         b.setTextColor(filled ? (color == ACCENT ? ON_ACCENT : 0xFF0E1116) : color);
         b.setStateListAnimator(null);
-        int h = shape(Tokens.BUTTON) + 8;
+        int h = shape(Tokens.BUTTON) + 14;
         b.setBackground(new RippleDrawable(ColorStateList.valueOf(LIGHT ? 0x22000000 : 0x33FFFFFF),
             shape(filled ? color : (EXPRESSIVE ? RAISED : 0), 999, filled || EXPRESSIVE ? 0 : dp(c, 1), color), null));
-        b.setPadding(dp(c, EXPRESSIVE ? 24 : 20), 0, dp(c, EXPRESSIVE ? 24 : 20), 0);
+        b.setPadding(dp(c, EXPRESSIVE ? 26 : 22), 0, dp(c, EXPRESSIVE ? 26 : 22), 0);
         b.setMinHeight(dp(c, h)); b.setMinimumHeight(dp(c, h));
         press(b);
         b.setOnClickListener(v -> r.run());
@@ -452,6 +452,38 @@ final class Ui {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(MATCH, WRAP);
         lp.topMargin = dp(c, dpTop);
         return lp;
+    }
+
+    /** A numbered step a beginner can follow, on one card. */
+    static View step(Context c, String n, String text) {
+        LinearLayout r = new LinearLayout(c);
+        r.setOrientation(LinearLayout.HORIZONTAL);
+        r.setGravity(Gravity.TOP);
+        r.setPadding(dp(c, 14), dp(c, 14), dp(c, 14), dp(c, 14));
+        r.setBackground(shape(RAISED, dp(c, 16), 0, 0));
+        TextView b = text(c, n, 16, ON_ACCENT);
+        b.setGravity(Gravity.CENTER);
+        b.setTypeface(face(Tokens.LABEL));
+        b.setBackground(shape(ACCENT, 999, 0, 0));
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(dp(c, 36), dp(c, 36));
+        blp.rightMargin = dp(c, 12);
+        r.addView(b, blp);
+        TextView t = text(c, text, size(Tokens.BODY), TEXT);
+        t.setLineSpacing(0, 1.28f);
+        r.addView(t, new LinearLayout.LayoutParams(0, WRAP, 1));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(MATCH, WRAP);
+        lp.bottomMargin = dp(c, 10);
+        r.setLayoutParams(lp);
+        return r;
+    }
+
+    /** Protection is still on: a quiet green pill, always visible on these screens. */
+    static TextView stays(Context c) {
+        TextView t = text(c, c.getString(R.string.filtering_stays_on), 13, GOOD);
+        t.setTypeface(face(Tokens.LABEL));
+        t.setBackground(shape(GOOD_TINT, 999, 0, 0));
+        t.setPadding(dp(c, 12), dp(c, 6), dp(c, 12), dp(c, 6));
+        return t;
     }
 
     private Ui() {}

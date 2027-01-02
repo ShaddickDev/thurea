@@ -63,9 +63,9 @@ function thureaBlur() {
   const SEARCH_HOST = /(^|\.)(google\.[a-z.]+|bing\.com|duckduckgo\.com|search\.yahoo\.com|search\.brave\.com|startpage\.com|ecosia\.org|yandex\.[a-z]+|qwant\.com)$/i;
   const strictCss = document.createElement("style");
   strictCss.textContent =
-    `html[data-thurea-blur-strict] :is(img, picture, video, image, [style*="background-image"]), ` +
-    `html[data-thurea-blur-strict] :is(img, picture, video, image, [style*="background-image"]):hover ` +
-    `{ filter: blur(40px) saturate(.3) !important; }`;
+    `html[data-thurea-blur-strict] :is(img, picture, video, canvas, image, [style*="background-image"]), ` +
+    `html[data-thurea-blur-strict] :is(img, picture, video, canvas, image, [style*="background-image"]):hover ` +
+    `{ filter: brightness(0) !important; background: #000 !important; color: transparent !important; opacity: 1 !important; }`;
   (document.head || html).appendChild(strictCss);
   // The background reads the search with the porn blocker's words (adult-words.js):
   // "Moby Dick" is not adult, "big dick" is.
@@ -80,12 +80,31 @@ function thureaBlur() {
     lastQuery = q;
     const apply = on => { if (on) html.setAttribute("data-thurea-blur-strict", ""); else html.removeAttribute("data-thurea-blur-strict"); };
     if (!q) return apply(false);
-    apply(true);                                   // blurred until the background answers
+    apply(true);                                   // covered until the background answers
     try {
       chrome.runtime.sendMessage({ type: "adult:classify", text: q })
-        .then(r => { if (q === lastQuery) apply(!r || !!r.kind); }, () => {});
+        .then(r => {
+          if (q !== lastQuery) return;
+          const on = !r || !!r.kind || !!r.cover;
+          apply(on);
+          // An image tab of an adult or anatomy search is the block page, not the pictures.
+          if (on && /(?:[?&](?:tbm=isch|udm=2|iax?=images)(?:&|$)|\/images(?:\/|$))/i.test(location.href))
+            location.replace(chrome.runtime.getURL("porn-block.html"));
+        }, () => {});
     } catch {}
   };
+  // The Images tab on a covered results page goes to the block page.
+  addEventListener("click", e => {
+    if (!html.hasAttribute("data-thurea-blur-strict")) return;
+    const a = e.target && e.target.closest && e.target.closest("a[href]");
+    if (!a) return;
+    let href = "";
+    try { href = new URL(a.href, location.href).href; } catch { return; }
+    if (!/(?:[?&](?:tbm=isch|udm=2|iax?=images)(?:&|$)|\/images(?:\/|$))/i.test(href)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    location.replace(chrome.runtime.getURL("porn-block.html"));
+  }, true);
   strictCheck();
   setInterval(strictCheck, 500);                  // search pages change query without reloading
 }

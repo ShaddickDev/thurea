@@ -928,6 +928,20 @@ pub extern "system" fn Java_com_thurea_guard_Native_adultText<'l>(mut env: JNIEn
     out(&mut env, kind.as_str().to_string())
 }
 
+/// A medical or educational search. The words still classify as porn.
+#[no_mangle]
+pub extern "system" fn Java_com_thurea_guard_Native_adultEducation<'l>(mut env: JNIEnv<'l>, _: JClass<'l>, text: JString<'l>) -> jboolean {
+    let t = jstr(&mut env, &text);
+    jbool(thurea_core::words::education(&t))
+}
+
+/// The text may still become a medical search.
+#[no_mangle]
+pub extern "system" fn Java_com_thurea_guard_Native_adultEducationPending<'l>(mut env: JNIEnv<'l>, _: JClass<'l>, text: JString<'l>) -> jboolean {
+    let t = jstr(&mut env, &text);
+    jbool(thurea_core::words::education_pending(&t))
+}
+
 /// Is this installed app an adult one (thurea_core::apps)? `labels`: a JSON list of its names.
 #[no_mangle]
 pub extern "system" fn Java_com_thurea_guard_Native_adultApp<'l>(mut env: JNIEnv<'l>, _: JClass<'l>, package: JString<'l>, labels: JString<'l>, services: jboolean) -> jboolean {

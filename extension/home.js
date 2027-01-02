@@ -25,7 +25,7 @@
     const ok = st.state === "ok";
     // The hierarchy of Thurea's window: whether this computer is protected is the title, and
     // the line under it says when it was checked or what's wrong.
-    const title = ok ? "Your Device is protected by Thurea" : st.state === "degraded" ? "Not fully protected"
+    const title = ok ? "This computer is protected" : st.state === "degraded" ? "Protection needs a look"
       : st.state === "stale" ? "Protection hasn't been checked lately" : st.state === "unknown" ? "Thurea isn't running" : "Checking protection…";
     const mins = Math.round((st.age || 0) / 60);
     $("title").textContent = title;

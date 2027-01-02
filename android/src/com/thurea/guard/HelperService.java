@@ -33,12 +33,13 @@ import java.util.regex.Pattern;
  *  • swipes past sponsored Shorts.
  * Used for the official YouTube app when it isn't pinned (the pinned one has ads removed inside it).
  *
- * Porn typed into any app (X, Grok, Reddit, TikTok, any search or chat box): the box is emptied
- * and the app is sent home, on every phone (an adult's too). The text is read only to decide that
- * (thurea_core::words, the same list as the browser) and never kept or sent anywhere. Password
- * boxes are never read. Search boxes are also read when an app comes to the front, and in X, Reddit
- * and Chrome as the screen changes, for searches made by tapping or still open. An app where porn
- * was blocked starts afresh when it is opened again. Otherwise only YouTube's screen is read.
+ * Porn typed into any app (X, Grok, Reddit, TikTok, any search or chat box): the box is emptied,
+ * the search is gone, and the app is started again from its first screen, on every phone (an
+ * adult's too). The text is read only to decide that (thurea_core::words, the same list as the
+ * browser) and never kept or sent anywhere. Password boxes are never read. Search boxes are also
+ * read when an app comes to the front, and in X, Reddit and Chrome as the screen changes, for
+ * searches made by tapping or still open. An app where porn was blocked starts afresh at once.
+ * Otherwise only YouTube's screen is read.
  * Policy.apply() switches the service on and back on if it's turned off.
  */
 public class HelperService extends AccessibilityService {
@@ -329,19 +330,50 @@ public class HelperService extends AccessibilityService {
 
     private boolean checkTyped(boolean finished, boolean sent) {
         String text = typedText;
+        // "sex " may still become "sex education". A bare word is blocked when the search is sent.
+        if (!typedFeed && !finished && !sent && educationPending(text)) return false;
+        if (!typedFeed && (finished || sent) && education(text)) return false;
         if (!isPorn(text, typedFeed, finished, sent)) return false;
         h.removeCallbacks(typedPause);
         h.removeCallbacks(typedLongPause);
         typedText = "";
         AccessibilityNodeInfo n = typedNode;
-        if (n != null) {
-            android.os.Bundle b = new android.os.Bundle();
-            b.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "");
-            try { n.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b); } catch (Exception ignored) {}
-        }
+        if (n != null) clearSearchBox(n);
+        clearSearchBoxes(getRootInActiveWindow());
         performGlobalAction(GLOBAL_ACTION_HOME);
         blockedIn(typedIn);
+        restartBlocked(typedIn);
         return true;
+    }
+
+    private static boolean imageSearch(android.net.Uri u) {
+        String path = u.getPath() == null ? "" : u.getPath();
+        String tbm = u.getQueryParameter("tbm"), udm = u.getQueryParameter("udm");
+        String ia = u.getQueryParameter("ia"), iax = u.getQueryParameter("iax");
+        return "isch".equals(tbm) || "2".equals(udm) || "images".equals(ia) || "images".equals(iax)
+            || path.matches("(?i).*/images(?:/.*)?");
+    }
+
+    /** Topic or anatomy image search. Text searches of those words are unchanged. */
+    private boolean adultImage(String text) {
+        if (text == null || text.trim().isEmpty()) return false;
+        if (text.matches("(?i).*\\b(anatomy|anatomical|reproductive|genitalia)\\b.*")) return true;
+        boolean services = !FamilyMode.prefs(this).getBoolean("child", false);
+        String t = text.length() > 2000 ? text.substring(0, 2000) : text;
+        try { return "topic".equals(Native.adultText(t, services, true)); }
+        catch (Throwable ignored) { return false; }
+    }
+
+    private boolean education(String text) {
+        if (text == null || text.trim().isEmpty()) return false;
+        try { return Native.adultEducation(text.length() > 2000 ? text.substring(0, 2000) : text); }
+        catch (Throwable ignored) { return false; }
+    }
+
+    private boolean educationPending(String text) {
+        if (text == null || text.trim().isEmpty()) return false;
+        try { return Native.adultEducationPending(text.length() > 2000 ? text.substring(0, 2000) : text); }
+        catch (Throwable ignored) { return false; }
     }
 
     private boolean isPorn(String text, boolean feed, boolean finished, boolean sent) {
@@ -357,7 +389,7 @@ public class HelperService extends AccessibilityService {
         long now = SystemClock.elapsedRealtime();
         if (now - lastTypedBlock <= 3000) return;
         lastTypedBlock = now;
-        android.widget.Toast.makeText(this, "Thurea blocked a porn search.", android.widget.Toast.LENGTH_LONG).show();
+        android.widget.Toast.makeText(this, "That search is blocked. The app is starting again.", android.widget.Toast.LENGTH_LONG).show();
     }
 
     // ── X and Reddit ──
@@ -383,11 +415,11 @@ public class HelperService extends AccessibilityService {
         return false;
     }
 
-    // ── An app opened again ──
-    // Sending an app home leaves it as it was: opened again, it would show the search's results, and
-    // nothing is typed then. So an app where porn was blocked starts afresh the next time it's in
-    // front, and the search boxes of any app are read when it comes to the front. Only the app's
-    // name is remembered, never the search.
+    // ── An app started again ──
+    // After a blocked search the app is sent home, its process is stopped, and it is opened again
+    // at its first screen so the search and its results are gone. If that restart doesn't take,
+    // the next time the app is in front it is started afresh. Only the app's name is remembered,
+    // never the search.
     private static final String BLOCKED_IN = "blocked_in";
     private static final String CHROME = "com.android.chrome";
     private static final long SETTLE = 1500;           // the app is still closing until then
@@ -437,28 +469,66 @@ public class HelperService extends AccessibilityService {
                 if (startAfresh(pkg)) { h.removeCallbacks(screenCheck); queueScreenCheck(1500); return; }
             }
             if (!pornSearchOn(r, pkg)) return;
+            clearSearchBoxes(r);
             // Back first, so the app leaves the results even where it can't be started afresh.
             performGlobalAction(GLOBAL_ACTION_BACK);
             h.postDelayed(() -> performGlobalAction(GLOBAL_ACTION_HOME), 400);
             blockedIn(pkg);
+            restartBlocked(pkg);
         } catch (Exception ignored) {}
+    }
+
+    /** Stop the app and open it again at its first screen, with the blocked search gone. */
+    private void restartBlocked(String pkg) {
+        if (pkg == null || pkg.isEmpty()) return;
+        h.postDelayed(() -> {
+            try {
+                android.app.ActivityManager am = (android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE);
+                if (am != null) am.killBackgroundProcesses(pkg);
+            } catch (Exception ignored) {}
+            if (startAfresh(pkg) && toRestart().remove(pkg))
+                blockedPrefs().edit().putStringSet("apps", new java.util.HashSet<>(toRestart())).apply();
+        }, SETTLE);
+    }
+
+    /** Empty one search or text box. The text is not kept. */
+    private void clearSearchBox(AccessibilityNodeInfo n) {
+        if (n == null || n.isPassword()) return;
+        android.os.Bundle b = new android.os.Bundle();
+        b.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "");
+        try { n.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b); } catch (Exception ignored) {}
+    }
+
+    /** Empty search boxes on this screen so the blocked search is gone before the app restarts. */
+    private void clearSearchBoxes(AccessibilityNodeInfo root) {
+        if (root == null) return;
+        java.util.ArrayDeque<AccessibilityNodeInfo> todo = new java.util.ArrayDeque<>();
+        todo.add(root);
+        for (int seen = 0; !todo.isEmpty() && seen < 400; seen++) {
+            AccessibilityNodeInfo n = todo.poll();
+            if (n == null) continue;
+            for (int i = 0; i < n.getChildCount(); i++) { AccessibilityNodeInfo c = n.getChild(i); if (c != null) todo.add(c); }
+            if (!n.isEditable() || n.isPassword()) continue;
+            CharSequence t = n.getText();
+            if (t == null || t.length() == 0 || t.length() > 300) continue;
+            String id = n.getViewIdResourceName() == null ? "" : n.getViewIdResourceName();
+            boolean box = SEARCH_BOX_ID.matcher(id).find() || SEARCHY.matcher(id).find()
+                || (n.getHintText() != null && SEARCHY.matcher(n.getHintText()).find());
+            if (box || isPorn(t.toString(), false, true, true)) clearSearchBox(n);
+        }
     }
 
     /** Opens the app at its first screen, everything it had open closed. */
     private boolean startAfresh(String pkg) {
         try {
-            android.content.Intent i;
-            if (CHROME.equals(pkg)) {
-                // Chrome brings its tabs back by itself: load Google in the open tab instead
-                // (its own name as the sender means "this tab").
+            android.content.Intent i = getPackageManager().getLaunchIntentForPackage(pkg);
+            if (i == null && CHROME.equals(pkg)) {
                 i = new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://www.google.com/")).setPackage(pkg);
                 i.putExtra(android.provider.Browser.EXTRA_APPLICATION_ID, pkg);
-                i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
-            } else {
-                i = getPackageManager().getLaunchIntentForPackage(pkg);
-                if (i == null) return false;
-                i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK);
             }
+            if (i == null) return false;
+            i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK
+                | android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP);
             startActivity(i);
             return true;
         } catch (Exception e) { return false; }
@@ -517,8 +587,13 @@ public class HelperService extends AccessibilityService {
         try {
             android.net.Uri u = android.net.Uri.parse(address.contains("://") ? address : "https://" + address);
             boolean feed = FEED_SITE.matcher(address.trim()).matches();
-            for (String k : new String[]{ "q", "p", "query", "text", "search_query" })
-                if (isPorn(u.getQueryParameter(k), feed, true, true)) return true;
+            for (String k : new String[]{ "q", "p", "query", "text", "search_query" }) {
+                String q = u.getQueryParameter(k);
+                if (imageSearch(u) && (isPorn(q, feed, true, true) || adultImage(q) || education(q))) return true;
+                // A medical search in the browser is left for educational results. A bare word still blocks.
+                if (!feed && education(q)) continue;
+                if (isPorn(q, feed, true, true)) return true;
+            }
             java.util.List<String> path = u.getPathSegments();
             if (!feed || path.size() < 2) return false;
             // X's hashtags, and Reddit's communities by name (r/sex alone is no search).
