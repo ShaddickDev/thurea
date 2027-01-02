@@ -85,6 +85,7 @@ Each release's section below is used as its GitHub release notes (`release/publi
 - **Changes handed to Thurea's service aren't lost** when it looks while one is still being written, and
   nothing put in that folder can make the service hang.
 - **Android**: an app store download that was interrupted can be started again.
+- Windows: the Family button is back in Thurea's window, and "Set up a phone" scrolls on small screens.
 - **Windows: the protection report is right.** It always said the extension was missing from a browser,
   even with every browser in order, and it said "protected" when exactly one check had failed.
 - Android: the steps for adding a buddy and the account buttons show all of their text.

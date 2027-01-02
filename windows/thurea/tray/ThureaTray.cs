@@ -842,10 +842,11 @@ namespace Thurea
             home.Controls.Add(verseCard);
 
             var actions = new FlowLayoutPanel { Width = W, Height = 56, BackColor = Color.Transparent, Margin = new Padding(0, 12, 0, 0) };
-            var phoneBtn = Theme.Button("Set up a phone", true); phoneBtn.Width = 168; phoneBtn.Click += delegate { tray.ShowPhone(); };
-            var shareBtn = Theme.Button("Another device", false); shareBtn.Width = 148; shareBtn.Click += delegate { tray.ShowShare(); };
+            var phoneBtn = Theme.Button("Set up a phone", true); phoneBtn.Width = 164; phoneBtn.Click += delegate { tray.ShowPhone(); };
+            var shareBtn = Theme.Button("Another device", false); shareBtn.Width = 146; shareBtn.Click += delegate { tray.ShowShare(); };
             // Parents' control center: children's requests, rules, devices (thurea.exe control-center).
-            var familyBtn = Theme.Button("Family", false); familyBtn.Width = 140; familyBtn.Click += delegate { tray.OpenFamily(); };
+            var familyBtn = Theme.Button("Family", false); familyBtn.Width = 136;   // the three and their margins fit in W, or Family drops out of sight
+            familyBtn.Click += delegate { tray.OpenFamily(); };
             actions.Controls.AddRange(new Control[] { phoneBtn, shareBtn, familyBtn });
             home.Controls.Add(actions);
 
@@ -1238,6 +1239,17 @@ namespace Thurea
         Process adopt;
         List<string> pendingRows = new List<string>();
 
+        // On a screen shorter than the window (a 768-pixel laptop) it scrolls, so the Wi-Fi boxes can be reached.
+        protected override void OnLoad(EventArgs e)
+        {
+            base.OnLoad(e);
+            var area = Screen.FromControl(this).WorkingArea;
+            if (Height <= area.Height) return;
+            AutoScroll = true;
+            AutoScrollMinSize = new Size(0, ClientSize.Height);
+            SetBounds(area.Left + (area.Width - Width) / 2, area.Top, Width + SystemInformation.VerticalScrollBarWidth, area.Height);
+        }
+
         public PhoneForm()
         {
             Text = "Set up a phone with Thurea";
@@ -1246,7 +1258,7 @@ namespace Thurea
             var logo = new LogoView { Bounds = new Rectangle(230, 16, 60, 60) };
             Controls.Add(logo);
             var title = Theme.Label("Set up a phone", Theme.Heading(18f), Theme.Text, FontStyle.Bold);
-            title.TextAlign = ContentAlignment.MiddleCenter; title.Bounds = new Rectangle(0, 80, 520, 28);
+            title.TextAlign = ContentAlignment.MiddleCenter; title.Bounds = new Rectangle(0, 80, 520, 36);
             Controls.Add(title);
             pic.Bounds = new Rectangle(90, 116, 340, 320);
             Controls.Add(pic);
