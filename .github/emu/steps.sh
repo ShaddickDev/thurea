@@ -1,7 +1,7 @@
 P=com.thurea.guard; D=/data/data/$P
 hid() { s dumpsys package $1 | grep -m1 "User 0:" | grep -o "hidden=[a-z]*"; }
 s am start -n $P/.MainActivity >/dev/null; sleep 6; shot 41-home; s input swipe 500 1900 500 400 300; sleep 1; shot 42-home-down
-for a in p1:com.pornhub.app p2:com.a.reader surf:com.a.surf ok:com.a.notes; do adb install $W/${a%%:*}.apk | tail -1; sleep 6; echo "${a##*:} $(hid ${a##*:})"; done
+for a in p1:com.pornhub.app p2:com.a.reader surf:com.a.surf ok:com.a.notes; do adb install $W/${a%%:*}.apk | tail -1; t0=$(date +%s%N); for k in $(seq 40); do case "$(hid ${a##*:})" in *true) break;; esac; sleep 0.5; done; echo "${a##*:} $(hid ${a##*:}) after $((($(date +%s%N)-t0)/1000000)) ms"; done
 s cmd statusbar expand-notifications; sleep 2; shot 43-blocked-apps; s cmd statusbar collapse
 for g in family buddy login setup pins; do s am start -n $P/.PageActivity --es page $g >/dev/null; sleep 4; shot 44-$g; done
 s "am start -a android.intent.action.VIEW -d 'thurea://buddy/THUREA-BUDDY-abc'" >/dev/null; sleep 3; shot 45-bad-invite; s input keyevent 4; s input keyevent 4
