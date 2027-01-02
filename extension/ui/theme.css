@@ -38,8 +38,8 @@
 html { background: var(--bg); }
 body { margin: 0; color: var(--text); font: var(--body-size)/var(--body-line) var(--font);
   background:
-    radial-gradient(900px 420px at 8% -12%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 64%),
-    radial-gradient(700px 360px at 100% 0%, color-mix(in srgb, var(--good) 10%, transparent), transparent 58%),
+    radial-gradient(900px 420px at 8% -12%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 64%) no-repeat,
+    radial-gradient(700px 360px at 100% 0%, color-mix(in srgb, var(--good) 10%, transparent), transparent 58%) no-repeat,
     var(--bg); }
 a { color: var(--accent); }
 h1, h2, h3 { margin: 0; }
