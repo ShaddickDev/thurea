@@ -316,9 +316,9 @@ fn run_inner(o: Options) -> Result<String, String> {
     println!("     and makes Thurea its owner. Protection is on before the home screen.");
     println!("  3. Then sign in, and switch on the Thurea helper. Nobody is signed out in the middle of setup.");
     match (&o.name, household.is_some()) {
-        (Some(n), true) => println!("  3. It joins this household by itself, as \"{n}\"."),
-        (None, true) => println!("  3. It joins this household by itself."),
-        (_, false) => println!("  3. (No household on this computer, or not run as root/Administrator: the phone isn't\n     joined to one. It's fully protected on its own; join it later with `thurea pair-android`.)"),
+        (Some(n), true) => println!("  4. It joins this household by itself, as \"{n}\"."),
+        (None, true) => println!("  4. It joins this household by itself."),
+        (_, false) => println!("  4. (No household on this computer, or not run as root/Administrator: the phone isn't\n     joined to one. It's fully protected on its own; join it later with `thurea pair-android`.)"),
     }
     println!();
     println!("The phone must be on the same network as this computer ({host}).");
