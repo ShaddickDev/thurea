@@ -51,13 +51,17 @@ Thurea for Windows uses no kernel driver, so it can't blue-screen the PC, and ga
 anti-cheat (Valorant's Vanguard, Easy Anti-Cheat, BattlEye) keep working: see
 [docs/windows.md](windows.md) for how it protects, what it's compatible with, and releasing.
 
-**Android.** Thurea runs a phone as its device owner, so it goes on at setup:
+**Android.** Thurea protects a phone as its device owner. Family DNS is locked, and filtering
+cannot be switched off.
 
-* *New or factory-reset phone:* on a computer with Thurea, open Thurea / Omurea → **Phones** →
-  **New or reset phone** (or `thurea setup-phone`), tap the phone's first Welcome screen 6 times
-  and scan the code.
-* *Phone already in use, nothing erased:* **Phones** → **Keep my phone** in the same window (or
-  `thurea adopt-phone`), with Wireless debugging or a USB cable.
+* *Set up a phone:* on a computer with Thurea, open Thurea / Omurea → **Phones** (or
+  `thurea setup-phone`). A phone that is already set up cannot become device owner until it
+  is factory reset. Factory reset erases the phone. Back up photos first. On the first
+  Welcome screen, tap the same spot 6 times and scan the code. Thurea is in charge before
+  the home screen. Then sign in, and switch on the helper. Nobody is signed out in the
+  middle of setup.
+* *Update a phone that already has Thurea:* the app updates itself. A computer can also use
+  `thurea update-phone`.
 * *No computer:* host `thurea-android.apk` yourself and make a setup code with
   `android/make-qr.sh https://…/Thurea.apk`.
 

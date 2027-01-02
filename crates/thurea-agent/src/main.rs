@@ -38,9 +38,10 @@ Set up (as root / Administrator):
                                    Wi-Fi password: asked, or THUREA_WIFI_PASSWORD. --tray: the
                                    line format the tray apps and Omarchy plugin read
   thurea adopt-phone [--apk PATH] [--tray]
-                                   Put Thurea on a phone that's in use, WITHOUT resetting it: pairs by
-                                   QR (Wireless debugging) or USB, installs Thurea, signs the accounts
-                                   out for a moment, makes Thurea the device owner, signs them back in.
+                                   Put Thurea on a phone with no accounts signed in, WITHOUT resetting
+                                   it: pairs by QR (Wireless debugging) or USB, installs Thurea, makes
+                                   it the device owner. Never signs accounts out. If accounts are
+                                   signed in, stop. Factory reset the phone, then use setup-phone.
                                    No admin needed; needs adb (android-tools)
   thurea update-phone [--apk PATH] [--tray]
                                    Update Thurea on a phone over USB or Wireless debugging, keeping

@@ -2,7 +2,31 @@
 
 Each release's section below is used as its GitHub release notes (`release/publish.sh`).
 
+## Next
+
+### A new, friendlier look in every app
+- **One green tile says "All safe here"**, and turns amber with a "!" when something needs a look. It's
+  the first thing in the Thurea window, on Android, in the Windows tray and in Omurea.
+- **Each child has a colour and a ring** that shows how much of today is left. Tap it for that child.
+- **Children's questions are answered where you see them**: 30 minutes, 2 hours, always or no.
+- **Android has a bar at the bottom** (Home, Family, Buddy, Apps, Settings), and a page for each child
+  with more time, limits, bedtime and rules in one place.
+- **Five places in the Thurea window** instead of a tab for everything. Devices and phone setup are
+  inside Family.
+- A rounder, larger typeface (Nunito), drawn icons instead of emoji, and a violet shield.
+- The System, Light, Dark, Black and Expressive themes all stay, and Omurea still wears your Omarchy theme.
+- Nothing about filtering changes.
+
 ## 1.1.10
+
+### Phone setup without signing out
+- **Scan one code.** On the first Welcome screen, tap the same spot 6 times and scan. Thurea is
+  in charge before the home screen. Then sign in, and switch on the helper. Nobody is signed out
+  in the middle of setup. Family DNS is locked, and filtering cannot be switched off.
+- **A phone that is already set up cannot become device owner until it is factory reset.**
+  Factory reset erases the phone. Back up photos first. There is no setup that leaves the app
+  removable or family DNS unlocked.
+- Updating a phone that already has Thurea still leaves every account signed in.
 
 ### Clearer protection, and sexual searches blocked
 - **Sexual search words are blocked on their own** (sex, sexy, vagina, penis, bj, joi, cei, cum,
@@ -21,10 +45,10 @@ Each release's section below is used as its GitHub release notes (`release/publi
   lockout is unchanged: 5 minutes, then 10, 15…
 - **Calmer screens, and setup a beginner can follow.** The control centre, Android, the Windows
   window, Omurea and the extension screens show whether the device is protected, with larger
-  status, quieter warnings, obvious primary actions and readable steps. Phone setup
-  starts with "Keep my phone", says what is and isn't erased, and still needs device ownership
-  and Android's developer steps. Adding a buddy is one path, and nothing is reset. Filtering
-  still can't be switched off.
+  status, quieter warnings, obvious primary actions and readable steps. Phone setup is one
+  Welcome-screen scan. A phone that is already set up is factory reset first. There is no setup
+  that leaves the app removable or family DNS unlocked. Adding a buddy is one path, and nothing
+  is reset. Filtering still can't be switched off.
 
 ### Adding a buddy is easy
 - **Your buddy's phone needs no reset and no setup.** They install Thurea like any app, tap **Paste
@@ -76,9 +100,9 @@ Each release's section below is used as its GitHub release notes (`release/publi
 - **Changes handed to Thurea's service aren't lost** when it looks while one is still being written, and
   nothing put in that folder can make the service hang.
 - **Android**: an app store download that was interrupted can be started again.
+- Windows: "Set up a phone" scrolls on small screens.
 - **Windows: the protection report is right.** It always said the extension was missing from a browser,
   even with every browser in order, and it said "protected" when exactly one check had failed.
-- Android: the steps for adding a buddy and the account buttons show all of their text.
 - **Android: Repair also installs the new MicroG** when that is all that's missing for signing in to YouTube.
 - Windows: the verse of the day changes at your midnight, not at midnight UTC.
 
@@ -102,8 +126,7 @@ Each release's section below is used as its GitHub release notes (`release/publi
 
 ### Porn searches: gone when you open the app again
 - **An app where a porn search was blocked starts afresh on Android.** It used to be sent to the
-  background with the search still open, so opening it again showed the results. Chrome opens
-  Google in that tab instead. Only the app's name is remembered, never the search.
+  background with the search still open, so opening it again showed the results. Only the app's name is remembered, never the search.
 - **Search boxes are read when an app comes to the front**, not only while you type, and in Chrome
   the address of the open page is read too.
 

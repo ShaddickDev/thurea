@@ -95,7 +95,7 @@ pub fn run(args: &[String]) -> Result<String, String> {
         Some(u) => u,
         None => start()?,
     };
-    // --page downloads | family | phone | newphone | settings: open on that page.
+    // --page downloads | family | phone | newphone | keepphone | settings: open on that page.
     let url = match args.iter().position(|a| a == "--page").and_then(|i| args.get(i + 1)) {
         Some(p) if !p.is_empty() && p.chars().all(|c| c.is_ascii_lowercase()) => format!("{url}#/{}", if p == "family" { "overview" } else { p }),
         _ => url,

@@ -109,7 +109,7 @@ final class Accounts {
         prefs(c).edit().putString("accounts", String.join("\n", lines)).remove("emails").apply();
     }
 
-    /** Adds an account if it isn't saved yet (Keep my phone remembers each Google account it signs back in). */
+    /** Adds an account if it isn't saved yet (Accounts remembers each Google account opened from there). */
     static void remember(Context c, String service, String email) {
         Account a = make(service, email, "");
         if (a == null) return;

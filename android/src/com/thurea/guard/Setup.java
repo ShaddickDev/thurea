@@ -47,7 +47,7 @@ final class Setup {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         boolean first = helperOn(c) || !c.getSharedPreferences("setup", Context.MODE_PRIVATE).getBoolean("helperWasOn", false);
         String title = first ? "Finish setting up Thurea" : "Thurea helper is off";
-        String text = first ? "Two minutes: switch on the Thurea helper and get the app stores. Tap to start."
+        String text = first ? "Two minutes: switch on the Thurea helper and get the app stores. You stay signed in. Tap to start."
                             : "Thurea can't guard installs or hide YouTube ads while it's off. Tap to switch it back on.";
         nm.notify(9, new Notification.Builder(c, "setup")
             .setSmallIcon(R.drawable.thurea_small).setContentTitle(title).setContentText(text)

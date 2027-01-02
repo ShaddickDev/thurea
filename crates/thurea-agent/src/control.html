@@ -229,6 +229,7 @@
   .ask .q .top-line { display: flex; gap: 14px; align-items: center; margin-bottom: 14px; }
   .ask .q .title { font-weight: 800; font-size: 18px; line-height: 1.3; overflow-wrap: anywhere; }
   .ask .q .sub { color: var(--muted); font-size: 14.5px; line-height: 1.4; overflow-wrap: anywhere; }
+  @media (min-width: 1021px) and (max-width: 1240px) { .ask .q { padding: 18px 14px; } .ask .q .split { flex-wrap: nowrap; gap: 6px; } .ask .q .split button { padding: 0 6px; flex: 1 1 auto; } }
   .ask .none { margin: 0 6px 6px; font-weight: 600; }
   .verse { padding: 28px; border-radius: calc(var(--radius) + 8px); }
   .verse-text { font-size: 19px; line-height: 1.5; font-weight: 650; text-wrap: pretty; }
@@ -400,7 +401,7 @@ async function load(force) {
     const key = JSON.stringify({ ...s, now: 0, home });
     state = s;
     // The Downloads and phone pages keep themselves up to date (and what was typed there stays).
-    if (!force && ["downloads", "phone", "newphone"].includes(route())) return;
+    if (!force && ["downloads", "phone", "newphone", "keepphone"].includes(route())) return;
     // Never redraw under the parent's hands: while they type, pick or read a dialog.
     if (!force && (editing() || document.getElementById("dlg").open)) return;
     if (force || key !== lastJson || Date.now() - renderedAt > 60000) { lastJson = key; render(); }
@@ -510,20 +511,20 @@ function render() {
   let r = route();
   if (r.startsWith("child/") && !kids.includes(r.slice(6))) r = "overview";
   if (["devices"].includes(r) && setup) r = "overview";
-  if (["phone", "newphone"].includes(r) && !hm.phones) r = "home";
+  if (["phone", "newphone", "keepphone"].includes(r) && !hm.phones) r = "home";
   const badge = n && s.parent ? h("span.badge", { "aria-label": `${n} waiting` }, n) : null;
   // Five places. Children, devices and phone setup live inside Family.
   const tabs = [["home", "Home"], ["overview", "Family", badge], ["buddy", "Buddy"], ["downloads", "Downloads"], ["settings", "Settings"]];
-  const here = r.startsWith("preview/") ? "settings" : r.startsWith("child/") || ["devices", "phone", "newphone"].includes(r) ? "overview" : r;
+  const here = r.startsWith("preview/") ? "settings" : r.startsWith("child/") || ["devices", "phone", "newphone", "keepphone"].includes(r) ? "overview" : r;
   nav.replaceChildren(...tabs.map(([id, label, extra]) => h("a", { href: "#/" + id, "aria-current": here === id ? "page" : null }, label, extra)));
-  if (!["phone", "newphone"].includes(r)) phoneStop();
+  if (!["phone", "newphone", "keepphone"].includes(r)) phoneStop();
 
   const head = (title, sub) => h("div.page-head", h("h1", title), sub ? h("p", sub) : null);
   const back = (to, label) => h("a.back", { href: "#/" + to }, icon("arrow"), label);
   const narrow = (...kids) => app.replaceChildren(h("div.narrow", ...kids));
   if (r === "home") { app.replaceChildren(...homePage(s, hm, setup)); return; }
   if (r === "downloads") { narrow(head("Downloads", "Save a video or its sound, from YouTube and most sites."), ...downloadsPage()); return; }
-  if (r === "phone" || r === "newphone") { narrow(back("overview", "Family"), protectStrip(hm), head("Set up a phone", "Start with a phone you already use. Nothing is erased on that path. Filtering stays on, and the phone can't switch it off."), ...phonePage(r === "newphone" ? "reset" : "keep")); return; }
+  if (r === "phone" || r === "newphone" || r === "keepphone") { narrow(back("overview", "Family"), head("Set up a phone", "Scan one code. Thurea is in charge before the home screen. Family DNS is locked, and filtering stays on."), ...phonePage("reset")); return; }
   if (r === "settings") { narrow(head("Settings"), ...settingsPage(s, hm, setup)); return; }
   if (r === "buddy") { narrow(protectStrip(hm), head("Buddy", "Someone you trust hears when something happens. Never what you looked at. Nothing is reset."), ...buddyPage(s)); return; }
   if (r.startsWith("preview/")) { narrow(head("Preview", "What the Family page shows a computer that isn't set up yet. Nothing here is saved."), ...previewPage(r.slice(8))); return; }
@@ -534,7 +535,7 @@ function render() {
   else app.replaceChildren(head("Family", `Parents: ${(s.parents || []).join(", ")}`), ...overviewPage(s, hm), foot);
 }
 const link = (to, ic, title, sub, tone) => h("a.row", { href: "#/" + to }, ico(ic, tone), h("div.main", h("div.title", title), sub ? h("div.sub", sub) : null), h("div.actions", icon("arrow")));
-const phoneLink = (hm) => hm.phones ? h("div.card.list", { style: "margin-top:16px" }, link("phone", "phone", "Set up a phone", "Put Thurea on an Android phone by scanning one code.", "accent")) : null;
+const phoneLink = (hm) => hm.phones ? h("div.card.list", { style: "margin-top:16px" }, link("phone", "phone", "Set up a phone", "Scan one code on the Welcome screen. Thurea is in charge before the home screen.", "accent")) : null;
 
 // ── Home: protection, the verse of the day, and the way to everything else ──
 const SHIELD = "M54,27 L77,35.5 V52 C77,66.5 67.5,76.5 54,82 C40.5,76.5 31,66.5 31,52 V35.5 Z";
@@ -580,7 +581,7 @@ function homePage(s, hm, setup) {
   else if (!s.has_family) more.push(link("overview", "users", "Start a family", "Parental controls for your children's phones and computer accounts.", "accent"));
   else if (!s.parent) more.push(link("overview", "users", "Family", `Parents: ${(s.parents || []).join(", ")}. Ask to be a parent too.`, "accent"));
   else if (!kids.length) more.push(link("devices", "user", "Add your first child", "Mark their phone, or their account on a shared computer.", "accent"));
-  if (hm.phones) more.push(link("phone", "phone", "Set up a phone", "Put Thurea on an Android phone by scanning one code.", "accent"));
+  if (hm.phones) more.push(link("phone", "phone", "Set up a phone", "Scan one code on the Welcome screen. Thurea is in charge before the home screen.", "accent"));
   if (!nb) more.push(link("buddy", "hand", nw ? `You look out for ${bd.watches.map(w => w.person).join(", ")}` : "Add a buddy",
     nw ? "See what they've been told about." : "Optional. Someone you trust hears when something happens, never what you looked at.", "accent"));
   const list = more.length ? h("div.card.list", more) : null;
@@ -687,7 +688,7 @@ async function apiPost(path, body, b) {
 
 // ── Phones: one QR scan puts Thurea on an Android phone (thurea setup-phone / adopt-phone) ──
 // The codes, dressed up: rounded modules on a white card, round-cornered finder eyes in Thurea
-// blue. "Keep my phone" also has the logo in a clear centre (High error correction, 30%; the
+// violet. "Keep my phone" also has the logo in a clear centre (High error correction, 30%; the
 // centre hides 9%). "Reset phone" is dense (Low correction), so nothing covers it. The same
 // drawing is in the Omarchy panel (Panel.qml) and the Windows tray (ThureaTray.cs QrArt).
 function qrStyled(rows, withLogo) {
@@ -703,7 +704,7 @@ function qrStyled(rows, withLogo) {
   for (const [x, y] of [[0, 0], [n - 7, 0], [0, n - 7]]) eyes += rr(x + q, y + q, 7, 7, 2.1) + rr(x + q + 1, y + q + 1, 5, 5, 1.3) + rr(x + q + 2, y + q + 2, 3, 3, 0.9);
   const L = c - 1.4, lx = q + c0 + (c - L) / 2;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${S} ${S}"><rect width="${S}" height="${S}" rx="2.4" fill="#fff"/>
-    <path d="${dots}" fill="#14171c"/><path d="${eyes}" fill="#1d4a94" fill-rule="evenodd"/>
+    <path d="${dots}" fill="#14171c"/><path d="${eyes}" fill="#4a32b8" fill-rule="evenodd"/>
     ${withLogo ? `<svg x="${lx}" y="${lx}" width="${L}" height="${L}" viewBox="26 26.5 56 56">
       <defs><linearGradient id="qg" gradientUnits="userSpaceOnUse" x1="31" y1="27" x2="77" y2="82"><stop offset="0" stop-color="#A9D8FF"/><stop offset="1" stop-color="#4F86E0"/></linearGradient></defs>
       <path d="M54,27 L77,35.5 V52 C77,66.5 67.5,76.5 54,82 C40.5,76.5 31,66.5 31,52 V35.5 Z" fill="url(#qg)"/>
@@ -714,15 +715,9 @@ const PHONE_EVENTS = { downloading: d => `${d} is downloading Thurea…`, downlo
   finished: () => "Done: the phone is protected. You can close this.", expired: () => "No phone after 45 minutes. Start again when the phone is ready.",
   found: () => "Found the phone. Pairing…", paired: () => "Paired. Connecting…", connected: () => "Connected to the phone",
   phone: d => `Setting up ${d}`, installing: () => "Installing Thurea…", installed: () => "Thurea is installed",
-  signout: d => `Signing out for a moment: ${d}. Confirm on the phone, and enter your PIN there if it asks.`,
-  "signout-wait": d => `Signing out for a moment: ${d}. Confirm on the phone, and enter your PIN there if it asks.`,
-  owner: () => "Thurea is in charge of the phone. Signing your accounts back in…",
-  "owner-failed": d => `Thurea couldn't take charge (${d}). Signing your accounts back in.`,
-  signin: d => `Signing back in to ${d}: enter your password or use your passkey on the phone.`,
-  "signin-samsung": d => `Add account is open on the phone: sign back in to your Samsung account (${d}).`,
-  signedin: d => `${d} is back.`, "signin-later": d => `${d} isn't back yet: add it later in Settings → Accounts.`,
-  apps: d => `Open these apps once to sign back in: ${d}`,
-  done: d => d === "updated" ? "Thurea was already in charge of this phone. It's updated." : "All done. Thurea is in charge, your accounts are back, and Wireless debugging is off again." };
+  owner: () => "Thurea is in charge of the phone.",
+  "owner-failed": d => `Thurea couldn't take charge (${d}). Your accounts were not touched.`,
+  done: d => d === "updated" ? "Thurea was already in charge of this phone. It's updated. Your accounts stayed signed in." : "All done. Thurea is in charge. You can sign in now." };
 let phoneTimer = 0, phoneOn = false, phoneWifi = true, phoneGen = 0;
 function phoneStop() {
   clearTimeout(phoneTimer);
@@ -735,24 +730,14 @@ function phonePage(mode) {
   const wifi = h("input", { type: "checkbox", role: "switch", "aria-label": "Include this computer's Wi-Fi" }); wifi.checked = phoneWifi;
   wifi.addEventListener("change", () => { phoneWifi = wifi.checked; start(); });
   const step = (n, text) => h("div.step", h("b", n), h("p", text));
-  const steps = mode === "keep"
-    ? h("div.phone-steps",
-        step("1", "On the phone, open Settings → About phone, then tap Build number 7 times. Android needs this before it will show the developer tools. Or plug the phone in by USB and skip to step 3."),
-        step("2", "Open Settings → System → Developer options → Wireless debugging → Pair device with QR code. Leave that screen open."),
-        step("3", "Scan this code with the phone. Thurea becomes the phone's owner. Android asks once to sign accounts out; you sign back in on the phone. Filtering then stays on, and the phone cannot switch it off."))
-    : h("div.phone-steps",
-        step("1", "Use a new phone, or reset this one first. A reset is the only path that erases the phone."),
-        step("2", "On the first Welcome screen, tap the same spot 6 times. A scanner opens. That is Android's own setup step."),
-        step("3", "Scan this code. Thurea installs from this computer and becomes the phone's owner before the home screen. Filtering stays on, and it can't be switched off."));
-  const erase = mode === "keep"
-    ? h("div.erase", h("h3", "What this path does"),
-        h("p", "Erased: nothing. Apps, photos, messages and settings stay."),
-        h("p", "Not skipped: Thurea still becomes the phone's owner, and Android's developer steps are still needed."),
-        h("p", "After setup, filtering cannot be switched off from the phone."))
-    : h("div.erase", h("h3", "What this path does"),
-        h("p", "Erased: everything on a phone you reset. Use this only for a new phone, or one you are willing to wipe."),
-        h("p", "Kept: nothing from the old phone, unless you restore it yourself later."),
-        h("p", "Not skipped: Thurea becomes the phone's owner during Android's first setup. Filtering cannot be switched off."));
+  const steps = h("div.phone-steps",
+        step("1", "A phone that is already set up cannot become device owner until it is factory reset. Factory reset erases the phone. Back up photos first."),
+        step("2", "On the first Welcome screen, tap the same spot 6 times. A camera opens."),
+        step("3", "Scan this code. Thurea is in charge before the home screen. Then sign in, and switch on the Thurea helper."));
+  const erase = h("div.erase", h("h3", "What this path does"),
+        h("p", "A new phone is not erased. A phone that is already set up is factory reset first, and that erases it."),
+        h("p", "Thurea becomes the phone's owner. Family DNS is locked, and filtering cannot be switched off."),
+        h("p", "Nobody is signed out in the middle of setup. After the phone is set up, sign in."));
   let drawn = false, gen = 0;
   async function poll() {
     if (!phoneOn || gen !== phoneGen) return;
@@ -760,11 +745,11 @@ function phonePage(mode) {
       const ph = await (await fetch("/api/phone?t=" + T, { cache: "no-store" })).json();
       if (ph.error) { qr.replaceChildren(); qr.hidden = true; progress.textContent = ph.error; }
       else {
-        if (ph.rows && ph.rows.length && !drawn) { qr.innerHTML = qrStyled(ph.rows, mode === "keep"); drawn = true; }  // rows are 0/1 only (checked by Thurea)
+        if (ph.rows && ph.rows.length && !drawn) { qr.innerHTML = qrStyled(ph.rows, false); drawn = true; }  // rows are 0/1 only (checked by Thurea)
         if (ph.event && ["connected", "phone", "installing", "installed"].includes(ph.event[0])) qr.hidden = true;
         progress.textContent = ph.event ? (PHONE_EVENTS[ph.event[0]] || (() => ""))(ph.event[1] || "") : ph.ready ? "Waiting for the phone… (on the same network as this computer)" : "Preparing the setup code…";
       }
-      note.textContent = mode === "keep" || !ph.ready ? "" : (ph.household ? "This code holds your household key: don't photograph or share it." : "The phone is protected on its own (this computer isn't in a household yet: set one up in Family first to manage it).") + (ph.wifi ? ` It joins Wi-Fi “${ph.wifi}”.` : "");
+      note.textContent = !ph.ready ? "" : (ph.household ? "This code holds your household key: don't photograph or share it." : "The phone is protected on its own (this computer isn't in a household yet: set one up in Family first to manage it).") + (ph.wifi ? ` It joins Wi-Fi “${ph.wifi}”.` : "");
     } catch { /* the next poll tries again */ }
     if (gen !== phoneGen) return;
     phoneTimer = setTimeout(poll, 1000);
@@ -777,11 +762,8 @@ function phonePage(mode) {
   }
   setTimeout(start, 0);
   return [
-    h("div.split", { style: "margin-bottom:14px" },
-      btn("Keep my phone — nothing erased", { cls: mode === "keep" ? "primary" : "" }, () => go("phone")),
-      btn("New or reset phone — this erases it", { cls: mode === "reset" ? "primary" : "" }, () => go("newphone"))),
     h("div.card.pad", { style: "text-align:center;padding:28px 24px" }, qr, progress, steps, erase,
-      mode === "reset" ? h("div", { style: "display:flex;gap:10px;align-items:center;justify-content:center;margin-top:12px" }, h("label.switch", wifi, h("span")), "Include this computer's Wi-Fi in the code") : null, note),
+      h("div", { style: "display:flex;gap:10px;align-items:center;justify-content:center;margin-top:12px" }, h("label.switch", wifi, h("span")), "Include this computer's Wi-Fi in the code"), note),
     h("p.muted", { style: "margin:12px 6px 0" }, "Then mark a child's phone in Family → Devices, so their rules and screen time apply.")];
 }
 
@@ -949,7 +931,7 @@ function overviewPage(s, hm) {
   const devs = deviceList(s), online = devs.filter(d => d.online).length;
   const house = h("div.card.list",
     link("devices", "laptop", `${devs.length} device${devs.length === 1 ? "" : "s"}, ${online} online`, "Say which are a child's, and which are yours.", "accent"),
-    hm.phones ? link("phone", "phone", "Set up a phone", "Put Thurea on an Android phone by scanning one code.", "accent") : null,
+    hm.phones ? link("phone", "phone", "Set up a phone", "Scan one code on the Welcome screen. Thurea is in charge before the home screen.", "accent") : null,
     link("settings", "globe", s.relay ? "Reachable from anywhere" : "Home network only", s.relay ? `Through your relay ${s.relay}` : "Set up a relay to reach children's phones on mobile data.", "accent"));
   return [h("div.home", h("div", ...out), h("div", askPanel(s), house))];
 }

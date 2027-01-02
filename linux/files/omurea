@@ -698,8 +698,8 @@ Omurea $VERSION: Thurea, made for Omarchy. One app: everything opens the same wi
 
   omurea [open]              open Omurea (SUPER + CTRL + U; the app launcher; the bar)
   omurea family              … on Family: requests, children, screen time, devices
-  omurea phone               … on Phones: a new or factory-reset phone
-  omurea keep-phone          … on Phones: a phone that's in use, nothing erased
+  omurea phone               … on Phones: scan the Welcome code. A phone already set up is factory reset first
+  omurea keep-phone          … on Phones: the same Welcome-screen setup
   omurea downloads           … on video downloads
   omurea settings            … on Settings
   omurea toggle              the bar panel, a quick look (Omarchy 4)
@@ -721,8 +721,7 @@ case "${1:-open}" in
   close) ipc close ;;
   family) app family ;;
   downloads) app downloads ;;
-  phone|setup-phone|new-phone) app newphone ;;
-  keep-phone|keep) app phone ;;
+  phone|setup-phone|new-phone|keep-phone|keep) app phone ;;
   settings) app settings ;;
   reapply) reapply ;;
   update|check-updates) update ;;
