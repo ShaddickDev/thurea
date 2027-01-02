@@ -458,7 +458,8 @@ final class Ui {
     static View step(Context c, String n, String text) {
         LinearLayout r = new LinearLayout(c);
         r.setOrientation(LinearLayout.HORIZONTAL);
-        r.setGravity(Gravity.TOP);
+        r.setBaselineAligned(false);   // lining the text up with the number cut off its last line
+        r.setGravity(Gravity.CENTER_VERTICAL);
         r.setPadding(dp(c, 14), dp(c, 14), dp(c, 14), dp(c, 14));
         r.setBackground(shape(RAISED, dp(c, 16), 0, 0));
         TextView b = text(c, n, 16, ON_ACCENT);
@@ -472,7 +473,7 @@ final class Ui {
         t.setLineSpacing(0, 1.28f);
         r.addView(t, new LinearLayout.LayoutParams(0, WRAP, 1));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(MATCH, WRAP);
-        lp.bottomMargin = dp(c, 10);
+        lp.topMargin = dp(c, 10);
         r.setLayoutParams(lp);
         return r;
     }
