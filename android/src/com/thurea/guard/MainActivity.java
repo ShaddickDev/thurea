@@ -187,7 +187,7 @@ public class MainActivity extends Activity {
         if (who.isEmpty()) {
             c.addView(Ui.step(this, "1", "Copy the whole invite message."), Ui.gapTop(this, 14));
             c.addView(Ui.step(this, "2", "Tap Paste the invite."));
-            c.addView(Ui.button(this, "Paste the invite", true, Ui.ACCENT, () -> PageActivity.openInvite(this, Buddy.clipboard(this))), Ui.gapTop(this, 8));
+            c.addView(Ui.button(this, "Paste the invite", true, Ui.ACCENT, () -> PageActivity.openInvite(this, Buddy.clipboard(this))), Ui.gapTop(this, 16));
         } else c.addView(Ui.button(this, "See what happened", true, Ui.ACCENT, () -> PageActivity.open(this, PageActivity.BUDDY)), Ui.gapTop(this, 14));
         col.addView(c);
         if (Verses.on(this)) col.addView(verseCard());
