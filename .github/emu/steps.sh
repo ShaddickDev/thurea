@@ -13,9 +13,9 @@ s input keyevent 3; s am start -a android.settings.APP_SEARCH_SETTINGS >/dev/nul
 # A porn search opened in Chrome's own tab, with nothing to go back to: it must be gone, and not come back again and again.
 echo "chrome: $(s pm path com.android.chrome | head -1)"
 s am set-debug-app --persistent com.android.chrome; s "echo 'chrome --disable-fre --no-default-browser-check --no-first-run' > /data/local/tmp/chrome-command-line"
-s "chmod 644 /data/local/tmp/chrome-command-line"; s am force-stop com.android.chrome; s am start -a android.intent.action.VIEW -d https://www.google.com/ com.android.chrome >/dev/null; sleep 12; shot 48-chrome-start
+s "chmod 644 /data/local/tmp/chrome-command-line"; s am force-stop com.android.chrome; s am start -a android.intent.action.VIEW -d https://www.google.com/ com.android.chrome >/dev/null; sleep 12; tap "No thanks"; sleep 2; shot 48-chrome-start
 adb logcat -c; s "am start -a android.intent.action.VIEW -d 'https://www.google.com/search?q=hotporn' com.android.chrome" >/dev/null
-for i in 1 2 3 4 5 6 7 8 9 10 11 12; do sleep 4; echo "chrome +$((i*4))s: $(front)"; [ $i = 4 ] && shot 49-chrome-16s; done; shot 50-chrome-48s
+for i in 1 2 3 4 5 6 7 8 9 10 11 12; do sleep 4; s uiautomator dump /sdcard/c.xml >/dev/null 2>&1; echo "chrome +$((i*4))s: $(front) $(s cat /sdcard/c.xml | grep -o "text=\"[^\"]*\"[^>]*url_bar" | cut -c1-90)"; [ $i = 3 ] && shot 49-chrome; done; shot 50-chrome-end
 adb logcat -d | grep -i "ActivityTaskManager: START.*chrome" | cut -c1-220 | tail -20
 # Flight mode doesn't let the DNS lock go.
 s cmd jobscheduler run -f $P 1; sleep 25; echo "dns: $(s settings get global private_dns_mode) $(s settings get global private_dns_specifier)"
