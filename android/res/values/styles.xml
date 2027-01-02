@@ -5,5 +5,21 @@
     <item name="android:statusBarColor">@color/bg</item>
     <item name="android:navigationBarColor">@color/bg</item>
   </style>
-  <color name="bg">#111318</color>
+  <style name="ThureaDialogLight" parent="@android:style/Theme.DeviceDefault.Light.Dialog.Alert">
+    <item name="android:fontFamily">@font/nunito</item>
+    <item name="android:dialogCornerRadius">28dp</item>
+    <item name="android:colorAccent">#5B3FD6</item>
+    <item name="android:colorBackground">#FFFFFF</item>
+    <item name="android:textColorPrimary">#241B3A</item>
+    <item name="android:textColorSecondary">#5F5578</item>
+  </style>
+  <style name="ThureaDialogDark" parent="@android:style/Theme.DeviceDefault.Dialog.Alert">
+    <item name="android:fontFamily">@font/nunito</item>
+    <item name="android:dialogCornerRadius">28dp</item>
+    <item name="android:colorAccent">#B9A6FF</item>
+    <item name="android:colorBackground">#221C30</item>
+    <item name="android:textColorPrimary">#F3EFFC</item>
+    <item name="android:textColorSecondary">#B9AECD</item>
+  </style>
+  <color name="bg">#16121F</color>
 </resources>

@@ -127,15 +127,15 @@ final class Updater {
         return out;
     }
 
-    /** Last check's result and when, for Settings: "Thurea 1.0.8 is up to date. · 12 min ago". */
+    /** Last check's result and when, for Settings: "Thurea 1.0.8 is up to date. (12 min ago)". */
     static String summary(Context c) {
         SharedPreferences p = prefs(c);
         String n = p.getString("note", null);
         long at = p.getLong("noted", 0);
-        if (n == null) return "Checks GitHub every 15 minutes · tap to check now";
+        if (n == null) return "Checks GitHub every 15 minutes. Tap to check now.";
         long min = Math.max(0, (System.currentTimeMillis() - at) / 60000);
         String ago = min < 1 ? "just now" : min < 60 ? min + " min ago" : min < 48 * 60 ? (min / 60) + " h ago" : (min / 1440) + " days ago";
-        return n + " · " + ago;
+        return n + " (" + ago + ")";
     }
 
     private static void install(Context c, File f) throws Exception {

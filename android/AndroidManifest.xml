@@ -52,7 +52,7 @@
     <!-- Commands from the computer only: adb's shell holds DUMP, apps on the phone can't get it. -->
     <activity android:name=".Remote" android:exported="true" android:permission="android.permission.DUMP" android:taskAffinity=""
         android:theme="@android:style/Theme.NoDisplay" android:excludeFromRecents="true" android:noHistory="true"/>
-    <activity android:name=".YubiKeyGuide" android:exported="true" android:launchMode="singleTop" android:label="YubiKey guide">
+    <activity android:name=".YubiKeyGuide" android:theme="@style/Thurea" android:exported="true" android:launchMode="singleTop" android:label="YubiKey guide">
       <intent-filter><action android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED"/></intent-filter>
       <meta-data android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED" android:resource="@xml/yubikey_usb"/>
       <intent-filter>

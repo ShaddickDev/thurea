@@ -6,8 +6,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
-import android.graphics.Color;
-import android.graphics.Typeface;
 import android.hardware.usb.UsbDevice;
 import android.hardware.usb.UsbManager;
 import android.net.Uri;
@@ -19,8 +17,6 @@ import android.nfc.tech.Ndef;
 import android.os.Bundle;
 import android.widget.Button;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
-import android.widget.TextView;
 
 /**
  * Google sign-in with a YubiKey 5 (NFC / USB-C): how to add the key to every Google account
@@ -34,7 +30,7 @@ import android.widget.TextView;
 public class YubiKeyGuide extends Activity {
     static final int YUBICO = 0x1050;            // Yubico's USB vendor id
     private static final long NFC_WINDOW = 10 * 60_000L;
-    private LinearLayout box;
+    private LinearLayout box, into;
     private String via = null;
 
     private final BroadcastReceiver unplug = new BroadcastReceiver() {
@@ -52,22 +48,8 @@ public class YubiKeyGuide extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         if (signingIn(getIntent())) { finish(); return; }
-        box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(Ui.dp(this, 18), Ui.dp(this, 24), Ui.dp(this, 18), Ui.dp(this, 18));
         Ui.use(this);
-        box.setBackgroundColor(Ui.BG);
-        getWindow().setStatusBarColor(Ui.BG);
-        getWindow().setNavigationBarColor(Ui.BG);
-        getWindow().getDecorView().setBackgroundColor(Ui.BG);
-        Ui.lightBars(this);
-        ScrollView sv = new ScrollView(this); sv.addView(box);
-        sv.setBackgroundColor(Ui.BG);
-        // Clear of the status bar and the camera cutout (Android 15 draws every app edge to edge),
-        // and centred on tablets and unfolded phones.
-        Ui.padForInsets(sv, 0, 0, 0, 0);
-        Ui.readableWidth(sv, box);
-        setContentView(sv);
+        box = Ui.page(this, Ui.topBar(this, "YubiKey guide", true));
         seen(getIntent());
     }
 
@@ -128,45 +110,43 @@ public class YubiKeyGuide extends Activity {
     private void render() {
         box.removeAllViews();
         via = present();
-        title("🔑 YubiKey sign-in guide");
+        into = Ui.card(this);
+        into.setBackground(Ui.shape(via == null ? Ui.TINT : Ui.GOOD_TINT, Ui.radius(this), 0, 0));
+        box.addView(into);
         if (via == null) {
             text("No YubiKey seen yet. That's fine: follow the steps below, and plug the key in (USB-C) or hold it flat against the back of the phone when Google asks for it.\n\nIf Google can't find the key over NFC, check NFC is on (Settings → Connected devices → NFC), hold the key still for two seconds, or use USB-C.", 14);
         } else {
-            text("YubiKey connected by " + via + ("NFC".equals(via) ? " — tap the key again any time." : "."), 14);
+            text("YubiKey connected by " + via + ("NFC".equals(via) ? ". Tap the key again any time." : "."), 14);
         }
-        section("1 · Give the key a PIN (once)");
+        section("1. Give the key a PIN (once)");
         text("Google asks for the key's FIDO2 PIN. If you've never set one:\n• on the computer: ykman fido access change-pin\n• or Yubico Authenticator (Play Store) → Passkeys → Set PIN.\nPick 6+ digits. 8 wrong PINs lock the key's passkeys.", 14);
         link("Yubico Authenticator on Play", "market://details?id=com.yubico.yubioath", false);
 
         int done = prefs().getInt("accounts", 0);
-        section("2 · Add the key to each Google account (" + done + " done)");
-        text("Do these for one account, tap \"This account is done\", then repeat for the next. Each button lets you choose the account. Google may ask you to sign in first — that's Google's own page.", 14);
+        section("2. Add the key to each Google account (" + done + " done)");
+        text("Do these for one account, tap \"This account is done\", then repeat for the next. Each button lets you choose the account. Google may ask you to sign in first. That's Google's own page.", 14);
         link("a. Add the YubiKey as a passkey", acct("https://myaccount.google.com/signinoptions/passkeys"), true);
-        text("   → Create a passkey → Use another device / security key → " + keyHint() + " → enter its PIN.", 13);
-        link("b. Add it as a 2-Step Verification security key", acct("https://myaccount.google.com/signinoptions/two-step-verification"), true);
-        text("   → Security keys / Passkeys and security keys → Add.", 13);
-        link("c. Turn on \"Skip password when possible\"", acct("https://myaccount.google.com/security"), true);
-        link("d. Save backup codes (keep them off the phone)", acct("https://myaccount.google.com/signinoptions/backup-codes"), true);
-        Button next = new Button(this);
-        next.setText("This account is done");
-        next.setOnClickListener(v -> { prefs().edit().putInt("accounts", prefs().getInt("accounts", 0) + 1).apply(); render(); });
-        box.addView(next);
+        text("Create a passkey → Use another device / security key → " + keyHint() + " → enter its PIN.", 13);
+        link("b. Add it to 2-Step Verification", acct("https://myaccount.google.com/signinoptions/two-step-verification"), true);
+        text("Security keys / Passkeys and security keys → Add.", 13);
+        link("c. Skip the password", acct("https://myaccount.google.com/security"), true);
+        text("Turn on \"Skip password when possible\".", 13);
+        link("d. Save backup codes", acct("https://myaccount.google.com/signinoptions/backup-codes"), true);
+        text("Keep them off the phone.", 13);
+        button("This account is done", true, () -> { prefs().edit().putInt("accounts", prefs().getInt("accounts", 0) + 1).apply(); render(); });
 
-        section("3 · Sign the pinned YouTube in with the key");
-        text("Pinned YouTube and YouTube Music sign in through MicroG-RE, which shows Google the official YouTube app — Google never sees Thurea.\nMicroG-RE → Accounts → Add Google account → choose \"passkey / security key\" → " + keyHint() + ". Then open the pinned YouTube and pick the account.", 14);
-        Button mg = new Button(this);
-        mg.setText(Pins.installed(this, Pins.microg(this)) ? "Open MicroG-RE" : "MicroG-RE not installed yet (pin YouTube first)");
-        mg.setEnabled(Pins.installed(this, Pins.microg(this)));
-        mg.setOnClickListener(v -> {
+        section("3. Sign the pinned YouTube in with the key");
+        text("Pinned YouTube and YouTube Music sign in through MicroG-RE, which shows Google the official YouTube app. Google never sees Thurea.\nMicroG-RE → Accounts → Add Google account → choose \"passkey / security key\" → " + keyHint() + ". Then open the pinned YouTube and pick the account.", 14);
+        boolean have = Pins.installed(this, Pins.microg(this));
+        button(have ? "Open MicroG-RE" : "Pin YouTube first", have, () -> {
             Intent i = getPackageManager().getLaunchIntentForPackage(Pins.microg(this));
             if (i != null) startActivity(i);
-        });
-        box.addView(mg);
+        }).setEnabled(have);
 
         section("Keep your accounts safe");
         text("• Register a second YubiKey too if you have one, or keep the backup codes. Losing your only key can lock you out.\n"
            + "• Don't turn on Google Advanced Protection: it blocks MicroG sign-ins, so the pinned YouTube couldn't sign in.\n"
-           + "• Google may ask you to confirm \"Is it you?\" on another device the first time — that's normal.\n"
+           + "• Google may ask you to confirm \"Is it you?\" on another device the first time. That's normal.\n"
            + "• Thurea never types passwords or PINs and never sees the key's secrets.", 14);
     }
 
@@ -183,18 +163,20 @@ public class YubiKeyGuide extends Activity {
     }
 
     private void link(String label, String url, boolean chrome) {
-        Button b = new Button(this);
-        b.setText(label);
-        b.setAllCaps(false);
-        b.setOnClickListener(v -> {
+        button(label, false, () -> {
             Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
             if (chrome) i.setPackage(Policy.CHROME);
             try { startActivity(i); } catch (Exception e) { i.setPackage(null); try { startActivity(i); } catch (Exception ignored) {} }
         });
-        box.addView(b);
     }
 
-    private void title(String s) { TextView t = new TextView(this); t.setText(s); t.setTextSize(24); t.setTextColor(Ui.TEXT); t.setPadding(0, 0, 0, 24); box.addView(t); }
-    private void section(String s) { TextView t = new TextView(this); t.setText(s); t.setTextSize(18); t.setTypeface(null, Typeface.BOLD); t.setTextColor(Ui.ACCENT); t.setPadding(0, 40, 0, 8); box.addView(t); }
-    private void text(String s, int size) { TextView t = new TextView(this); t.setText(s); t.setTextSize(size); t.setTextColor(Ui.TEXT); t.setLineSpacing(6, 1); box.addView(t); }
+    private Button button(String label, boolean strong, Runnable r) {
+        Button b = Ui.button(this, label, strong, Ui.ACCENT, r);
+        into.addView(b, Ui.gapTop(this, 10));
+        return b;
+    }
+
+    private void section(String s) { box.addView(Ui.section(this, s)); into = Ui.card(this); box.addView(into); }
+
+    private void text(String s, int size) { into.addView(Ui.text(this, s, size + 2, size < 14 ? Ui.MUTED : Ui.TEXT), Ui.gapTop(this, into.getChildCount() == 0 ? 0 : size < 14 ? 4 : 10)); }
 }
